@@ -379,7 +379,22 @@ assert.strictEqual(timeline.calculatePixelsPerSecond(1), 4.0, 'Zoom 1 gives 4.0 
 assertCloseTo(timeline.calculatePixelsPerSecond(3), 16.0, 0.001, 'Zoom 3 gives 16.0 px/s (default detail)');
 assertCloseTo(timeline.calculatePixelsPerSecond(10), 120.0, 0.001, 'Zoom 10 gives 120.0 px/s (max detail)');
 
-console.log('✓ Player event hooks, bidirectional timeline bridge, and input guard verified.');
+// 5.5 Scrubbing Protection & Playhead Hold during drag
+timeline.isDragging = true;
+timeline.dragType = 'scrub';
+timeline.currentTime = 45.0;
+
+// An incoming timeupdate shouldn't reset playhead when user is actively scrubbing
+timeline.setPlayhead(0.0);
+assert.strictEqual(timeline.currentTime, 45.0, 'setPlayhead must NOT overwrite playhead during active scrub drag');
+
+// Once dragging ends, setPlayhead updates normally
+timeline.isDragging = false;
+timeline.dragType = null;
+timeline.setPlayhead(50.0);
+assert.strictEqual(timeline.currentTime, 50.0, 'setPlayhead updates normally when drag is complete');
+
+console.log('✓ Player event hooks, bidirectional timeline bridge, input guard, and scrub hold verified.');
 
 console.log('\n====================================================');
 console.log('ALL 5 MILESTONE 2 TEST SUITES PASSED PERFECTLY!');

@@ -1235,8 +1235,9 @@ class DualPlayerEngine {
       });
     });
 
-    // Time Ruler Click Scrubbing
+    // Time Ruler Click Scrubbing (fallback when timelineEngine not loaded)
     this.timeRuler.addEventListener('click', (e) => {
+      if (window.timelineEngine) return;
       const rect = this.timeRuler.getBoundingClientRect();
       const headerOffsetPx = 120;
       const clickX = e.clientX - rect.left - headerOffsetPx;

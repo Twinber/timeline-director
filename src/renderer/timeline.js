@@ -307,10 +307,22 @@
         });
       }
 
-      // Ruler click seek
+      // Ruler and Lane click/scrub seek
       if (this.rulerContainer) {
         this.rulerContainer.addEventListener('mousedown', (e) => {
           this.handleRulerScrubStart(e);
+        });
+      }
+
+      if (this.trackLanes) {
+        this.trackLanes.addEventListener('mousedown', (e) => {
+          if (e.target.classList && (
+            e.target.classList.contains('timeline-lanes') ||
+            e.target.classList.contains('track-content') ||
+            e.target.classList.contains('track-lane')
+          )) {
+            this.handleRulerScrubStart(e);
+          }
         });
       }
 
@@ -507,6 +519,9 @@
     }
 
     setPlayhead(timeSeconds) {
+      if (this.isDragging && this.dragType === 'scrub') {
+        return;
+      }
       const t = Math.max(0.0, Math.min(this.totalDuration, Number(timeSeconds) || 0.0));
       this.currentTime = t;
 

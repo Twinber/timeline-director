@@ -139,9 +139,47 @@ assert(cssSource.includes('--accent-purple: #8a5cf6;'), 'CSS must define accent 
 assert(cssSource.includes('--accent-cyan: #38bdf8;'), 'CSS must define accent cyan #38bdf8');
 console.log('✓ HTML & CSS contain all required structural elements and gothic variables.');
 
+// Test 7: HTTP 206 Partial Content Range Parsing & MIME Logic
+console.log('\n--- Test 7: HTTP 206 Partial Content Range Parsing & MIME Logic ---');
+const { getMediaMimeType, parseRangeHeader } = require('./src/main/index.js');
+
+// 7.1 MIME Types
+assert.strictEqual(getMediaMimeType('test.mp4'), 'video/mp4');
+assert.strictEqual(getMediaMimeType('audio.wav'), 'audio/wav');
+assert.strictEqual(getMediaMimeType('music.mp3'), 'audio/mpeg');
+assert.strictEqual(getMediaMimeType('pic.png'), 'image/png');
+assert.strictEqual(getMediaMimeType('pic.jpg'), 'image/jpeg');
+assert.strictEqual(getMediaMimeType('unknown.xyz'), 'application/octet-stream');
+
+// 7.2 Range Header Calculations
+const mockFileSize = 1000000; // 1 MB
+const range1 = parseRangeHeader('bytes=1000-2000', mockFileSize);
+assert.strictEqual(range1.status, 206);
+assert.strictEqual(range1.start, 1000);
+assert.strictEqual(range1.end, 2000);
+assert.strictEqual(range1.chunkSize, 1001);
+assert.strictEqual(range1.contentRange, 'bytes 1000-2000/1000000');
+
+const range2 = parseRangeHeader('bytes=500000-', mockFileSize);
+assert.strictEqual(range2.status, 206);
+assert.strictEqual(range2.start, 500000);
+assert.strictEqual(range2.end, 999999);
+assert.strictEqual(range2.chunkSize, 500000);
+assert.strictEqual(range2.contentRange, 'bytes 500000-999999/1000000');
+
+// 7.3 Invalid & Out of bounds Ranges -> 416
+const rangeOut = parseRangeHeader('bytes=2000000-', mockFileSize);
+assert.strictEqual(rangeOut.status, 416);
+
+const rangeInvalid = parseRangeHeader('bytes=5000-1000', mockFileSize);
+assert.strictEqual(rangeInvalid.status, 416);
+
+assert.strictEqual(parseRangeHeader(null, mockFileSize), null);
+console.log('✓ HTTP 206 Byte Range parser correctly calculates chunks, bounds, and handles 416 errors.');
+
 testWebSocket().then(() => {
   console.log('\n====================================================');
-  console.log('ALL 6 VERIFICATION TEST SUITES PASSED PERFECTLY!');
+  console.log('ALL 7 VERIFICATION TEST SUITES PASSED PERFECTLY!');
   console.log('====================================================');
   process.exit(0);
 }).catch((err) => {
