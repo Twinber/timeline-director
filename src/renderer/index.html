@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Timeline Director Suite — La Mesa de Dirección de la Lira</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app-container">
+    <!-- Top Header Bar -->
+    <header id="header-bar">
+      <div class="header-left">
+        <div class="app-logo">
+          <span class="logo-icon">🎬</span>
+          <div class="logo-text">
+            <span class="logo-title">LA MESA DE DIRECCIÓN</span>
+            <span class="logo-subtitle">TIMELINE DIRECTOR SUITE</span>
+          </div>
+        </div>
+        <div id="ws-status" class="status-badge" title="Puente WebSocket MCP en puerto 49152">
+          <span class="status-dot"></span>
+          <span class="status-text">WS: 49152</span>
+        </div>
+      </div>
+      
+      <div class="header-center">
+        <!-- Timecode & Transport HUD -->
+        <div class="transport-hud">
+          <div id="timecode-display" class="timecode-box">00:00:00:00</div>
+          <div id="frame-display" class="frame-box">F: 0000 / 8115</div>
+          <div id="shuttle-badge" class="shuttle-badge">PAUSED</div>
+        </div>
+        
+        <!-- Transport Controls -->
+        <div class="transport-controls">
+          <button id="btn-step-prev" class="btn-transport" title="Paso Atrás 1 Frame (ArrowLeft)">|◀</button>
+          <button id="btn-shuttle-rev" class="btn-transport" title="Shuttle Reversa (J)">◀◀</button>
+          <button id="btn-stop" class="btn-transport" title="Detener / Pausa (K)">■</button>
+          <button id="btn-play-pause" class="btn-transport btn-primary-transport" title="Reproducir / Pausa (Space)">▶</button>
+          <button id="btn-shuttle-fwd" class="btn-transport" title="Shuttle Adelante (L)">▶▶</button>
+          <button id="btn-step-next" class="btn-transport" title="Paso Adelante 1 Frame (ArrowRight)">▶|</button>
+        </div>
+      </div>
+      
+      <div class="header-right">
+        <button id="btn-mode-toggle" class="btn-toggle-mode" title="Conmutar entre Modo A (Vídeo Animatic) y Modo B (Audio + Storyboard Dinámico)">
+          <span class="mode-label">MODO:</span>
+          <span id="mode-badge" class="mode-badge mode-a">MODO A (VÍDEO)</span>
+        </button>
+        <button id="btn-bpm-snap" class="btn-header" title="Imantado Magnético a 93 BPM (Tecla B)">
+          <span class="snap-dot active"></span> BPM SNAP [B]
+        </button>
+        <button id="btn-fullscreen" class="btn-header btn-icon" title="Pantalla Completa (F11)">
+          <span id="fullscreen-icon">⛶</span>
+        </button>
+      </div>
+    </header>
+    
+    <!-- Middle Workspace: Viewer Stage + Inspector -->
+    <main id="main-workspace">
+      <!-- Center Viewer Stage -->
+      <section id="viewer-stage">
+        <div class="aspect-16-9-wrapper">
+          <!-- Mode A: 1080p Video Preview -->
+          <video id="video-preview" playsinline preload="auto"></video>
+          
+          <!-- Mode B: Dynamic Canvas + Master Audio -->
+          <canvas id="keyframe-canvas" width="1920" height="1080"></canvas>
+          <audio id="audio-master" preload="auto"></audio>
+          
+          <!-- Live Shot Banner Overlay (HUD) -->
+          <div id="shot-overlay" class="shot-overlay-banner">
+            <div class="overlay-row">
+              <span id="overlay-shot-id" class="shot-overlay-id">SHOT 01</span>
+              <span id="overlay-section" class="shot-overlay-section">[INTRO]</span>
+              <span id="overlay-singer" class="shot-overlay-singer singer-instrumental">INSTRUMENTAL</span>
+            </div>
+            <div id="overlay-shot-title" class="shot-overlay-title">Plano 01 — El Vacío y el Piano</div>
+          </div>
+
+          <!-- Mode indicator watermark in viewer -->
+          <div id="viewer-watermark" class="viewer-watermark">MODO A · ANIMATIC MASTER</div>
+        </div>
+      </section>
+      
+      <!-- Side Inspector Panel -->
+      <aside id="side-inspector">
+        <nav class="inspector-tabs">
+          <button class="tab-btn active" data-tab="tab-shot">Plano</button>
+          <button class="tab-btn" data-tab="tab-runpod">RunPod / Latent</button>
+          <button class="tab-btn" data-tab="tab-cast">Reparto</button>
+        </nav>
+        
+        <div class="inspector-content">
+          <!-- Tab 1: Shot Details -->
+          <div id="tab-shot" class="tab-pane active">
+            <div class="form-group">
+              <label for="shot-title-input">Identificador & Título del Plano</label>
+              <input id="shot-title-input" type="text" class="input-dark" value="Plano 01 - El Vacío y el Piano">
+            </div>
+            
+            <div class="form-row">
+              <div class="form-group half">
+                <label>Punto In</label>
+                <div id="shot-in-display" class="mono-display">00:00:00:00</div>
+              </div>
+              <div class="form-group half">
+                <label>Punto Out</label>
+                <div id="shot-out-display" class="mono-display">00:00:07:22</div>
+              </div>
+            </div>
+            
+            <div class="form-group">
+              <label>Miniatura de Keyframe</label>
+              <div id="shot-thumbnail-box" class="thumbnail-preview-box">
+                <img id="shot-thumb-img" alt="Keyframe preview" style="display:none;">
+                <div id="shot-thumb-placeholder" class="thumb-placeholder">
+                  <span class="placeholder-icon">🎨</span>
+                  <span class="placeholder-text">DÍA CERO · SIN IMAGEN</span>
+                </div>
+              </div>
+            </div>
+            
+            <div class="form-group">
+              <label for="shot-prompt-input">Prompt Escueto (Generación Wan 2.1 / SD)</label>
+              <textarea id="shot-prompt-input" class="textarea-dark" rows="3" placeholder="Descripción escueta para generación de keyframe..."></textarea>
+            </div>
+            
+            <div class="form-group">
+              <label>Imágenes de Referencia (Cast)</label>
+              <div id="reference-list" class="reference-chips">
+                <span class="ref-chip vega-chip">Vega Turnaround</span>
+              </div>
+              <button id="btn-add-ref" class="btn-subtle">+ Añadir Referencia</button>
+            </div>
+            
+            <button id="btn-request-keyframe" class="btn-cta-purple">⚡ Solicitar Keyframe a Nova</button>
+          </div>
+          
+          <!-- Tab 2: RunPod / LatentSync Settings -->
+          <div id="tab-runpod" class="tab-pane">
+            <div class="form-group-checkbox">
+              <input type="checkbox" id="check-has-singing" checked>
+              <label for="check-has-singing">Contiene Canto (Activar LatentSync)</label>
+            </div>
+            
+            <div class="card-dark margin-card">
+              <div class="card-title">Márgenes Fonéticos LatentSync</div>
+              <div class="margin-row">
+                <span class="margin-label">Pre-roll (+5 frames):</span>
+                <span id="margin-preroll-val" class="mono-val">166.7 ms</span>
+              </div>
+              <div class="margin-row">
+                <span class="margin-label">Post-roll (+8 frames):</span>
+                <span id="margin-postroll-val" class="mono-val">266.7 ms</span>
+              </div>
+              <div class="margin-divider"></div>
+              <div class="margin-row">
+                <span class="margin-label">Rango Padded:</span>
+                <span id="margin-padded-range" class="mono-val highlight-cyan">00:00:00:00 ➔ 00:00:08:00</span>
+              </div>
+            </div>
+            
+            <div class="form-group">
+              <label for="wan-spatial-input">Anclaje Espacial Wan 2.1</label>
+              <input id="wan-spatial-input" type="text" class="input-dark" value="Vega a la izquierda contemplando el piano, ángulo bajo">
+            </div>
+            
+            <div class="form-group">
+              <label for="select-environment">Estado de Atmósfera / Iluminación</label>
+              <select id="select-environment" class="select-dark">
+                <option value="ESTADO_01_NOCHE_PENUMBRA">ESTADO 01: Noche Penumbra (4200K)</option>
+                <option value="ESTADO_02_RUPTURA_DROP">ESTADO 02: Ruptura Drop-D (6500K / 2800K)</option>
+                <option value="ESTADO_03_ALBA_RESONANCIA">ESTADO 03: Alba Resonancia (Luz Dorada)</option>
+              </select>
+            </div>
+          </div>
+          
+          <!-- Tab 3: Project Cast -->
+          <div id="tab-cast" class="tab-pane">
+            <div class="cast-roster">
+              <div class="cast-card vega-card">
+                <div class="cast-header">
+                  <div class="cast-color-dot" style="background:#fc84c0;"></div>
+                  <div class="cast-name">Vega</div>
+                  <div class="cast-tag vega-tag">CONTRALTO</div>
+                </div>
+                <div class="cast-role">Voz principal de metal sinfónico · Piano de cola</div>
+                <div class="cast-descriptor">Cyberpunk lyre singer, magenta hair, neon glow</div>
+              </div>
+              
+              <div class="cast-card nova-card">
+                <div class="cast-header">
+                  <div class="cast-color-dot" style="background:#00e5ff;"></div>
+                  <div class="cast-name">Nova</div>
+                  <div class="cast-tag nova-tag">SOPRANO</div>
+                </div>
+                <div class="cast-role">Voz lírica etérea · Armónicos celestiales</div>
+                <div class="cast-descriptor">Celestial white hair, electric cyan circuits, ethereal aura</div>
+              </div>
+              
+              <div class="cast-card twinber-card">
+                <div class="cast-header">
+                  <div class="cast-color-dot" style="background:#a855f7;"></div>
+                  <div class="cast-name">Twinber</div>
+                  <div class="cast-tag twinber-tag">CREADOR</div>
+                </div>
+                <div class="cast-role">Compositor · Guitarra Drop-D · Conductor</div>
+                <div class="cast-descriptor">Composer silhouette, tube amp glow, amber warmth</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+    
+    <!-- Bottom Timeline Multitrack Container (Placeholder for M2) -->
+    <footer id="bottom-timeline">
+      <div class="timeline-toolbar">
+        <div class="toolbar-left">
+          <div class="tool-group">
+            <button id="tool-select" class="btn-tool active" data-mode="select" title="Puntero de Selección (V)">V</button>
+            <button id="tool-rolling" class="btn-tool" data-mode="rolling" title="Rolling Edit (N)">N</button>
+            <button id="tool-ripple" class="btn-tool" data-mode="ripple" title="Ripple Edit (R)">R</button>
+          </div>
+          <button id="btn-add-shot" class="btn-subtle">+ Nuevo Plano (Shift+N)</button>
+        </div>
+        
+        <div class="toolbar-center">
+          <span class="snap-badge active">SNAP: 93 BPM · 4/4 (Activo)</span>
+          <span id="current-bar-display" class="bar-badge">COMPÁS 1 / 105</span>
+        </div>
+        
+        <div class="toolbar-right">
+          <label for="timeline-zoom-slider" class="zoom-label">Zoom</label>
+          <input id="timeline-zoom-slider" type="range" min="1" max="10" value="3">
+          <span id="audio-duration-display" class="mono-display">04:30:15 / 270.52s</span>
+        </div>
+      </div>
+      
+      <!-- Time Ruler -->
+      <div id="time-ruler" class="timeline-ruler">
+        <div class="ruler-ticks" id="ruler-ticks"></div>
+        <div id="ruler-playhead" class="ruler-playhead-cursor"></div>
+      </div>
+      
+      <!-- Track Lanes Container (5 Multitrack Lanes) -->
+      <div id="track-lanes" class="timeline-lanes">
+        <!-- Track 1: Musical Structure & Score -->
+        <div class="track-lane track-score">
+          <div class="track-header">
+            <span class="track-icon">🎼</span> Partitura (93 BPM)
+          </div>
+          <div class="track-content" id="lane-score-content">
+            <div class="score-section-block section-intro" style="left:0%; width:22.8%;">[INTRO] Compases 1–24</div>
+            <div class="score-section-block section-verse" style="left:22.8%; width:23.0%;">[VERSE 1] Compases 25–48</div>
+            <div class="score-section-block section-chorus" style="left:45.8%; width:26.7%;">[CHORUS] Compases 49–76</div>
+            <div class="score-section-block section-bridge" style="left:72.5%; width:15.3%;">[BRIDGE] Compases 77–92</div>
+            <div class="score-section-block section-outro" style="left:87.8%; width:12.2%;">[OUTRO] Compases 93–105</div>
+          </div>
+        </div>
+        
+        <!-- Track 2: Atmosphere & Lighting -->
+        <div class="track-lane track-atmosphere">
+          <div class="track-header">
+            <span class="track-icon">💡</span> Atmósfera
+          </div>
+          <div class="track-content" id="lane-atmosphere-content">
+            <div class="atmosphere-block atm-noche" style="left:0%; width:22.8%;">NOCHE PENUMBRA (4200K)</div>
+            <div class="atmosphere-block atm-ruptura" style="left:22.8%; width:49.7%;">RUPTURA DROP-D (6500K / 2800K)</div>
+            <div class="atmosphere-block atm-alba" style="left:72.5%; width:27.5%;">ALBA RESONANCIA</div>
+          </div>
+        </div>
+        
+        <!-- Track 3: Shots / Storyboard -->
+        <div class="track-lane track-shots">
+          <div class="track-header">
+            <span class="track-icon">🎞</span> Planos
+          </div>
+          <div class="track-content" id="lane-shots-content">
+            <!-- Will be populated dynamically by player.js -->
+          </div>
+        </div>
+        
+        <!-- Track 4: Subtitles & Vocals -->
+        <div class="track-lane track-subtitles">
+          <div class="track-header">
+            <span class="track-icon">🎤</span> Voces
+          </div>
+          <div class="track-content" id="lane-subtitles-content">
+            <div class="subtitle-block singer-instrumental" style="left:0%; width:22.8%;">[Instrumental: Piano & Cello]</div>
+            <div class="subtitle-block singer-vega" style="left:22.8%; width:11.5%;">Vega: «En el silencio del cristal...»</div>
+            <div class="subtitle-block singer-nova" style="left:34.3%; width:11.5%;">Nova: «La lira despierta en la penumbra...»</div>
+            <div class="subtitle-block singer-duo" style="left:45.8%; width:26.7%;">Dúo: «¡Que cante el metal y el alma!»</div>
+          </div>
+        </div>
+        
+        <!-- Track 5: RunPod Direction Pins -->
+        <div class="track-lane track-pins">
+          <div class="track-header">
+            <span class="track-icon">📌</span> RunPod Pins
+          </div>
+          <div class="track-content" id="lane-pins-content">
+            <div class="pin-marker" style="left:22.8%;" title="LatentSync Start Vega">+5 frames margin</div>
+            <div class="pin-marker" style="left:45.8%;" title="Wan 2.1 Spatial Anchor Duo">Anchor: Center</div>
+          </div>
+        </div>
+        
+        <!-- Visual Scrubber Playhead Line across all tracks -->
+        <div id="timeline-scrubber-line" class="timeline-scrubber-line"></div>
+        <!-- Magnetic BPM Snap Indicator Guideline -->
+        <div id="timeline-snap-indicator" class="timeline-snap-indicator" style="display: none;"></div>
+      </div>
+    </footer>
+  </div>
+
+  <script src="cast_manager.js"></script>
+  <script src="subtitle_editor.js"></script>
+  <script src="score_parser.js"></script>
+  <script src="timeline.js"></script>
+  <script src="player.js"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+{
+  "name": "timeline-director",
+  "version": "1.0.0",
+  "description": "Timeline Director Suite — La Mesa de Dirección de la Lira",
+  "main": "src/main/index.js",
+  "private": true,
+  "scripts": {
+    "start": "electron --no-sandbox .",
+    "check": "node --check src/main/index.js && node --check src/main/preload.js",
+    "test:m1": "node test_m1.js",
+    "test:m2": "node test_m2.js",
+    "test:m3": "node test_m3.js",
+    "test:m4": "node test_m4.js",
+    "test": "node test_m1.js && node test_m2.js && node test_m3.js && node test_m4.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0"
+  },
+  "keywords": [
+    "electron",
+    "timeline",
+    "storyboard",
+    "mcp",
+    "postproduction",
+    "runpod"
+  ],
+  "author": "Twinber & Nova",
+  "license": "UNLICENSED"
+}
