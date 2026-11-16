@@ -518,8 +518,8 @@
       }
     }
 
-    setPlayhead(timeSeconds) {
-      if (this.isDragging && this.dragType === 'scrub') {
+    setPlayhead(timeSeconds, source = 'external') {
+      if (source === 'external' && this.isDragging && this.dragType === 'scrub') {
         return;
       }
       const t = Math.max(0.0, Math.min(this.totalDuration, Number(timeSeconds) || 0.0));
@@ -807,7 +807,7 @@
     }
 
     seekTo(timeSeconds) {
-      this.setPlayhead(timeSeconds);
+      this.setPlayhead(timeSeconds, 'user');
       for (const cb of this.onSeekCallbacks) {
         cb(this.currentTime);
       }

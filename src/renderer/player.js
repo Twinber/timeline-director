@@ -515,7 +515,7 @@ class DualPlayerEngine {
     if (window.timelineEngine) {
       // 1. Player time updates move timeline playhead
       this.onTimeUpdate((time) => {
-        window.timelineEngine.setPlayhead(time);
+        window.timelineEngine.setPlayhead(time, 'external');
       });
 
       // 2. Timeline seek updates player
@@ -1235,16 +1235,19 @@ class DualPlayerEngine {
       });
     });
 
-    // Time Ruler Click Scrubbing (fallback when timelineEngine not loaded)
+    // Time Ruler Click Scrubbing
     this.timeRuler.addEventListener('click', (e) => {
-      if (window.timelineEngine) return;
       const rect = this.timeRuler.getBoundingClientRect();
       const headerOffsetPx = 120;
       const clickX = e.clientX - rect.left - headerOffsetPx;
       const availWidth = rect.width - headerOffsetPx;
       if (availWidth > 0 && clickX >= 0) {
         const ratio = Math.max(0, Math.min(1, clickX / availWidth));
-        this.seek(ratio * this.totalDuration);
+        const targetTime = ratio * this.totalDuration;
+        this.seek(targetTime);
+        if (window.timelineEngine) {
+          window.timelineEngine.setPlayhead(targetTime, 'user');
+        }
       }
     });
 

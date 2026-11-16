@@ -384,17 +384,21 @@ timeline.isDragging = true;
 timeline.dragType = 'scrub';
 timeline.currentTime = 45.0;
 
-// An incoming timeupdate shouldn't reset playhead when user is actively scrubbing
-timeline.setPlayhead(0.0);
-assert.strictEqual(timeline.currentTime, 45.0, 'setPlayhead must NOT overwrite playhead during active scrub drag');
+// An incoming external timeupdate shouldn't reset playhead when user is actively scrubbing
+timeline.setPlayhead(0.0, 'external');
+assert.strictEqual(timeline.currentTime, 45.0, 'setPlayhead(external) must NOT overwrite playhead during active scrub drag');
 
-// Once dragging ends, setPlayhead updates normally
+// User initiated seekTo MUST update playhead even during active drag
+timeline.seekTo(65.0);
+assert.strictEqual(timeline.currentTime, 65.0, 'seekTo (user initiated) MUST update playhead immediately');
+
+// Once dragging ends, setPlayhead updates normally from any source
 timeline.isDragging = false;
 timeline.dragType = null;
 timeline.setPlayhead(50.0);
 assert.strictEqual(timeline.currentTime, 50.0, 'setPlayhead updates normally when drag is complete');
 
-console.log('✓ Player event hooks, bidirectional timeline bridge, input guard, and scrub hold verified.');
+console.log('✓ Player event hooks, bidirectional timeline bridge, input guard, scrub hold, and user seek priority verified.');
 
 console.log('\n====================================================');
 console.log('ALL 5 MILESTONE 2 TEST SUITES PASSED PERFECTLY!');
