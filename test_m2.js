@@ -400,8 +400,72 @@ assert.strictEqual(timeline.currentTime, 50.0, 'setPlayhead updates normally whe
 
 console.log('✓ Player event hooks, bidirectional timeline bridge, input guard, scrub hold, and user seek priority verified.');
 
+// ============================================================================
+// Suite 6: Atmosphere & Lighting Track Editing & Inspector Sync
+// ============================================================================
+console.log('\n--- Suite 6: Atmosphere & Lighting Track Editing & Inspector Sync ---');
+
+// 6.1 Atmosphere Selection & Event Dispatch
+let selectedAtm = null;
+timeline.onAtmosphereSelect((atm) => {
+  selectedAtm = atm;
+});
+
+const initialSelect = timeline.selectAtmosphere('atm_2');
+assert.strictEqual(timeline.activeAtmosphereId, 'atm_2', 'Active atmosphere ID must be atm_2');
+assert.strictEqual(selectedAtm.id, 'atm_2', 'onAtmosphereSelect callback must receive selected atmosphere');
+assert.strictEqual(selectedAtm.state, 'ESTADO_02_RUPTURA_DROP', 'Atmosphere state matches manifest');
+
+// 6.2 Update Atmosphere Fields
+timeline.updateActiveAtmosphere({
+  title: 'Ruptura Drop-D Modificada',
+  color_temp: '7000K / 3000K',
+  prompt: 'Custom lighting prompt test'
+});
+const activeUpdated = timeline.getActiveAtmosphere();
+assert.strictEqual(activeUpdated.title, 'Ruptura Drop-D Modificada', 'Atmosphere title updated');
+assert.strictEqual(activeUpdated.color_temp, '7000K / 3000K', 'Atmosphere color temp updated');
+assert.strictEqual(activeUpdated.prompt, 'Custom lighting prompt test', 'Atmosphere prompt updated');
+
+// 6.3 Rolling Edit Between Atmosphere Segments (Seam Invariance)
+const atmCountBefore = timeline.atmosphere.length;
+const rollRes = timeline.trimAtmosphereRolling('atm_1', 75.0);
+assert.strictEqual(rollRes.success, true, 'Atmosphere rolling edit must succeed');
+assertCloseTo(timeline.atmosphere[0].end_time, 75.0, 0.001, 'Atmosphere 1 end_time updated to 75.0');
+assertCloseTo(timeline.atmosphere[1].start_time, 75.0, 0.001, 'Atmosphere 2 start_time updated to 75.0 (seamless seam)');
+
+// 6.4 Split Atmosphere Segment
+const splitRes = timeline.splitAtmosphereAtTime(120.0);
+assert.strictEqual(splitRes.success, true, 'splitAtmosphereAtTime must succeed');
+assert.strictEqual(timeline.atmosphere.length, atmCountBefore + 1, 'Atmosphere segments incremented by 1');
+const splitSegment = timeline.atmosphere.find(a => a.id === splitRes.newAtmosphere.id);
+assert.ok(splitSegment, 'Newly created atmosphere segment exists in array');
+assertCloseTo(splitSegment.start_time, 120.0, 0.001, 'New segment starts at split boundary');
+
+// 6.5 Delete Atmosphere Segment (Seamless Merge)
+const delRes = timeline.deleteAtmosphere(splitSegment.id);
+assert.strictEqual(delRes.success, true, 'deleteAtmosphere must succeed');
+assert.strictEqual(timeline.atmosphere.length, atmCountBefore, 'Atmosphere segments count restored after merge');
+assert.strictEqual(timeline.atmosphere[0].start_time, 0.0, 'Project atmosphere starts at 0.0s');
+assertCloseTo(timeline.atmosphere[timeline.atmosphere.length - 1].end_time, timeline.totalDuration, 0.01, 'Atmosphere covers total duration seamlessly');
+
+// 6.6 HTML DOM Contract for Atmosphere Inspector
+const htmlContent = fs.readFileSync(path.join(__dirname, 'src/renderer/index.html'), 'utf8');
+assert.ok(htmlContent.includes('id="tab-btn-atmosphere"'), 'HTML contains tab-btn-atmosphere button');
+assert.ok(htmlContent.includes('id="tab-atmosphere"'), 'HTML contains tab-atmosphere panel');
+assert.ok(htmlContent.includes('id="atm-state-input"'), 'HTML contains atm-state-input');
+assert.ok(htmlContent.includes('id="atm-title-input"'), 'HTML contains atm-title-input');
+assert.ok(htmlContent.includes('id="atm-in-display"'), 'HTML contains atm-in-display');
+assert.ok(htmlContent.includes('id="atm-out-display"'), 'HTML contains atm-out-display');
+assert.ok(htmlContent.includes('id="atm-colortemp-select"'), 'HTML contains atm-colortemp-select');
+assert.ok(htmlContent.includes('id="atm-prompt-input"'), 'HTML contains atm-prompt-input');
+assert.ok(htmlContent.includes('id="btn-add-atmosphere"'), 'HTML contains btn-add-atmosphere');
+assert.ok(htmlContent.includes('id="btn-delete-atmosphere"'), 'HTML contains btn-delete-atmosphere');
+
+console.log('✓ Atmosphere track selection, updates, rolling trims, splitting, deletion, and DOM controls verified.');
+
 console.log('\n====================================================');
-console.log('ALL 5 MILESTONE 2 TEST SUITES PASSED PERFECTLY!');
+console.log('ALL 6 MILESTONE 2 TEST SUITES PASSED PERFECTLY!');
 console.log('====================================================\n');
 
 process.exit(0);

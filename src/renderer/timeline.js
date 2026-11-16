@@ -149,24 +149,30 @@
       start_time: 0.0,
       end_time: 61.94,
       state: 'ESTADO_01_NOCHE_PENUMBRA',
+      title: 'Noche Penumbra (4200K)',
       color_temp: '4200K',
-      css_class: 'atm-noche'
+      css_class: 'atm-noche',
+      prompt: 'Gothic cathedral gloom, cool 4200K ambient, dim overhead key light on grand piano, faint purple and cyan bioluminescence, obsidian floor reflections'
     },
     {
       id: 'atm_2',
       start_time: 61.94,
       end_time: 185.81,
       state: 'ESTADO_02_RUPTURA_DROP',
+      title: 'Ruptura Drop-D (6500K / 2800K)',
       color_temp: '6500K / 2800K',
-      css_class: 'atm-ruptura'
+      css_class: 'atm-ruptura',
+      prompt: 'Symphonic metal concert breakdown, violent cold 6500K strobe flashes, warm 2800K tube amp glow, golden pyrotechnics, celestial rose window in violet and gold'
     },
     {
       id: 'atm_3',
       start_time: 185.81,
       end_time: 270.52,
       state: 'ESTADO_03_ALBA_RESONANCIA',
+      title: 'Alba Resonancia (Luz Dorada)',
       color_temp: '5500K',
-      css_class: 'atm-alba'
+      css_class: 'atm-alba',
+      prompt: 'Dawn resonance, majestic golden morning rays breaking through high stained glass, volumetric haze, ethereal sunrise over obsidian mirror floor'
     }
   ];
 
@@ -183,6 +189,7 @@
       this.bpmSnapEnabled = options.bpmSnapEnabled !== undefined ? options.bpmSnapEnabled : true;
       this.currentTime = 0.0;
       this.activeShotId = 1;
+      this.activeAtmosphereId = 'atm_1';
 
       // Project datasets
       this.shots = options.shots ? JSON.parse(JSON.stringify(options.shots)) : [];
@@ -194,6 +201,7 @@
       // Callbacks
       this.onSeekCallbacks = [];
       this.onShotSelectCallbacks = [];
+      this.onAtmosphereSelectCallbacks = [];
       this.onProjectChangeCallbacks = [];
       this.onEditModeChangeCallbacks = [];
       this.onSnapToggleCallbacks = [];
@@ -648,16 +656,66 @@
       if (!this.laneAtmosphere) return;
       this.laneAtmosphere.innerHTML = '';
 
-      for (const atm of this.atmosphere) {
+      for (let i = 0; i < this.atmosphere.length; i++) {
+        const atm = this.atmosphere[i];
         const leftPercent = (atm.start_time / this.totalDuration) * 100;
         const widthPercent = ((atm.end_time - atm.start_time) / this.totalDuration) * 100;
 
         const block = document.createElement('div');
         block.className = `atmosphere-block ${atm.css_class || 'atm-noche'}`;
+        if (atm.id === this.activeAtmosphereId) {
+          block.classList.add('selected');
+        }
+        block.dataset.atmId = atm.id;
         block.style.left = `${leftPercent}%`;
         block.style.width = `${Math.max(1.0, widthPercent)}%`;
-        block.textContent = `${atm.state} (${atm.color_temp})`;
-        block.title = `${atm.state} [${atm.color_temp}] ${atm.start_time.toFixed(1)}s - ${atm.end_time.toFixed(1)}s`;
+
+        // Left trim handle
+        const handleLeft = document.createElement('div');
+        handleLeft.className = 'trim-handle trim-left';
+        handleLeft.title = 'Recortar inicio de atmósfera';
+        handleLeft.addEventListener('mousedown', (e) => {
+          e.stopPropagation();
+          this.startDrag(e, 'trim-atm-left', atm.id);
+        });
+        block.appendChild(handleLeft);
+
+        // Right trim handle
+        const handleRight = document.createElement('div');
+        handleRight.className = 'trim-handle trim-right';
+        handleRight.title = 'Recortar fin de atmósfera';
+        handleRight.addEventListener('mousedown', (e) => {
+          e.stopPropagation();
+          this.startDrag(e, 'trim-atm-right', atm.id);
+        });
+        block.appendChild(handleRight);
+
+        // Rolling seam handle (between atm i and atm i+1)
+        if (i < this.atmosphere.length - 1) {
+          const seam = document.createElement('div');
+          seam.className = 'seam-handle';
+          seam.title = 'Rolling Edit frontera de atmósfera';
+          seam.addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+            this.startDrag(e, 'seam-atm', atm.id);
+          });
+          block.appendChild(seam);
+        }
+
+        const label = document.createElement('span');
+        label.className = 'atm-block-label';
+        label.textContent = `${atm.title || atm.state} (${atm.color_temp || ''})`;
+        block.appendChild(label);
+
+        block.title = `${atm.title || atm.state} [${atm.color_temp || ''}] ${atm.start_time.toFixed(1)}s - ${atm.end_time.toFixed(1)}s`;
+
+        // Click to select & seek
+        block.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.selectAtmosphere(atm.id);
+          this.seekTo(atm.start_time);
+        });
+
         this.laneAtmosphere.appendChild(block);
       }
     }
@@ -863,6 +921,12 @@
         }
       } else if (this.dragType === 'seam') {
         this.trimRolling(this.activeDragShotId, candidateTime, { shiftKey: e.shiftKey });
+      } else if (this.dragType === 'trim-atm-left') {
+        this.trimAtmosphereStandard(this.activeDragShotId, 'left', candidateTime, { shiftKey: e.shiftKey });
+      } else if (this.dragType === 'trim-atm-right') {
+        this.trimAtmosphereStandard(this.activeDragShotId, 'right', candidateTime, { shiftKey: e.shiftKey });
+      } else if (this.dragType === 'seam-atm') {
+        this.trimAtmosphereRolling(this.activeDragShotId, candidateTime, { shiftKey: e.shiftKey });
       }
     }
 
@@ -1012,6 +1076,186 @@
         }
       }
       return collisions;
+    }
+
+    // =========================================================================
+    // Atmosphere & Lighting Track Management & Editing
+    // =========================================================================
+
+    onAtmosphereSelect(callback) {
+      if (typeof callback === 'function') {
+        this.onAtmosphereSelectCallbacks.push(callback);
+      }
+    }
+
+    selectAtmosphere(atmId) {
+      this.activeAtmosphereId = String(atmId);
+      this.renderTrackAtmosphere();
+      const atm = this.getActiveAtmosphere();
+      if (atm) {
+        for (const cb of this.onAtmosphereSelectCallbacks) {
+          cb(atm);
+        }
+      }
+      return atm;
+    }
+
+    getActiveAtmosphere() {
+      return this.atmosphere.find((a) => a.id === this.activeAtmosphereId) || this.atmosphere[0] || null;
+    }
+
+    updateActiveAtmosphere(fields = {}) {
+      const atm = this.getActiveAtmosphere();
+      if (!atm) return null;
+      if (fields.state !== undefined) atm.state = String(fields.state);
+      if (fields.title !== undefined) atm.title = String(fields.title);
+      if (fields.color_temp !== undefined) atm.color_temp = String(fields.color_temp);
+      if (fields.css_class !== undefined) atm.css_class = String(fields.css_class);
+      if (fields.prompt !== undefined) atm.prompt = String(fields.prompt);
+      this.renderTrackAtmosphere();
+      this.notifyProjectChange();
+      return atm;
+    }
+
+    trimAtmosphereRolling(atmId, newBoundary, options = {}) {
+      const idx = this.atmosphere.findIndex((a) => a.id === atmId);
+      if (idx === -1 || idx === this.atmosphere.length - 1) {
+        return { success: false, error: 'Cannot roll last atmosphere boundary', atmosphere: this.atmosphere };
+      }
+
+      const atmA = this.atmosphere[idx];
+      const atmB = this.atmosphere[idx + 1];
+
+      let targetSeam = Number(this.snapTime(newBoundary, options));
+
+      // Clamp left
+      if (targetSeam - atmA.start_time < this.minDuration) {
+        targetSeam = atmA.start_time + this.minDuration;
+      }
+      // Clamp right
+      if (atmB.end_time - targetSeam < this.minDuration) {
+        targetSeam = atmB.end_time - this.minDuration;
+      }
+
+      atmA.end_time = Number(targetSeam.toFixed(6));
+      atmB.start_time = Number(targetSeam.toFixed(6));
+
+      this.renderTrackAtmosphere();
+      const active = this.getActiveAtmosphere();
+      if (active) {
+        for (const cb of this.onAtmosphereSelectCallbacks) {
+          cb(active);
+        }
+      }
+      this.notifyProjectChange();
+      return { success: true, atmosphere: this.atmosphere };
+    }
+
+    trimAtmosphereStandard(atmId, handle, candidateTime, options = {}) {
+      const idx = this.atmosphere.findIndex((a) => a.id === atmId);
+      if (idx === -1) return { success: false, error: 'Atmosphere not found', atmosphere: this.atmosphere };
+
+      const atm = this.atmosphere[idx];
+      const snappedTime = this.snapTime(candidateTime, options);
+
+      if (handle === 'left') {
+        const lowerBound = idx === 0 ? 0.0 : this.atmosphere[idx - 1].end_time;
+        const upperBound = atm.end_time - this.minDuration;
+        const clampedStart = Math.min(upperBound, Math.max(lowerBound, snappedTime));
+        atm.start_time = Number(clampedStart.toFixed(6));
+        if (idx > 0) {
+          this.atmosphere[idx - 1].end_time = atm.start_time;
+        }
+      } else if (handle === 'right') {
+        const lowerBound = atm.start_time + this.minDuration;
+        const upperBound = idx === this.atmosphere.length - 1 ? this.totalDuration : this.atmosphere[idx + 1].start_time;
+        const clampedEnd = Math.min(upperBound, Math.max(lowerBound, snappedTime));
+        atm.end_time = Number(clampedEnd.toFixed(6));
+        if (idx < this.atmosphere.length - 1) {
+          this.atmosphere[idx + 1].start_time = atm.end_time;
+        }
+      }
+
+      this.renderTrackAtmosphere();
+      const active = this.getActiveAtmosphere();
+      if (active) {
+        for (const cb of this.onAtmosphereSelectCallbacks) {
+          cb(active);
+        }
+      }
+      this.notifyProjectChange();
+      return { success: true, atmosphere: this.atmosphere };
+    }
+
+    splitAtmosphereAtTime(splitTime) {
+      const t = splitTime !== undefined ? Number(splitTime) : this.currentTime;
+      let idx = this.atmosphere.findIndex((a) => t > a.start_time + this.minDuration && t < a.end_time - this.minDuration);
+      if (idx === -1) {
+        const active = this.getActiveAtmosphere();
+        if (!active) return { success: false, error: 'No atmosphere to split' };
+        idx = this.atmosphere.findIndex((a) => a.id === active.id);
+        if (idx === -1) return { success: false, error: 'Active atmosphere not found' };
+      }
+
+      const target = this.atmosphere[idx];
+      let splitPoint = t;
+      if (splitPoint <= target.start_time + this.minDuration || splitPoint >= target.end_time - this.minDuration) {
+        splitPoint = (target.start_time + target.end_time) / 2;
+      }
+
+      const snappedSplit = this.snapTime(splitPoint);
+      const newEnd = Number(snappedSplit.toFixed(6));
+      const oldEnd = target.end_time;
+
+      target.end_time = newEnd;
+
+      const newId = `atm_${Date.now()}`;
+      const newAtm = {
+        id: newId,
+        start_time: newEnd,
+        end_time: oldEnd,
+        state: `${target.state}_VAR`,
+        title: `${target.title || target.state} (Variación)`,
+        color_temp: target.color_temp || '5000K',
+        css_class: target.css_class || 'atm-noche',
+        prompt: target.prompt || ''
+      };
+
+      this.atmosphere.splice(idx + 1, 0, newAtm);
+      this.selectAtmosphere(newId);
+      this.renderTrackAtmosphere();
+      this.notifyProjectChange();
+      return { success: true, newAtmosphere: newAtm, atmosphere: this.atmosphere };
+    }
+
+    deleteAtmosphere(atmId = null) {
+      const idToDelete = atmId || this.activeAtmosphereId;
+      if (this.atmosphere.length <= 1) {
+        return { success: false, error: 'Cannot delete the only atmosphere track segment' };
+      }
+
+      const idx = this.atmosphere.findIndex((a) => a.id === idToDelete);
+      if (idx === -1) return { success: false, error: 'Atmosphere not found' };
+
+      const target = this.atmosphere[idx];
+      if (idx > 0) {
+        this.atmosphere[idx - 1].end_time = target.end_time;
+        this.activeAtmosphereId = this.atmosphere[idx - 1].id;
+      } else {
+        this.atmosphere[1].start_time = target.start_time;
+        this.activeAtmosphereId = this.atmosphere[1].id;
+      }
+
+      this.atmosphere.splice(idx, 1);
+      this.renderTrackAtmosphere();
+      const active = this.getActiveAtmosphere();
+      if (active) {
+        for (const cb of this.onAtmosphereSelectCallbacks) {
+          cb(active);
+        }
+      }
+      this.notifyProjectChange();
+      return { success: true, atmosphere: this.atmosphere };
     }
 
     notifyProjectChange() {

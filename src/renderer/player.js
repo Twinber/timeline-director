@@ -432,6 +432,18 @@ class DualPlayerEngine {
     this.wanSpatialInput = document.getElementById('wan-spatial-input');
     this.selectEnvironment = document.getElementById('select-environment');
 
+    // Atmosphere Inspector Elements
+    this.atmStateInput = document.getElementById('atm-state-input');
+    this.atmTitleInput = document.getElementById('atm-title-input');
+    this.atmInDisplay = document.getElementById('atm-in-display');
+    this.atmOutDisplay = document.getElementById('atm-out-display');
+    this.atmColorTempSelect = document.getElementById('atm-colortemp-select');
+    this.atmColorTempInput = document.getElementById('atm-colortemp-input');
+    this.atmThemeSelect = document.getElementById('atm-theme-select');
+    this.atmPromptInput = document.getElementById('atm-prompt-input');
+    this.btnAddAtmosphere = document.getElementById('btn-add-atmosphere');
+    this.btnDeleteAtmosphere = document.getElementById('btn-delete-atmosphere');
+
     // Timeline Elements
     this.rulerPlayhead = document.getElementById('ruler-playhead');
     this.timelineScrubber = document.getElementById('timeline-scrubber-line');
@@ -526,13 +538,27 @@ class DualPlayerEngine {
       // 3. Timeline shot selection updates player active shot
       window.timelineEngine.onShotSelect((shot) => {
         this.updateActiveShot(shot);
+        this.switchInspectorTab('tab-shot');
       });
 
-      // 4. Shot trims update player.shots and broadcast state
+      // 4. Timeline atmosphere selection updates atmosphere inspector
+      window.timelineEngine.onAtmosphereSelect((atm) => {
+        this.updateAtmosphereInspector(atm);
+        this.switchInspectorTab('tab-atmosphere');
+      });
+
+      // 5. Shot trims update player.shots and broadcast state
       window.timelineEngine.onProjectChange((newShots) => {
-        this.shots = JSON.parse(JSON.stringify(newShots));
+        if (Array.isArray(newShots)) {
+          this.shots = JSON.parse(JSON.stringify(newShots));
+        }
         this.broadcastState();
       });
+
+      const initialAtm = window.timelineEngine.getActiveAtmosphere();
+      if (initialAtm) {
+        this.updateAtmosphereInspector(initialAtm);
+      }
     }
   }
 
@@ -1120,6 +1146,47 @@ class DualPlayerEngine {
     });
   }
 
+  switchInspectorTab(tabId) {
+    if (typeof document === 'undefined') return;
+    const tabButtons = document.querySelectorAll('.tab-btn');
+    const tabPanes = document.querySelectorAll('.tab-pane');
+    tabButtons.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tab === tabId);
+    });
+    tabPanes.forEach((pane) => {
+      pane.classList.toggle('active', pane.id === tabId);
+    });
+  }
+
+  updateAtmosphereInspector(atm) {
+    if (!atm || typeof document === 'undefined') return;
+    if (this.atmStateInput && document.activeElement !== this.atmStateInput) {
+      this.atmStateInput.value = atm.state || '';
+    }
+    if (this.atmTitleInput && document.activeElement !== this.atmTitleInput) {
+      this.atmTitleInput.value = atm.title || atm.state || '';
+    }
+    if (this.atmInDisplay) {
+      this.atmInDisplay.textContent = secondsToSMPTE(atm.start_time, this.fps);
+    }
+    if (this.atmOutDisplay) {
+      this.atmOutDisplay.textContent = secondsToSMPTE(atm.end_time, this.fps);
+    }
+    if (this.atmColorTempInput && document.activeElement !== this.atmColorTempInput) {
+      this.atmColorTempInput.value = atm.color_temp || '';
+    }
+    if (this.atmColorTempSelect) {
+      const match = Array.from(this.atmColorTempSelect.options).some(o => o.value === atm.color_temp);
+      this.atmColorTempSelect.value = match ? atm.color_temp : 'custom';
+    }
+    if (this.atmThemeSelect && document.activeElement !== this.atmThemeSelect) {
+      this.atmThemeSelect.value = atm.css_class || 'atm-noche';
+    }
+    if (this.atmPromptInput && document.activeElement !== this.atmPromptInput) {
+      this.atmPromptInput.value = atm.prompt || '';
+    }
+  }
+
   updateShuttleBadge() {
     this.shuttleBadge.className = 'shuttle-badge';
     if (this.state === 'PAUSED') {
@@ -1227,13 +1294,77 @@ class DualPlayerEngine {
     const tabButtons = document.querySelectorAll('.tab-btn');
     tabButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
-        tabButtons.forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
-        btn.classList.add('active');
-        const target = document.getElementById(btn.dataset.tab);
-        if (target) target.classList.add('active');
+        this.switchInspectorTab(btn.dataset.tab);
       });
     });
+
+    // Atmosphere Inspector Form Events
+    if (this.atmStateInput) {
+      this.atmStateInput.addEventListener('input', () => {
+        if (window.timelineEngine) {
+          window.timelineEngine.updateActiveAtmosphere({ state: this.atmStateInput.value });
+        }
+      });
+    }
+    if (this.atmTitleInput) {
+      this.atmTitleInput.addEventListener('input', () => {
+        if (window.timelineEngine) {
+          window.timelineEngine.updateActiveAtmosphere({ title: this.atmTitleInput.value });
+        }
+      });
+    }
+    if (this.atmColorTempInput) {
+      this.atmColorTempInput.addEventListener('input', () => {
+        if (window.timelineEngine) {
+          window.timelineEngine.updateActiveAtmosphere({ color_temp: this.atmColorTempInput.value });
+        }
+      });
+    }
+    if (this.atmColorTempSelect) {
+      this.atmColorTempSelect.addEventListener('change', () => {
+        if (this.atmColorTempSelect.value !== 'custom') {
+          if (this.atmColorTempInput) this.atmColorTempInput.value = this.atmColorTempSelect.value;
+          if (window.timelineEngine) {
+            window.timelineEngine.updateActiveAtmosphere({ color_temp: this.atmColorTempSelect.value });
+          }
+        }
+      });
+    }
+    if (this.atmThemeSelect) {
+      this.atmThemeSelect.addEventListener('change', () => {
+        if (window.timelineEngine) {
+          window.timelineEngine.updateActiveAtmosphere({ css_class: this.atmThemeSelect.value });
+        }
+      });
+    }
+    if (this.atmPromptInput) {
+      this.atmPromptInput.addEventListener('input', () => {
+        if (window.timelineEngine) {
+          window.timelineEngine.updateActiveAtmosphere({ prompt: this.atmPromptInput.value });
+        }
+      });
+    }
+    if (this.btnAddAtmosphere) {
+      this.btnAddAtmosphere.addEventListener('click', () => {
+        if (window.timelineEngine) {
+          const res = window.timelineEngine.splitAtmosphereAtTime(this.currentTime);
+          if (res.success && res.newAtmosphere) {
+            this.updateAtmosphereInspector(res.newAtmosphere);
+          }
+        }
+      });
+    }
+    if (this.btnDeleteAtmosphere) {
+      this.btnDeleteAtmosphere.addEventListener('click', () => {
+        if (window.timelineEngine) {
+          const res = window.timelineEngine.deleteAtmosphere();
+          if (res.success) {
+            const active = window.timelineEngine.getActiveAtmosphere();
+            if (active) this.updateAtmosphereInspector(active);
+          }
+        }
+      });
+    }
 
     // Time Ruler Click Scrubbing
     this.timeRuler.addEventListener('click', (e) => {

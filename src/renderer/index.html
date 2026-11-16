@@ -87,9 +87,10 @@
       <!-- Side Inspector Panel -->
       <aside id="side-inspector">
         <nav class="inspector-tabs">
-          <button class="tab-btn active" data-tab="tab-shot">Plano</button>
-          <button class="tab-btn" data-tab="tab-runpod">RunPod / Latent</button>
-          <button class="tab-btn" data-tab="tab-cast">Reparto</button>
+          <button id="tab-btn-shot" class="tab-btn active" data-tab="tab-shot">Plano</button>
+          <button id="tab-btn-atmosphere" class="tab-btn" data-tab="tab-atmosphere">Atmósfera</button>
+          <button id="tab-btn-runpod" class="tab-btn" data-tab="tab-runpod">RunPod / Latent</button>
+          <button id="tab-btn-cast" class="tab-btn" data-tab="tab-cast">Reparto</button>
         </nav>
         
         <div class="inspector-content">
@@ -136,6 +137,66 @@
             </div>
             
             <button id="btn-request-keyframe" class="btn-cta-purple">⚡ Solicitar Keyframe a Nova</button>
+          </div>
+          
+          <!-- Tab: Atmosphere / Lighting Details -->
+          <div id="tab-atmosphere" class="tab-pane">
+            <div class="form-group">
+              <label for="atm-state-input">Identificador del Estado Lumínico</label>
+              <input id="atm-state-input" type="text" class="input-dark" value="ESTADO_01_NOCHE_PENUMBRA">
+            </div>
+
+            <div class="form-group">
+              <label for="atm-title-input">Nombre / Etiqueta Descriptiva</label>
+              <input id="atm-title-input" type="text" class="input-dark" value="Noche Penumbra (4200K)">
+            </div>
+
+            <div class="form-row">
+              <div class="form-group half">
+                <label>Punto In</label>
+                <div id="atm-in-display" class="mono-display">00:00:00:00</div>
+              </div>
+              <div class="form-group half">
+                <label>Punto Out</label>
+                <div id="atm-out-display" class="mono-display">00:01:01:28</div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group half">
+                <label for="atm-colortemp-select">Preset Temperatura</label>
+                <select id="atm-colortemp-select" class="select-dark">
+                  <option value="4200K">4200K · Noche Fría</option>
+                  <option value="6500K / 2800K">6500K / 2800K · Drop-D</option>
+                  <option value="5500K">5500K · Alba Dorada</option>
+                  <option value="3200K">3200K · Válvulas Cálidas</option>
+                  <option value="custom">Personalizado...</option>
+                </select>
+              </div>
+              <div class="form-group half">
+                <label for="atm-colortemp-input">Kelvin / Tono</label>
+                <input id="atm-colortemp-input" type="text" class="input-dark" value="4200K">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="atm-theme-select">Estilo Visual de Pista</label>
+              <select id="atm-theme-select" class="select-dark">
+                <option value="atm-noche">Noche Penumbra (Violeta / Obsidiana)</option>
+                <option value="atm-ruptura">Ruptura Drop-D (Ámbar / Titanio)</option>
+                <option value="atm-alba">Alba Resonancia (Cian / Oro)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="atm-prompt-input">Prompt de Iluminación Wan 2.1 (Inyección Automática)</label>
+              <textarea id="atm-prompt-input" class="textarea-dark" rows="3" placeholder="Instrucción de iluminación ambiental para Wan 2.1..."></textarea>
+            </div>
+
+            <div class="form-row" style="margin-top: 14px; gap: 8px;">
+              <button id="btn-add-atmosphere" class="btn-subtle half" title="Dividir en Playhead o Añadir Nuevo Tramo">+ Nuevo Tramo</button>
+              <button id="btn-delete-atmosphere" class="btn-subtle-danger half" title="Eliminar y fusionar con tramo anterior">Eliminar Tramo</button>
+            </div>
           </div>
           
           <!-- Tab 2: RunPod / LatentSync Settings -->
