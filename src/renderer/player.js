@@ -542,9 +542,11 @@ class DualPlayerEngine {
       });
 
       // 4. Timeline atmosphere selection updates atmosphere inspector
-      window.timelineEngine.onAtmosphereSelect((atm) => {
+      window.timelineEngine.onAtmosphereSelect((atm, source) => {
         this.updateAtmosphereInspector(atm);
-        this.switchInspectorTab('tab-atmosphere');
+        if (source === 'user_click') {
+          this.switchInspectorTab('tab-atmosphere');
+        }
       });
 
       // 5. Shot trims update player.shots and broadcast state
@@ -1043,6 +1045,14 @@ class DualPlayerEngine {
       this.updateActiveShot(shot);
     }
 
+    // Dynamic atmosphere sync under playhead
+    if (window.timelineEngine && typeof window.timelineEngine.getAtmosphereAtTime === 'function') {
+      const atm = window.timelineEngine.getAtmosphereAtTime(time);
+      if (atm) {
+        this.updateAtmosphereInspector(atm);
+      }
+    }
+
     // Notify registered onTimeUpdate listeners
     for (const fn of this.timeUpdateListeners) {
       try {
@@ -1175,7 +1185,7 @@ class DualPlayerEngine {
     if (this.atmColorTempInput && document.activeElement !== this.atmColorTempInput) {
       this.atmColorTempInput.value = atm.color_temp || '';
     }
-    if (this.atmColorTempSelect) {
+    if (this.atmColorTempSelect && this.atmColorTempSelect.options) {
       const match = Array.from(this.atmColorTempSelect.options).some(o => o.value === atm.color_temp);
       this.atmColorTempSelect.value = match ? atm.color_temp : 'custom';
     }
@@ -1295,6 +1305,12 @@ class DualPlayerEngine {
     tabButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
         this.switchInspectorTab(btn.dataset.tab);
+        if (btn.dataset.tab === 'tab-atmosphere' && window.timelineEngine) {
+          const atm = window.timelineEngine.getActiveAtmosphere();
+          if (atm) {
+            this.updateAtmosphereInspector(atm);
+          }
+        }
       });
     });
 
@@ -1626,6 +1642,18 @@ class DualPlayerEngine {
 
       case 'director_update_shot':
         if (params && params.shot_id !== undefined) {
+          const rawId = String(params.shot_id);
+          if (rawId.startsWith('atm_') && typeof window !== 'undefined' && window.timelineEngine) {
+            const patch = params.patch || params.updates || {};
+            const atm = window.timelineEngine.updateAtmosphere(rawId, patch);
+            if (atm) {
+              this.updateAtmosphereInspector(atm);
+              result.data = { status: 'ok', atmosphere: atm };
+            } else {
+              result = { status: 'error', error: `Atmosphere ID ${params.shot_id} not found`, requestId };
+            }
+            break;
+          }
           const sid = Number(params.shot_id);
           const s = this.shots.find(sh => sh.id === sid);
           if (s) {
@@ -1721,6 +1749,13 @@ class DualPlayerEngine {
     const barDuration = (60.0 / this.bpm) * 4.0;
     const currentBar = Math.min(105, Math.floor(this.currentTime / barDuration) + 1);
 
+    const activeAtmosphere = (typeof window !== 'undefined' && window.timelineEngine && typeof window.timelineEngine.getAtmosphereAtTime === 'function')
+      ? window.timelineEngine.getAtmosphereAtTime(this.currentTime)
+      : null;
+    const atmosphere = (typeof window !== 'undefined' && window.timelineEngine && Array.isArray(window.timelineEngine.atmosphere))
+      ? window.timelineEngine.atmosphere
+      : [];
+
     return {
       project_name: "Awaken The Lyre",
       version: "1.0.0",
@@ -1736,6 +1771,8 @@ class DualPlayerEngine {
       currentBar,
       activeShotId: activeShot ? activeShot.id : null,
       activeShot: activeShot || null,
+      activeAtmosphere: activeAtmosphere || null,
+      atmosphere,
       shots: this.shots,
       media: {
         audio_master: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/audio/Nova_and_Vega_-_Awaken_the_Lyre_toma1.wav',

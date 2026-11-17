@@ -712,6 +712,15 @@ class ProjectStateManager:
         bar_duration = (60.0 / bpm) * 4.0
         current_bar = min(105, int(cur_time / bar_duration) + 1)
 
+        # Atmosphere resolution
+        active_atm = None
+        for a in self.state.get("atmosphere", []):
+            if a.get("start_time", 0.0) <= cur_time < a.get("end_time", 0.0):
+                active_atm = a
+                break
+        if not active_atm and self.state.get("atmosphere"):
+            active_atm = self.state["atmosphere"][-1]
+
         result = {
             "project_name": self.state.get("project_name", "Awaken The Lyre"),
             "version": self.state.get("version", "1.0.0"),
@@ -726,6 +735,8 @@ class ProjectStateManager:
             "currentBar": current_bar,
             "activeShotId": active_shot.get("id") if active_shot else None,
             "activeShot": active_shot,
+            "activeAtmosphere": active_atm,
+            "atmosphere": self.state.get("atmosphere", []),
             "shots": self.state.get("shots", []) if include_shots else [],
             "media": dict(self.state.get("media", CANONICAL_MEDIA)),
             "cast": dict(self.state.get("cast", CANONICAL_CAST)) if include_cast else {}
@@ -801,6 +812,16 @@ class ProjectStateManager:
 
     def update_shot(self, shot_id, patch=None, updates=None):
         data = patch or updates or {}
+        raw_id = str(shot_id)
+        if raw_id.startswith("atm_"):
+            for a in self.state.get("atmosphere", []):
+                if a.get("id") == raw_id:
+                    for k, v in data.items():
+                        a[k] = v
+                    self._atomic_save()
+                    return {"status": "ok", "atmosphere": a}
+            raise KeyError(f"Atmosphere ID {shot_id} not found in project")
+
         try:
             target_id = int(shot_id)
         except (ValueError, TypeError):

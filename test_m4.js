@@ -172,6 +172,8 @@ function createRpcSession(args = []) {
     assert.strictEqual(stateJson.media.bpm, 93);
     assert.ok(Array.isArray(stateJson.shots));
     assert.ok(stateJson.shots.length >= 14);
+    assert.ok(Array.isArray(stateJson.atmosphere), 'director_get_state exposes atmosphere track');
+    assert.ok(stateJson.activeAtmosphere !== undefined, 'director_get_state resolves activeAtmosphere');
 
     // Tool 2: director_seek
     const seekRes = await session.call('tools/call', { name: 'director_seek', arguments: { time: 84.0 } });
@@ -212,6 +214,21 @@ function createRpcSession(args = []) {
     assert.strictEqual(updateRes.result.isError, false);
     const updateData = JSON.parse(updateRes.result.content[0].text);
     assert.strictEqual(updateData.shot.title, 'Interludio Armónico Modificado');
+
+    // Tool 4 Parity: atmosphere update via director_update_shot
+    const atmUpdateRes = await session.call('tools/call', {
+      name: 'director_update_shot',
+      arguments: {
+        shot_id: 'atm_1',
+        patch: {
+          color_temp: '4300K',
+          prompt: 'Niebla fría y penumbra con sutil resplandor de mercurio'
+        }
+      }
+    });
+    assert.strictEqual(atmUpdateRes.result.isError, false);
+    const atmUpdateData = JSON.parse(atmUpdateRes.result.content[0].text);
+    assert.strictEqual(atmUpdateData.atmosphere.color_temp, '4300K');
 
     // Tool 5: director_set_shot_image
     const imgRes = await session.call('tools/call', {

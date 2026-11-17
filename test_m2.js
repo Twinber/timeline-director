@@ -462,7 +462,33 @@ assert.ok(htmlContent.includes('id="atm-prompt-input"'), 'HTML contains atm-prom
 assert.ok(htmlContent.includes('id="btn-add-atmosphere"'), 'HTML contains btn-add-atmosphere');
 assert.ok(htmlContent.includes('id="btn-delete-atmosphere"'), 'HTML contains btn-delete-atmosphere');
 
-console.log('✓ Atmosphere track selection, updates, rolling trims, splitting, deletion, and DOM controls verified.');
+// 6.7 Dynamic Atmosphere Tracking Under Moving Playhead
+let dynamicAtmDispatched = null;
+timeline.onAtmosphereSelect((atm, source) => {
+  dynamicAtmDispatched = { id: atm.id, source };
+});
+
+// Move playhead into atm_1 range (0.0 .. 61.94s)
+timeline.setPlayhead(15.0);
+assert.strictEqual(timeline.activeAtmosphereId, 'atm_1', 'Playhead at 15s activates atm_1');
+const lookup1 = timeline.getAtmosphereAtTime(15.0);
+assert.strictEqual(lookup1.id, 'atm_1', 'Lookup at 15s returns atm_1');
+
+// Move playhead into atm_2 range (61.94 .. 185.81s)
+timeline.setPlayhead(85.0);
+assert.strictEqual(timeline.activeAtmosphereId, 'atm_2', 'Playhead at 85s automatically activates atm_2');
+assert.strictEqual(dynamicAtmDispatched.id, 'atm_2', 'onAtmosphereSelect fired with atm_2 on playhead movement');
+
+// Move playhead into atm_3 range (185.81 .. 270.52s)
+timeline.setPlayhead(220.0);
+assert.strictEqual(timeline.activeAtmosphereId, 'atm_3', 'Playhead at 220s automatically activates atm_3');
+assert.strictEqual(dynamicAtmDispatched.id, 'atm_3', 'onAtmosphereSelect fired with atm_3 on playhead movement');
+
+// Scrub back to start
+timeline.setPlayhead(5.0);
+assert.strictEqual(timeline.activeAtmosphereId, 'atm_1', 'Scrubbing backwards to 5s restores atm_1');
+
+console.log('✓ Atmosphere track selection, updates, rolling trims, splitting, deletion, DOM controls, and dynamic playhead tracking verified.');
 
 console.log('\n====================================================');
 console.log('ALL 6 MILESTONE 2 TEST SUITES PASSED PERFECTLY!');

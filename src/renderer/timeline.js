@@ -551,6 +551,16 @@
       if (this.currentBarDisplay) {
         this.currentBarDisplay.textContent = `COMPÁS ${currentBar} / 105`;
       }
+
+      // Dynamic atmosphere tracking under playhead
+      const atmAtTime = this.getAtmosphereAtTime(t);
+      if (atmAtTime && atmAtTime.id !== this.activeAtmosphereId) {
+        this.activeAtmosphereId = atmAtTime.id;
+        this.updateActiveAtmosphereHighlight();
+        for (const cb of this.onAtmosphereSelectCallbacks) {
+          cb(atmAtTime, source);
+        }
+      }
     }
 
     render() {
@@ -712,7 +722,7 @@
         // Click to select & seek
         block.addEventListener('click', (e) => {
           e.stopPropagation();
-          this.selectAtmosphere(atm.id);
+          this.selectAtmosphere(atm.id, 'user_click');
           this.seekTo(atm.start_time);
         });
 
@@ -1082,19 +1092,34 @@
     // Atmosphere & Lighting Track Management & Editing
     // =========================================================================
 
+    getAtmosphereAtTime(seconds) {
+      const t = Math.max(0.0, Math.min(this.totalDuration, Number(seconds) || 0.0));
+      return this.atmosphere.find(a => t >= a.start_time && t < a.end_time) ||
+             this.atmosphere[this.atmosphere.length - 1] || null;
+    }
+
+    updateActiveAtmosphereHighlight() {
+      if (!this.laneAtmosphere) return;
+      const blocks = this.laneAtmosphere.querySelectorAll('.atmosphere-block');
+      blocks.forEach((block) => {
+        const isCurrent = (block.dataset.atmId === this.activeAtmosphereId);
+        block.classList.toggle('selected', isCurrent);
+      });
+    }
+
     onAtmosphereSelect(callback) {
       if (typeof callback === 'function') {
         this.onAtmosphereSelectCallbacks.push(callback);
       }
     }
 
-    selectAtmosphere(atmId) {
+    selectAtmosphere(atmId, source = 'user') {
       this.activeAtmosphereId = String(atmId);
-      this.renderTrackAtmosphere();
+      this.updateActiveAtmosphereHighlight();
       const atm = this.getActiveAtmosphere();
       if (atm) {
         for (const cb of this.onAtmosphereSelectCallbacks) {
-          cb(atm);
+          cb(atm, source);
         }
       }
       return atm;
@@ -1104,8 +1129,8 @@
       return this.atmosphere.find((a) => a.id === this.activeAtmosphereId) || this.atmosphere[0] || null;
     }
 
-    updateActiveAtmosphere(fields = {}) {
-      const atm = this.getActiveAtmosphere();
+    updateAtmosphere(atmId, fields = {}) {
+      const atm = this.atmosphere.find((a) => a.id === atmId);
       if (!atm) return null;
       if (fields.state !== undefined) atm.state = String(fields.state);
       if (fields.title !== undefined) atm.title = String(fields.title);
@@ -1115,6 +1140,10 @@
       this.renderTrackAtmosphere();
       this.notifyProjectChange();
       return atm;
+    }
+
+    updateActiveAtmosphere(fields = {}) {
+      return this.updateAtmosphere(this.activeAtmosphereId, fields);
     }
 
     trimAtmosphereRolling(atmId, newBoundary, options = {}) {
