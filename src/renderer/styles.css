@@ -1242,6 +1242,27 @@ input, textarea, select, button {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  cursor: pointer;
+  user-select: none;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, outline 0.15s ease, filter 0.15s ease;
+}
+
+.score-section-block:hover {
+  outline: 2px solid var(--accent-cyan) !important;
+  border-color: var(--accent-cyan) !important;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.6) !important;
+  filter: brightness(1.3) !important;
+  z-index: 10 !important;
+}
+
+.score-section-block.active,
+.score-section-block.selected {
+  outline: 2px solid var(--accent-cyan) !important;
+  border-color: var(--accent-cyan) !important;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.4) !important;
+  filter: brightness(1.2) !important;
+  z-index: 5 !important;
 }
 
 .atmosphere-block {
@@ -1257,11 +1278,13 @@ input, textarea, select, button {
   text-overflow: ellipsis;
   cursor: pointer;
   user-select: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, outline 0.15s ease, filter 0.15s ease;
 }
 
 .atmosphere-block:hover {
-  filter: brightness(1.15);
+  filter: brightness(1.2);
+  outline: 1px solid var(--accent-cyan);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.3);
 }
 
 .atmosphere-block.selected {

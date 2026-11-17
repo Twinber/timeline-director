@@ -176,6 +176,20 @@
     }
   ];
 
+  const DEFAULT_SCORE_SECTIONS = [
+    { name: 'Intro', start_bar: 1, end_bar: 9, start_time: 0.0, end_time: 23.226, color: '#4338ca' },
+    { name: 'Verse', start_bar: 10, end_bar: 25, start_time: 23.226, end_time: 64.516, color: '#7e22ce' },
+    { name: 'Pre-Chorus', start_bar: 26, end_bar: 34, start_time: 64.516, end_time: 87.742, color: '#a21caf' },
+    { name: 'Chorus', start_bar: 35, end_bar: 44, start_time: 87.742, end_time: 113.548, color: '#06b6d4' },
+    { name: 'Interlude', start_bar: 45, end_bar: 48, start_time: 113.548, end_time: 123.871, color: '#0284c7' },
+    { name: 'Verse', start_bar: 49, end_bar: 56, start_time: 123.871, end_time: 144.516, color: '#7e22ce' },
+    { name: 'Pre-Chorus', start_bar: 57, end_bar: 65, start_time: 144.516, end_time: 167.742, color: '#a21caf' },
+    { name: 'Chorus', start_bar: 66, end_bar: 75, start_time: 167.742, end_time: 193.548, color: '#06b6d4' },
+    { name: 'Bridge', start_bar: 76, end_bar: 89, start_time: 193.548, end_time: 229.677, color: '#d97706' },
+    { name: 'Interlude', start_bar: 90, end_bar: 101, start_time: 229.677, end_time: 260.645, color: '#0284c7' },
+    { name: 'Outro', start_bar: 102, end_bar: 105, start_time: 260.645, end_time: 270.52, color: '#059669' }
+  ];
+
   class TimelineEngine {
     constructor(options = {}) {
       this.totalDuration = options.totalDuration !== undefined ? options.totalDuration : 270.518667;
@@ -190,6 +204,10 @@
       this.currentTime = 0.0;
       this.activeShotId = 1;
       this.activeAtmosphereId = 'atm_1';
+      this.activeScoreSectionIndex = -1;
+      this.scoreSections = (options.scoreData && options.scoreData.sections)
+        ? JSON.parse(JSON.stringify(options.scoreData.sections))
+        : JSON.parse(JSON.stringify(DEFAULT_SCORE_SECTIONS));
 
       // Project datasets
       this.shots = options.shots ? JSON.parse(JSON.stringify(options.shots)) : [];
@@ -561,6 +579,13 @@
           cb(atmAtTime, source);
         }
       }
+
+      // Dynamic score section tracking under playhead
+      const secIdx = this.getScoreSectionIndexAtTime(t);
+      if (secIdx !== -1 && secIdx !== this.activeScoreSectionIndex) {
+        this.activeScoreSectionIndex = secIdx;
+        this.updateActiveScoreHighlight();
+      }
     }
 
     render() {
@@ -621,7 +646,10 @@
             { name: 'Outro', start_bar: 102, end_bar: 105, start_time: 260.645, end_time: 270.52, color: '#059669' }
           ];
 
-      for (const sec of sections) {
+      this.scoreSections = sections;
+
+      for (let i = 0; i < sections.length; i++) {
+        const sec = sections[i];
         const sTime = sec.start_time ?? sec.startTime ?? 0.0;
         const eTime = sec.end_time ?? sec.endTime ?? this.totalDuration;
         const leftPercent = (sTime / this.totalDuration) * 100;
@@ -629,6 +657,13 @@
 
         const block = document.createElement('div');
         block.className = 'score-section-block';
+        if (i === this.activeScoreSectionIndex) {
+          block.classList.add('active');
+        }
+        if (!block.dataset) block.dataset = {};
+        block.dataset.sectionIndex = String(i);
+        block.dataset.startTime = String(sTime);
+        block.dataset.endTime = String(eTime);
         block.style.left = `${leftPercent}%`;
         block.style.width = `${Math.max(1.0, widthPercent)}%`;
         if (sec.color) {
@@ -637,6 +672,17 @@
         }
         block.textContent = `[${sec.name.toUpperCase()}] c${sec.start_bar || 1}..c${sec.end_bar || 105}`;
         block.title = `${sec.name}: Compases ${sec.start_bar}..${sec.end_bar} (${sTime.toFixed(1)}s - ${eTime.toFixed(1)}s)`;
+
+        // Pointer click to seek to section
+        block.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.activeScoreSectionIndex = i;
+          this.updateActiveScoreHighlight();
+          if (typeof this.seek === 'function') {
+            this.seek(sTime, 'score_click');
+          }
+        });
+
         this.laneScore.appendChild(block);
       }
 
@@ -1091,6 +1137,30 @@
     // =========================================================================
     // Atmosphere & Lighting Track Management & Editing
     // =========================================================================
+
+    getScoreSectionIndexAtTime(seconds) {
+      const sections = this.scoreSections || (this.scoreData && this.scoreData.sections);
+      if (!Array.isArray(sections)) return -1;
+      const t = Math.max(0.0, Math.min(this.totalDuration, Number(seconds) || 0.0));
+      for (let i = 0; i < sections.length; i++) {
+        const sec = sections[i];
+        const s = sec.start_time ?? sec.startTime ?? 0.0;
+        const e = sec.end_time ?? sec.endTime ?? this.totalDuration;
+        if (t >= s && t < e) return i;
+      }
+      return -1;
+    }
+
+    updateActiveScoreHighlight() {
+      if (!this.laneScore || typeof this.laneScore.querySelectorAll !== 'function') return;
+      const blocks = this.laneScore.querySelectorAll('.score-section-block');
+      blocks.forEach((block) => {
+        const idx = Number(block.dataset ? block.dataset.sectionIndex : (block.getAttribute && block.getAttribute('data-section-index')));
+        const isCurrent = (idx === this.activeScoreSectionIndex);
+        block.classList.toggle('active', isCurrent);
+        block.classList.toggle('selected', isCurrent);
+      });
+    }
 
     getAtmosphereAtTime(seconds) {
       const t = Math.max(0.0, Math.min(this.totalDuration, Number(seconds) || 0.0));

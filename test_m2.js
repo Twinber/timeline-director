@@ -488,7 +488,28 @@ assert.strictEqual(dynamicAtmDispatched.id, 'atm_3', 'onAtmosphereSelect fired w
 timeline.setPlayhead(5.0);
 assert.strictEqual(timeline.activeAtmosphereId, 'atm_1', 'Scrubbing backwards to 5s restores atm_1');
 
-console.log('✓ Atmosphere track selection, updates, rolling trims, splitting, deletion, DOM controls, and dynamic playhead tracking verified.');
+// 6.8 Score Section Tracking & Border Highlighting Under Pointer / Playhead
+const scoreSec0 = timeline.getScoreSectionIndexAtTime(5.0);
+assert.strictEqual(scoreSec0, 0, 'Time 5.0s is in Intro (section index 0)');
+timeline.setPlayhead(5.0);
+assert.strictEqual(timeline.activeScoreSectionIndex, 0, 'Playhead at 5.0s activates section 0');
+
+const scoreSecVerse = timeline.getScoreSectionIndexAtTime(35.0);
+assert.strictEqual(scoreSecVerse, 1, 'Time 35.0s is in Verse (section index 1)');
+timeline.setPlayhead(35.0);
+assert.strictEqual(timeline.activeScoreSectionIndex, 1, 'Playhead at 35.0s activates section 1');
+
+const scoreSecChorus = timeline.getScoreSectionIndexAtTime(95.0);
+assert.strictEqual(scoreSecChorus, 3, 'Time 95.0s is in Chorus (section index 3)');
+timeline.setPlayhead(95.0);
+assert.strictEqual(timeline.activeScoreSectionIndex, 3, 'Playhead at 95.0s activates section 3');
+
+// Verify CSS definitions for score-section-block hover and active glowing border
+const cssContent = fs.readFileSync(path.join(__dirname, 'src/renderer/styles.css'), 'utf8');
+assert.ok(cssContent.includes('.score-section-block:hover'), 'CSS contains .score-section-block:hover');
+assert.ok(cssContent.includes('.score-section-block.active'), 'CSS contains .score-section-block.active');
+
+console.log('✓ Atmosphere and score track selection, updates, rolling trims, splitting, deletion, DOM controls, and dynamic playhead/pointer tracking verified.');
 
 console.log('\n====================================================');
 console.log('ALL 6 MILESTONE 2 TEST SUITES PASSED PERFECTLY!');
