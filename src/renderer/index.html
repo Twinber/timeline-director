@@ -169,12 +169,26 @@
               <textarea id="shot-prompt-input" class="textarea-dark" rows="3" placeholder="Descripción escueta para generación de keyframe..."></textarea>
             </div>
             
-            <div class="form-group">
-              <label>Imágenes de Referencia (Cast)</label>
-              <div id="reference-list" class="reference-chips">
-                <span class="ref-chip vega-chip">Vega Turnaround</span>
+            <div class="form-group reference-images-group">
+              <div class="reference-header">
+                <label>Imágenes de Referencia (Cast / Diseños)</label>
+                <span id="reference-count-badge" class="reference-count-badge">0</span>
               </div>
-              <button id="btn-add-ref" class="btn-subtle">+ Añadir Referencia</button>
+              
+              <!-- Gallery of attached reference images with preview thumbnails and delete button -->
+              <div id="reference-gallery" class="reference-gallery"></div>
+              
+              <!-- Add reference controls & Cast shortcuts -->
+              <div class="reference-actions-bar">
+                <button type="button" id="btn-add-ref-file" class="btn-subtle" title="Añadir imagen desde disco">
+                  <span>📂</span> + Añadir Imagen...
+                </button>
+                <div class="cast-quick-add-group" id="cast-quick-add-group" title="Hojas canónicas de personajes"></div>
+              </div>
+
+              <!-- Backward compatibility container if needed -->
+              <div id="reference-list" style="display:none;"></div>
+              <button id="btn-add-ref" style="display:none;">+ Añadir Referencia</button>
             </div>
             
             <button id="btn-request-keyframe" class="btn-cta-purple">⚡ Solicitar Keyframe a Nova</button>
@@ -413,5 +427,21 @@
   <script src="score_parser.js"></script>
   <script src="timeline.js"></script>
   <script src="player.js"></script>
+
+  <!-- Lightbox Modal for Full Image Preview -->
+  <div id="image-preview-modal" class="image-modal-backdrop" style="display: none;">
+    <div class="image-modal-dialog">
+      <div class="image-modal-header">
+        <span id="modal-image-title" class="modal-title">Previsualización de Referencia</span>
+        <button type="button" id="btn-close-modal" class="btn-modal-close" title="Cerrar (Esc)">×</button>
+      </div>
+      <div class="image-modal-body">
+        <img id="modal-preview-img" src="" alt="Referencia ampliada">
+      </div>
+      <div class="image-modal-footer">
+        <span id="modal-image-path" class="modal-path-text"></span>
+      </div>
+    </div>
+  </div>
 </body>
 </html>

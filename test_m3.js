@@ -442,6 +442,20 @@ assert.ok(htmlContent.includes('id="margin-padded-range"'), 'index.html must con
 assert.ok(!htmlContent.includes('id="select-environment"'), 'Redundant select-environment dropdown must be removed from RunPod tab');
 assert.ok(htmlContent.includes('id="tab-atmosphere"'), 'Dedicated atmosphere tab must be present');
 
+// 6.4 Reference Images Gallery & Lightbox Modal DOM Hooks
+assert.ok(htmlContent.includes('id="reference-gallery"'), 'index.html must contain #reference-gallery');
+assert.ok(htmlContent.includes('id="btn-add-ref-file"'), 'index.html must contain #btn-add-ref-file');
+assert.ok(htmlContent.includes('id="cast-quick-add-group"'), 'index.html must contain #cast-quick-add-group');
+assert.ok(htmlContent.includes('id="image-preview-modal"'), 'index.html must contain #image-preview-modal');
+assert.ok(htmlContent.includes('id="modal-preview-img"'), 'index.html must contain #modal-preview-img');
+assert.ok(htmlContent.includes('id="btn-close-modal"'), 'index.html must contain #btn-close-modal');
+
+const cssContent = fs.readFileSync(path.join(__dirname, 'src/renderer/styles.css'), 'utf8');
+assert.ok(cssContent.includes('.reference-gallery'), 'styles.css must style .reference-gallery');
+assert.ok(cssContent.includes('.ref-card'), 'styles.css must style .ref-card');
+assert.ok(cssContent.includes('.btn-remove-ref'), 'styles.css must style .btn-remove-ref');
+assert.ok(cssContent.includes('.image-modal-backdrop'), 'styles.css must style .image-modal-backdrop');
+
 // 6.3 Syntax checks on all renderer JS files
 const filesToCheck = [
   'src/renderer/cast_manager.js',

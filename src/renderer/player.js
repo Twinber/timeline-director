@@ -1283,33 +1283,8 @@ class DualPlayerEngine {
     }
     this.marginPaddedRange.textContent = `${secondsToSMPTE(margins.padded_start_sec)} ➔ ${secondsToSMPTE(margins.padded_end_sec)}`;
 
-    // Render Cast References in #reference-list
-    const refContainer = document.getElementById('reference-list');
-    if (refContainer && typeof window !== 'undefined') {
-      refContainer.innerHTML = '';
-      if (window.castManager && typeof window.castManager.getCastReferenceList === 'function') {
-        const refs = window.castManager.getCastReferenceList();
-        for (const ref of refs) {
-          const chip = document.createElement('span');
-          const isSelected = Array.isArray(shot.reference_images) && shot.reference_images.some(r => r.includes(ref.name) || r.includes(ref.character_sheet));
-          chip.className = `ref-chip ${ref.name.toLowerCase()}-chip ${isSelected ? 'selected' : ''}`;
-          chip.textContent = `${ref.name} Sheet`;
-          chip.title = ref.character_sheet;
-          chip.addEventListener('click', () => {
-            shot.reference_images = shot.reference_images || [];
-            const idx = shot.reference_images.indexOf(ref.character_sheet);
-            if (idx >= 0) {
-              shot.reference_images.splice(idx, 1);
-              chip.classList.remove('selected');
-            } else {
-              shot.reference_images.push(ref.character_sheet);
-              chip.classList.add('selected');
-            }
-          });
-          refContainer.appendChild(chip);
-        }
-      }
-    }
+    // Render Reference Images Gallery with Visual Previews & Removal
+    this.renderReferenceImages(shot);
 
     if (document.activeElement !== this.wanSpatialInput) {
       this.wanSpatialInput.value = shot.spatial_anchor || '';
@@ -1732,6 +1707,190 @@ class DualPlayerEngine {
         }
       });
     }
+
+    // Add Reference Image from File Dialog
+    const btnAddRefFile = document.getElementById('btn-add-ref-file');
+    const btnAddRef = document.getElementById('btn-add-ref');
+    const handleAddImage = async () => {
+      const activeShot = this.getShotAtTime(this.currentTime);
+      if (!activeShot) return;
+      activeShot.reference_images = Array.isArray(activeShot.reference_images) ? activeShot.reference_images : [];
+
+      if (window.electronAPI && typeof window.electronAPI.openImageDialog === 'function') {
+        const res = await window.electronAPI.openImageDialog();
+        if (res && !res.canceled && res.filePath) {
+          if (!activeShot.reference_images.includes(res.filePath)) {
+            activeShot.reference_images.push(res.filePath);
+            this.setDirty(true);
+            this.renderReferenceImages(activeShot);
+            this.broadcastState();
+          }
+        }
+      }
+    };
+    if (btnAddRefFile) btnAddRefFile.addEventListener('click', handleAddImage);
+    if (btnAddRef) btnAddRef.addEventListener('click', handleAddImage);
+
+    // Modal Close Button & Backdrop Click
+    const btnCloseModal = document.getElementById('btn-close-modal');
+    if (btnCloseModal) {
+      btnCloseModal.addEventListener('click', () => this.closeImagePreviewModal());
+    }
+    const modal = document.getElementById('image-preview-modal');
+    if (modal) {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) this.closeImagePreviewModal();
+      });
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          this.closeImagePreviewModal();
+        }
+      });
+    }
+  }
+
+  renderReferenceImages(shot) {
+    if (!shot || typeof document === 'undefined') return;
+    shot.reference_images = Array.isArray(shot.reference_images) ? shot.reference_images : [];
+
+    const badge = document.getElementById('reference-count-badge');
+    if (badge) {
+      badge.textContent = String(shot.reference_images.length);
+    }
+
+    const gallery = document.getElementById('reference-gallery');
+    if (gallery && typeof gallery.appendChild === 'function') {
+      gallery.innerHTML = '';
+      if (shot.reference_images.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'ref-empty-state';
+        empty.textContent = 'Sin imágenes de referencia asignadas a este plano';
+        gallery.appendChild(empty);
+      } else {
+        for (const refPath of shot.reference_images) {
+          if (!refPath) continue;
+          const card = document.createElement('div');
+          card.className = 'ref-card';
+          if (!card.dataset) card.dataset = {};
+          card.dataset.refPath = refPath;
+
+          const rawName = String(refPath).split('/').pop().replace(/\.[^/.]+$/, '');
+          const cleanName = rawName.replace(/_/g, ' ');
+
+          // Thumbnail preview container
+          const thumbWrap = document.createElement('div');
+          thumbWrap.className = 'ref-thumb-wrapper';
+          thumbWrap.title = 'Clic para ampliar vista previa';
+
+          const img = document.createElement('img');
+          img.className = 'ref-thumb-img';
+          img.alt = cleanName;
+          img.src = toMedia(refPath);
+          img.onerror = () => {
+            if (thumbWrap.classList && typeof thumbWrap.classList.add === 'function') {
+              thumbWrap.classList.add('error');
+            }
+          };
+          thumbWrap.appendChild(img);
+
+          const zoomIcon = document.createElement('span');
+          zoomIcon.className = 'ref-zoom-icon';
+          zoomIcon.textContent = '🔍';
+          thumbWrap.appendChild(zoomIcon);
+
+          thumbWrap.addEventListener('click', () => {
+            this.openImagePreviewModal(refPath, cleanName);
+          });
+
+          // Card footer / label
+          const body = document.createElement('div');
+          body.className = 'ref-card-body';
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'ref-card-name';
+          nameSpan.textContent = cleanName;
+          nameSpan.title = refPath;
+          body.appendChild(nameSpan);
+
+          // Delete button
+          const btnDel = document.createElement('button');
+          btnDel.type = 'button';
+          btnDel.className = 'btn-remove-ref';
+          btnDel.title = 'Eliminar referencia de este plano';
+          btnDel.textContent = '×';
+          btnDel.addEventListener('click', (e) => {
+            if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+            const idx = shot.reference_images.indexOf(refPath);
+            if (idx >= 0) {
+              shot.reference_images.splice(idx, 1);
+              this.setDirty(true);
+              this.renderReferenceImages(shot);
+              this.broadcastState();
+            }
+          });
+
+          card.appendChild(thumbWrap);
+          card.appendChild(body);
+          card.appendChild(btnDel);
+          gallery.appendChild(card);
+        }
+      }
+    }
+
+    // Cast quick-add buttons
+    const castGroup = document.getElementById('cast-quick-add-group');
+    if (castGroup && typeof castGroup.appendChild === 'function' && typeof window !== 'undefined' && window.castManager && typeof window.castManager.getCastReferenceList === 'function') {
+      castGroup.innerHTML = '';
+      const castRefs = window.castManager.getCastReferenceList();
+      for (const ref of castRefs) {
+        if (!ref.character_sheet) continue;
+        const isAttached = shot.reference_images.includes(ref.character_sheet);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `btn-cast-quick ${isAttached ? 'attached' : ''}`;
+        btn.innerHTML = `${isAttached ? '✓' : '+'} ${ref.name}`;
+        btn.title = isAttached
+          ? `Quitar ${ref.name} Sheet de este plano`
+          : `Añadir ${ref.name} Sheet a este plano`;
+
+        btn.addEventListener('click', () => {
+          const idx = shot.reference_images.indexOf(ref.character_sheet);
+          if (idx >= 0) {
+            shot.reference_images.splice(idx, 1);
+          } else {
+            shot.reference_images.push(ref.character_sheet);
+          }
+          this.setDirty(true);
+          this.renderReferenceImages(shot);
+          this.broadcastState();
+        });
+        castGroup.appendChild(btn);
+      }
+    }
+  }
+
+  openImagePreviewModal(imagePath, title) {
+    if (typeof document === 'undefined') return;
+    const modal = document.getElementById('image-preview-modal');
+    const modalImg = document.getElementById('modal-preview-img');
+    const modalTitle = document.getElementById('modal-image-title');
+    const modalPath = document.getElementById('modal-image-path');
+    if (!modal || !modalImg) return;
+
+    modalImg.src = toMedia(imagePath);
+    if (modalTitle) modalTitle.textContent = title || 'Previsualización de Referencia';
+    if (modalPath) modalPath.textContent = imagePath;
+    modal.style.display = 'flex';
+  }
+
+  closeImagePreviewModal() {
+    if (typeof document === 'undefined') return;
+    const modal = document.getElementById('image-preview-modal');
+    if (!modal) return;
+    modal.style.display = 'none';
+    const modalImg = document.getElementById('modal-preview-img');
+    if (modalImg) modalImg.src = '';
   }
 
   // ==========================================================================

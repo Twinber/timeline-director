@@ -587,6 +587,25 @@ function setupIPC() {
   ipcMain.handle('project:new', async () => {
     return { data: createProjectTemplate() };
   });
+
+  ipcMain.handle('dialog:openImage', async () => {
+    if (!mainWindow) return { canceled: true };
+    const defaultSheetsDir = '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets';
+    const initialDir = fs.existsSync(defaultSheetsDir) ? defaultSheetsDir : DEFAULT_PROJECTS_DIR;
+    const res = await dialog.showOpenDialog(mainWindow, {
+      title: 'Seleccionar Imagen de Referencia',
+      defaultPath: initialDir,
+      properties: ['openFile'],
+      filters: [
+        { name: 'Imágenes (*.png, *.jpg, *.jpeg, *.webp)', extensions: ['png', 'jpg', 'jpeg', 'webp'] },
+        { name: 'Todos los archivos', extensions: ['*'] }
+      ]
+    });
+    if (res.canceled || !res.filePaths || res.filePaths.length === 0) {
+      return { canceled: true };
+    }
+    return { canceled: false, filePath: res.filePaths[0] };
+  });
 }
 
 // 5. App lifecycle
