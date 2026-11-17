@@ -98,13 +98,16 @@ input, textarea, select, button {
 .header-left {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
+  flex-shrink: 0;
 }
 
 .app-logo {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .logo-icon {
@@ -114,6 +117,7 @@ input, textarea, select, button {
 .logo-text {
   display: flex;
   flex-direction: column;
+  white-space: nowrap;
 }
 
 .logo-title {
@@ -122,12 +126,14 @@ input, textarea, select, button {
   letter-spacing: 1.5px;
   color: var(--accent-purple);
   text-shadow: 0 0 10px var(--accent-purple-glow);
+  white-space: nowrap;
 }
 
 .logo-subtitle {
   font-size: 9px;
   letter-spacing: 1px;
   color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 .status-badge {
@@ -140,6 +146,8 @@ input, textarea, select, button {
   border: 1px solid var(--border-strong);
   font-family: var(--font-mono);
   font-size: 11px;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .status-dot {
@@ -161,26 +169,47 @@ input, textarea, select, button {
   50% { opacity: 0.5; transform: scale(0.85); }
 }
 
-/* Project Header Controls & Dirty / Save Badge */
+/* Project Header Controls & Dropdown Menu */
 .project-header-panel {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-left: 6px;
+  gap: 8px;
+  margin-left: 4px;
   border-left: 1px solid var(--border-subtle);
-  padding-left: 12px;
+  padding-left: 10px;
+  flex-shrink: 0;
 }
 
-.project-title-box {
+.project-dropdown-container {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
+}
+
+.btn-project-dropdown {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
-  padding: 3px 8px;
-  font-family: var(--font-sans);
-  position: relative;
+  padding: 4px 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  color: var(--text-primary);
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+
+.btn-project-dropdown:hover,
+.btn-project-dropdown.active {
+  background: var(--bg-elevated);
+  border-color: var(--accent-purple);
+  box-shadow: 0 0 8px var(--accent-purple-glow);
+}
+
+.project-folder-icon {
+  font-size: 13px;
 }
 
 .project-label {
@@ -194,7 +223,7 @@ input, textarea, select, button {
   font-size: 11px;
   font-weight: 600;
   color: var(--accent-cyan);
-  max-width: 140px;
+  max-width: 130px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -205,6 +234,19 @@ input, textarea, select, button {
   font-weight: 900;
   font-size: 14px;
   line-height: 1;
+  margin-left: -2px;
+}
+
+.dropdown-caret {
+  font-size: 10px;
+  color: var(--text-muted);
+  transition: transform var(--transition-fast);
+  margin-left: 2px;
+}
+
+.btn-project-dropdown.active .dropdown-caret {
+  transform: rotate(180deg);
+  color: var(--accent-cyan);
 }
 
 .save-toast-badge {
@@ -215,9 +257,8 @@ input, textarea, select, button {
   color: #10b981;
   background-color: rgba(16, 185, 129, 0.15);
   border: 1px solid rgba(16, 185, 129, 0.4);
-  padding: 1px 6px;
+  padding: 2px 6px;
   border-radius: 4px;
-  margin-left: 4px;
 }
 
 .save-toast-badge.visible {
@@ -231,29 +272,92 @@ input, textarea, select, button {
   100% { opacity: 0; transform: scale(0.95); display: none; }
 }
 
-.project-btn-group {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+/* Floating Gothic Cyber-Noir Dropdown Menu */
+.project-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 1000;
+  min-width: 230px;
+  background: #141622;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.8), 0 0 16px rgba(138, 92, 246, 0.25);
+  padding: 6px 0;
+  backdrop-filter: blur(12px);
 }
 
-.btn-project {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-secondary);
+.dropdown-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: transparent;
+  border: none;
+  padding: 7px 14px;
+  color: var(--text-primary);
   font-size: 11px;
-  padding: 3px 8px;
-  border-radius: 5px;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  text-align: left;
+  transition: background var(--transition-fast), color var(--transition-fast);
   white-space: nowrap;
 }
 
-.btn-project:hover {
+.dropdown-item:hover {
   background: var(--bg-hover);
-  color: var(--text-primary);
-  border-color: var(--accent-purple);
-  box-shadow: 0 0 6px var(--accent-purple-glow);
+  color: #ffffff;
+}
+
+.dropdown-item:hover .item-icon {
+  transform: scale(1.15);
+}
+
+.item-icon {
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  transition: transform var(--transition-fast);
+}
+
+.item-label {
+  flex: 1;
+  font-weight: 500;
+}
+
+.item-shortcut {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.04);
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.dropdown-divider {
+  height: 1px;
+  background-color: var(--border-subtle);
+  margin: 5px 0;
+}
+
+.dropdown-header {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--text-muted);
+  padding: 4px 14px 2px;
+}
+
+.dropdown-item-recent {
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+.dropdown-item-recent:hover {
+  color: var(--accent-cyan);
 }
 
 /* Header Center: Transport HUD */

@@ -236,6 +236,11 @@ class DualPlayerEngine {
     this.projectNameDisplay = document.getElementById('project-name-display');
     this.projectDirtyIndicator = document.getElementById('project-dirty-indicator');
     this.projectSaveBadge = document.getElementById('project-save-badge');
+    this.btnProjectMenu = document.getElementById('btn-project-menu');
+    this.projectDropdownMenu = document.getElementById('project-dropdown-menu');
+    this.recentProjectsList = document.getElementById('recent-projects-list');
+    this.recentHeader = document.getElementById('recent-header');
+    this.recentDivider = document.getElementById('recent-divider');
     this.btnProjectNew = document.getElementById('btn-project-new');
     this.btnProjectOpen = document.getElementById('btn-project-open');
     this.btnProjectSave = document.getElementById('btn-project-save');
@@ -661,17 +666,107 @@ class DualPlayerEngine {
   }
 
   bindProjectEvents() {
+    if (this.btnProjectMenu && this.projectDropdownMenu) {
+      this.btnProjectMenu.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = this.projectDropdownMenu.style.display === 'block';
+        if (isOpen) {
+          this.closeProjectMenu();
+        } else {
+          this.openProjectMenu();
+        }
+      });
+
+      if (typeof window !== 'undefined') {
+        window.addEventListener('click', (e) => {
+          if (this.projectDropdownMenu && !this.projectDropdownMenu.contains(e.target) && e.target !== this.btnProjectMenu) {
+            this.closeProjectMenu();
+          }
+        });
+
+        window.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            this.closeProjectMenu();
+          }
+        });
+      }
+    }
+
     if (this.btnProjectNew) {
-      this.btnProjectNew.addEventListener('click', () => this.newProject());
+      this.btnProjectNew.addEventListener('click', () => {
+        this.closeProjectMenu();
+        this.newProject();
+      });
     }
     if (this.btnProjectOpen) {
-      this.btnProjectOpen.addEventListener('click', () => this.openProject());
+      this.btnProjectOpen.addEventListener('click', () => {
+        this.closeProjectMenu();
+        this.openProject();
+      });
     }
     if (this.btnProjectSave) {
-      this.btnProjectSave.addEventListener('click', () => this.saveProject());
+      this.btnProjectSave.addEventListener('click', () => {
+        this.closeProjectMenu();
+        this.saveProject();
+      });
     }
     if (this.btnProjectSaveAs) {
-      this.btnProjectSaveAs.addEventListener('click', () => this.saveProjectAs());
+      this.btnProjectSaveAs.addEventListener('click', () => {
+        this.closeProjectMenu();
+        this.saveProjectAs();
+      });
+    }
+  }
+
+  async openProjectMenu() {
+    if (!this.projectDropdownMenu) return;
+    this.projectDropdownMenu.style.display = 'block';
+    if (this.btnProjectMenu) {
+      this.btnProjectMenu.classList.add('active');
+    }
+    await this.populateRecentProjects();
+  }
+
+  closeProjectMenu() {
+    if (!this.projectDropdownMenu) return;
+    this.projectDropdownMenu.style.display = 'none';
+    if (this.btnProjectMenu) {
+      this.btnProjectMenu.classList.remove('active');
+    }
+  }
+
+  async populateRecentProjects() {
+    if (!this.recentProjectsList) return;
+    this.recentProjectsList.innerHTML = '';
+    if (typeof window !== 'undefined' && window.electronAPI && typeof window.electronAPI.getRecentProjects === 'function') {
+      try {
+        const recent = await window.electronAPI.getRecentProjects();
+        if (Array.isArray(recent) && recent.length > 0) {
+          if (this.recentHeader) this.recentHeader.style.display = 'block';
+          if (this.recentDivider) this.recentDivider.style.display = 'block';
+          for (const item of recent) {
+            if (!item || !item.path) continue;
+            const el = document.createElement('button');
+            el.type = 'button';
+            el.className = 'dropdown-item dropdown-item-recent';
+            const name = item.name || item.path.split('/').pop().replace('.json', '');
+            el.innerHTML = `
+              <span class="item-icon">🕒</span>
+              <span class="item-label" title="${item.path}">${name}</span>
+            `;
+            el.addEventListener('click', () => {
+              this.closeProjectMenu();
+              this.openProject(item.path);
+            });
+            this.recentProjectsList.appendChild(el);
+          }
+        } else {
+          if (this.recentHeader) this.recentHeader.style.display = 'none';
+          if (this.recentDivider) this.recentDivider.style.display = 'none';
+        }
+      } catch (e) {
+        console.warn('Error loading recent projects:', e);
+      }
     }
   }
 

@@ -23,19 +23,44 @@
           <span class="status-text">WS: 49152</span>
         </div>
         
-        <!-- Project Selector & Quick Actions -->
+        <!-- Project Selector & Dropdown Menu -->
         <div class="project-header-panel">
-          <div class="project-title-box" title="Proyecto Activo">
-            <span class="project-label">PROYECTO:</span>
-            <span id="project-name-display" class="project-name">Awaken The Lyre</span>
-            <span id="project-dirty-indicator" class="dirty-indicator" title="Cambios sin guardar" style="display:none">•</span>
+          <div class="project-dropdown-container">
+            <button id="btn-project-menu" class="btn-project-dropdown" type="button" title="Menú de Proyecto (Ctrl+N, Ctrl+O, Ctrl+S)">
+              <span class="project-folder-icon">📁</span>
+              <span class="project-label">PROYECTO:</span>
+              <span id="project-name-display" class="project-name">Awaken The Lyre</span>
+              <span id="project-dirty-indicator" class="dirty-indicator" title="Cambios sin guardar" style="display:none">•</span>
+              <span class="dropdown-caret">▾</span>
+            </button>
             <span id="project-save-badge" class="save-toast-badge">Guardado</span>
-          </div>
-          <div class="project-btn-group">
-            <button id="btn-project-new" class="btn-project" title="Nuevo Proyecto (Ctrl+N)">📄 Nuevo</button>
-            <button id="btn-project-open" class="btn-project" title="Abrir Proyecto (Ctrl+O)">📂 Abrir</button>
-            <button id="btn-project-save" class="btn-project" title="Guardar Proyecto (Ctrl+S)">💾 Guardar</button>
-            <button id="btn-project-save-as" class="btn-project" title="Guardar Como... (Ctrl+Shift+S)">Guardar como...</button>
+
+            <div id="project-dropdown-menu" class="project-dropdown-menu" style="display: none;">
+              <button type="button" id="btn-project-new" class="dropdown-item" title="Nuevo Proyecto (Ctrl+N)">
+                <span class="item-icon">📄</span>
+                <span class="item-label">Nuevo Proyecto</span>
+                <span class="item-shortcut">Ctrl+N</span>
+              </button>
+              <button type="button" id="btn-project-open" class="dropdown-item" title="Abrir Proyecto (Ctrl+O)">
+                <span class="item-icon">📂</span>
+                <span class="item-label">Abrir Proyecto...</span>
+                <span class="item-shortcut">Ctrl+O</span>
+              </button>
+              <div class="dropdown-divider"></div>
+              <button type="button" id="btn-project-save" class="dropdown-item" title="Guardar Proyecto (Ctrl+S)">
+                <span class="item-icon">💾</span>
+                <span class="item-label">Guardar</span>
+                <span class="item-shortcut">Ctrl+S</span>
+              </button>
+              <button type="button" id="btn-project-save-as" class="dropdown-item" title="Guardar Como... (Ctrl+Shift+S)">
+                <span class="item-icon">📑</span>
+                <span class="item-label">Guardar como...</span>
+                <span class="item-shortcut">Ctrl+Shift+S</span>
+              </button>
+              <div class="dropdown-divider" id="recent-divider" style="display:none;"></div>
+              <div class="dropdown-header" id="recent-header" style="display:none;">Proyectos Recientes</div>
+              <div id="recent-projects-list" class="recent-projects-list"></div>
+            </div>
           </div>
         </div>
       </div>
