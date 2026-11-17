@@ -111,12 +111,16 @@ def run_tests():
             "director_delete_atmosphere",
             "director_open_project",
             "director_save_project",
-            "director_new_project"
+            "director_new_project",
+            "director_get_cast",
+            "director_add_character",
+            "director_update_character",
+            "director_delete_character"
         ]
-        assert len(tools) == 17, f"Expected 17 tools, found {len(tools)}"
+        assert len(tools) == 21, f"Expected 21 tools, found {len(tools)}"
         for exp in expected_tools:
             assert exp in tool_names, f"Missing tool: {exp}"
-        print(f"✓ All 17 tools exposed with valid schemas: {tool_names}")
+        print(f"✓ All 21 tools exposed with valid schemas: {tool_names}")
 
         # --- Test 3: director_get_state ---
         print("\n--- Test 3: Tool director_get_state ---")
@@ -419,8 +423,61 @@ def run_tests():
         assert new_data.get("bpm") == 128.0
         print("✓ New project template initialized successfully")
 
+        # --- Test 25: director_get_cast ---
+        print("\n--- Test 25: Tool director_get_cast ---")
+        cast_res = call_rpc("tools/call", {"name": "director_get_cast", "arguments": {}})
+        assert cast_res.get("result", {}).get("isError") is False
+        cast_data = json.loads(cast_res["result"]["content"][0]["text"])
+        assert "cast" in cast_data
+        print(f"✓ Cast queried cleanly via MCP: {list(cast_data['cast'].keys())}")
+
+        # --- Test 26: director_add_character ---
+        print("\n--- Test 26: Tool director_add_character ---")
+        add_char_res = call_rpc("tools/call", {
+            "name": "director_add_character",
+            "arguments": {
+                "name": "Kael",
+                "role": "Guitarrista Rítmico",
+                "tag": "GUITARRISTA",
+                "color": "#10b981",
+                "character_sheet": "/path/to/kael_sheet.png",
+                "avatar": "/path/to/kael_avatar.png",
+                "wan_descriptor": "cyberpunk rhythm guitarist"
+            }
+        })
+        assert add_char_res.get("result", {}).get("isError") is False
+        add_char_data = json.loads(add_char_res["result"]["content"][0]["text"])
+        assert add_char_data.get("character", {}).get("name") == "Kael"
+        print("✓ Character Kael added cleanly via MCP")
+
+        # --- Test 27: director_update_character ---
+        print("\n--- Test 27: Tool director_update_character ---")
+        upd_char_res = call_rpc("tools/call", {
+            "name": "director_update_character",
+            "arguments": {
+                "name": "Kael",
+                "character_sheet": "/path/to/kael_sheet_v2.png",
+                "tag": "SOLISTA"
+            }
+        })
+        assert upd_char_res.get("result", {}).get("isError") is False
+        upd_char_data = json.loads(upd_char_res["result"]["content"][0]["text"])
+        assert upd_char_data.get("character", {}).get("tag") == "SOLISTA"
+        print("✓ Character Kael updated cleanly via MCP")
+
+        # --- Test 28: director_delete_character ---
+        print("\n--- Test 28: Tool director_delete_character ---")
+        del_char_res = call_rpc("tools/call", {
+            "name": "director_delete_character",
+            "arguments": {"name": "Kael"}
+        })
+        assert del_char_res.get("result", {}).get("isError") is False
+        del_char_data = json.loads(del_char_res["result"]["content"][0]["text"])
+        assert del_char_data.get("deleted") == "Kael"
+        print("✓ Character Kael deleted cleanly via MCP")
+
         print("\n====================================================")
-        print("ALL 24 MCP CLIENT VERIFICATION TESTS PASSED!")
+        print("ALL 28 MCP CLIENT VERIFICATION TESTS PASSED!")
         print("====================================================")
 
     finally:

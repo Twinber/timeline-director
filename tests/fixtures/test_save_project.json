@@ -1,0 +1,54 @@
+{
+  "project_name": "Proyecto Test MCP",
+  "version": "1.0.0",
+  "currentTime": 0.0,
+  "smpte": "00:00:00:00",
+  "frame": 0,
+  "duration": 45.0,
+  "fps": 30.0,
+  "bpm": 110.0,
+  "mode": "MODE_B",
+  "playbackState": "paused",
+  "currentBar": 1,
+  "activeShotId": 1,
+  "shots": [
+    {
+      "id": 1,
+      "name": "Plano 01",
+      "title": "Plano 01 — Escena Inicial",
+      "start_time": 0.0,
+      "end_time": 45.0,
+      "duration": 45.0,
+      "section": "ESCENA 1",
+      "singer": "instrumental",
+      "has_singing": false,
+      "image_path": "",
+      "prompt": "Plano general de apertura cinematográfica.",
+      "reference_images": [],
+      "spatial_anchor": "Encuadre equilibrado en tercios.",
+      "environment": "ESTADO_01",
+      "cast": []
+    }
+  ],
+  "cast": {},
+  "media": {
+    "audio_master": "",
+    "video_preview": "",
+    "score_abc": "",
+    "subtitles_ass": "",
+    "duration_seconds": 45.0,
+    "fps": 30.0,
+    "bpm": 110.0
+  },
+  "atmosphere": [
+    {
+      "id": "atm_1",
+      "start_time": 0.0,
+      "end_time": 45.0,
+      "state": "ESTADO_01",
+      "color_temp": "5500K",
+      "prompt": "Iluminación natural balanceada."
+    }
+  ],
+  "subtitles": []
+}

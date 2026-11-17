@@ -136,7 +136,7 @@ function createRpcSession(args = []) {
     assert.strictEqual(listRes.jsonrpc, '2.0');
     const tools = listRes.result.tools;
     assert.ok(Array.isArray(tools), 'tools must be an array');
-    assert.strictEqual(tools.length, 17, 'Must expose exactly 17 MCP tools');
+    assert.strictEqual(tools.length, 21, 'Must expose exactly 21 MCP tools');
 
     const expectedTools = [
       'director_get_state',
@@ -155,7 +155,11 @@ function createRpcSession(args = []) {
       'director_delete_atmosphere',
       'director_open_project',
       'director_save_project',
-      'director_new_project'
+      'director_new_project',
+      'director_get_cast',
+      'director_add_character',
+      'director_update_character',
+      'director_delete_character'
     ];
 
     const foundNames = tools.map(t => t.name);
@@ -166,7 +170,7 @@ function createRpcSession(args = []) {
       assert.strictEqual(t.inputSchema.type, 'object', `Tool ${exp} inputSchema must be type object`);
     }
 
-    console.log('✓ Handshake initialize and tools/list returned exactly 17 tools with full schemas.');
+    console.log('✓ Handshake initialize and tools/list returned exactly 21 tools with full schemas.');
 
     // ========================================================================
     // Suite 3: All 10 MCP Tools Execution
@@ -391,8 +395,56 @@ function createRpcSession(args = []) {
     assert.strictEqual(newProjData.bpm, 110.0);
     assert.strictEqual(newProjData.shots.length, 1);
 
+    // Tool 18: director_get_cast
+    const getCastRes = await session.call('tools/call', {
+      name: 'director_get_cast',
+      arguments: {}
+    });
+    assert.strictEqual(getCastRes.result.isError, false);
+    const getCastData = JSON.parse(getCastRes.result.content[0].text);
+    assert.ok(getCastData.cast !== undefined);
+
+    // Tool 19: director_add_character
+    const addCharRes = await session.call('tools/call', {
+      name: 'director_add_character',
+      arguments: {
+        name: 'Kael',
+        role: 'Guitarrista',
+        tag: 'GUITARRISTA',
+        color: '#10b981',
+        character_sheet: '/path/kael_sheet.png',
+        avatar: '/path/kael_avatar.png',
+        wan_descriptor: 'cyberpunk rhythm guitarist'
+      }
+    });
+    assert.strictEqual(addCharRes.result.isError, false);
+    const addCharData = JSON.parse(addCharRes.result.content[0].text);
+    assert.strictEqual(addCharData.character.name, 'Kael');
+
+    // Tool 20: director_update_character
+    const updCharRes = await session.call('tools/call', {
+      name: 'director_update_character',
+      arguments: {
+        name: 'Kael',
+        character_sheet: '/path/kael_sheet_v2.png',
+        tag: 'SOLISTA'
+      }
+    });
+    assert.strictEqual(updCharRes.result.isError, false);
+    const updCharData = JSON.parse(updCharRes.result.content[0].text);
+    assert.strictEqual(updCharData.character.tag, 'SOLISTA');
+
+    // Tool 21: director_delete_character
+    const delCharRes = await session.call('tools/call', {
+      name: 'director_delete_character',
+      arguments: { name: 'Kael' }
+    });
+    assert.strictEqual(delCharRes.result.isError, false);
+    const delCharData = JSON.parse(delCharRes.result.content[0].text);
+    assert.strictEqual(delCharData.deleted, 'Kael');
+
     session.close();
-    console.log('✓ All 17 MCP tools executed successfully over stdio with verified payloads.');
+    console.log('✓ All 21 MCP tools executed successfully over stdio with verified payloads.');
 
     // ========================================================================
     // Suite 4: Offline Disk Fallback & Boundary Error Handling
@@ -541,8 +593,8 @@ function createRpcSession(args = []) {
       encoding: 'utf8'
     });
     assert.strictEqual(clientRun.status, 0, `mcp_server/test_client.py failed: ${clientRun.stderr}`);
-    assert.ok(clientRun.stdout.includes('ALL 24 MCP CLIENT VERIFICATION TESTS PASSED'), 'test_client.py must pass all 24 tests');
-    console.log('✓ python3 mcp_server/test_client.py passed all 21 tests cleanly.');
+    assert.ok(clientRun.stdout.includes('ALL 28 MCP CLIENT VERIFICATION TESTS PASSED'), 'test_client.py must pass all 28 tests');
+    console.log('✓ python3 mcp_server/test_client.py passed all 28 tests cleanly.');
 
     console.log('\n====================================================');
     console.log('ALL 7 MILESTONE 4 TEST SUITES PASSED PERFECTLY!');

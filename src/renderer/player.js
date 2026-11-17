@@ -177,13 +177,19 @@ const CANONICAL_SHOTS = (_canonicalFallback && Array.isArray(_canonicalFallback.
   ? _canonicalFallback.shots
   : [];
 
+const CANONICAL_SHEETS_DIR = '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets';
+
 // Helper to convert paths to media-file:// URLs
-function toMedia(path) {
-  if (!path) return '';
-  if (window.electronAPI && typeof window.electronAPI.toMediaUrl === 'function') {
-    return window.electronAPI.toMediaUrl(path);
+function toMedia(filePath) {
+  if (!filePath) return '';
+  let resolved = String(filePath).trim();
+  if (!resolved.startsWith('/') && !resolved.startsWith('media-file://') && !resolved.startsWith('http://') && !resolved.startsWith('https://')) {
+    resolved = `${CANONICAL_SHEETS_DIR}/${resolved}`;
   }
-  return path;
+  if (window.electronAPI && typeof window.electronAPI.toMediaUrl === 'function') {
+    return window.electronAPI.toMediaUrl(resolved);
+  }
+  return resolved;
 }
 
 // ============================================================================
@@ -519,9 +525,14 @@ class DualPlayerEngine {
 
     // Update CastManager if present
     if (window.castManager && projectData.cast && typeof projectData.cast === 'object') {
-      window.castManager.cast = JSON.parse(JSON.stringify(projectData.cast));
-      if (typeof window.castManager.render === 'function') {
-        window.castManager.render();
+      if (typeof window.castManager.loadCast === 'function') {
+        window.castManager.loadCast(projectData.cast);
+      } else {
+        window.castManager.cast = {};
+        for (const [k, d] of Object.entries(projectData.cast)) {
+          const cName = (d && d.name) || k;
+          window.castManager.addCharacter(cName, { ...d, name: cName });
+        }
       }
       this.renderCastInspector();
     }
@@ -2174,14 +2185,20 @@ class DualPlayerEngine {
     }
     if (!window.castManager) return;
 
-    const castList = window.castManager.getCast();
+    const castEntries = Object.entries(window.castManager.cast);
     if (badge) {
-      badge.textContent = `${castList.length} Personaje${castList.length === 1 ? '' : 's'}`;
+      badge.textContent = `${castEntries.length} Personaje${castEntries.length === 1 ? '' : 's'}`;
     }
 
     roster.innerHTML = '';
 
-    for (const char of castList) {
+    for (const [key, rawChar] of castEntries) {
+      const charName = rawChar.name || key;
+      const charId = rawChar.id || key.toLowerCase();
+      rawChar.name = charName;
+      rawChar.id = charId;
+      const char = rawChar;
+
       const card = document.createElement('div');
       card.className = 'cast-card';
       const color = char.color || '#00f0ff';
@@ -2241,22 +2258,22 @@ class DualPlayerEngine {
       const btnEdit = document.createElement('button');
       btnEdit.type = 'button';
       btnEdit.className = 'btn-cast-action';
-      btnEdit.title = `Editar ${char.name}`;
+      btnEdit.title = `Editar ${charName}`;
       btnEdit.innerHTML = '✏️ Editar';
       btnEdit.addEventListener('click', (e) => {
         e.stopPropagation();
-        this.openCharacterModal(char.name);
+        this.openCharacterModal(charName);
       });
 
       const btnDel = document.createElement('button');
       btnDel.type = 'button';
       btnDel.className = 'btn-cast-action delete';
-      btnDel.title = `Eliminar ${char.name} del reparto`;
+      btnDel.title = `Eliminar ${charName} del reparto`;
       btnDel.innerHTML = '🗑️';
       btnDel.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (confirm(`¿Eliminar a "${char.name}" del reparto del proyecto?`)) {
-          window.castManager.removeCharacter(char.name, this.shots);
+        if (confirm(`¿Eliminar a "${charName}" del reparto del proyecto?`)) {
+          window.castManager.removeCharacter(charName, this.shots);
           this.setDirty(true);
           this.renderCastInspector();
           if (this.currentShot) {
@@ -2472,6 +2489,10 @@ class DualPlayerEngine {
 
       case 'director_add_shot':
         if (params && typeof params.start_time === 'number' && typeof params.end_time === 'number') {
+          if (params.start_time >= params.end_time) {
+            result = { status: 'error', error: 'start_time must be strictly less than end_time', requestId };
+            break;
+          }
           try {
             const newShot = this.addBlankShot({
               startTime: params.start_time,

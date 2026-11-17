@@ -344,31 +344,40 @@ CANONICAL_SHOTS = [
 
 CANONICAL_CAST = {
     "Vega": {
+        "id": "vega",
+        "name": "Vega",
+        "tag": "CONTRALTO",
         "color": "#fc84c0",
-        "role": "Contralto profunda",
+        "role": "Contralto profunda · Voz principal de metal sinfónico · Piano de cola",
         "character_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png",
         "native_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png",
-        "avatar": "vega_avatar_canonico.png",
+        "avatar": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/vega_avatar_canonico.png",
         "voice_stem": "audio/shots/vega_stem.wav",
-        "wan_descriptor": "Vega, cyberpunk lyre singer, magenta hair, neon glow"
+        "wan_descriptor": "Vega, cyberpunk lyre singer, magenta hair, neon glow, intricate dark gothic cybernetic suit"
     },
     "Nova": {
+        "id": "nova",
+        "name": "Nova",
+        "tag": "SOPRANO",
         "color": "#00f0ff",
-        "role": "Soprano lírica",
+        "role": "Soprano lírica · Armónicos celestiales y circuitos etéreos",
         "character_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_13views.png",
         "native_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_Native_Gemini.png",
-        "avatar": "nova_avatar_canonico.png",
+        "avatar": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/nova_avatar_canonico.png",
         "voice_stem": "audio/shots/nova_stem.wav",
-        "wan_descriptor": "Nova, ethereal cybernetic soprano, silver-white hair, cyan circuitry"
+        "wan_descriptor": "Nova, ethereal cybernetic soprano, silver-white hair, luminous electric cyan circuits, ethereal aura"
     },
     "Twinber": {
+        "id": "twinber",
+        "name": "Twinber",
+        "tag": "CREADOR",
         "color": "#ffd700",
-        "role": "El Creador / Arquitecto y Guitarrista",
+        "role": "El Creador · Arquitecto, Compositor y Guitarrista",
         "character_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_13views.png",
         "native_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_Native_Gemini.png",
-        "avatar": "twinber_avatar_canonico.png",
+        "avatar": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/twinber_avatar_canonico.png",
         "voice_stem": "",
-        "wan_descriptor": "Twinber, mentor and creator, dark trenchcoat, observant gaze"
+        "wan_descriptor": "Twinber, mentor and creator, dark trenchcoat, observant gaze, tube amp glow, amber warmth"
     }
 }
 
@@ -1175,6 +1184,61 @@ class ProjectStateManager:
         self.state = new_state
         return self.state
 
+    def get_cast(self):
+        cast = self.state.get("cast", {})
+        if not isinstance(cast, dict):
+            cast = {}
+        return {
+            "cast": cast,
+            "list": [{"name": k, **v} if isinstance(v, dict) else {"name": k} for k, v in cast.items()]
+        }
+
+    def add_character(self, name, role=None, tag=None, color=None, character_sheet=None, avatar=None, wan_descriptor=None, voice_stem=None):
+        if not name:
+            raise ValueError("Character name is required")
+        if "cast" not in self.state or not isinstance(self.state["cast"], dict):
+            self.state["cast"] = {}
+
+        char_obj = {
+            "id": name.lower(),
+            "name": name,
+            "role": role or "Personaje",
+            "tag": tag or "REPARTO",
+            "color": color or "#00f0ff",
+            "character_sheet": character_sheet or "",
+            "avatar": avatar or "",
+            "voice_stem": voice_stem or "",
+            "wan_descriptor": wan_descriptor or ""
+        }
+        self.state["cast"][name] = char_obj
+        self._atomic_save()
+        return {"status": "ok", "character": char_obj, "cast": self.state["cast"]}
+
+    def update_character(self, name, **kwargs):
+        if not name or "cast" not in self.state or name not in self.state["cast"]:
+            raise KeyError(f"Character '{name}' not found in project cast")
+        char = self.state["cast"][name]
+        for k in ["role", "tag", "color", "character_sheet", "avatar", "wan_descriptor", "voice_stem"]:
+            if k in kwargs and kwargs[k] is not None:
+                char[k] = kwargs[k]
+        if "new_name" in kwargs and kwargs["new_name"] and kwargs["new_name"] != name:
+            new_n = kwargs["new_name"]
+            char["name"] = new_n
+            del self.state["cast"][name]
+            self.state["cast"][new_n] = char
+        self._atomic_save()
+        return {"status": "ok", "character": char, "cast": self.state["cast"]}
+
+    def delete_character(self, name):
+        if not name or "cast" not in self.state or name not in self.state["cast"]:
+            raise KeyError(f"Character '{name}' not found in project cast")
+        del self.state["cast"][name]
+        for shot in self.state.get("shots", []):
+            if "cast" in shot and isinstance(shot["cast"], list):
+                shot["cast"] = [c for c in shot["cast"] if c != name and c.lower() != name.lower()]
+        self._atomic_save()
+        return {"status": "ok", "deleted": name, "cast": self.state["cast"]}
+
 # ============================================================================
 # 5. MCP 17 Tools Schemas
 # ============================================================================
@@ -1389,6 +1453,62 @@ MCP_TOOLS = [
                 "bpm": {"type": "number", "description": "Tempo musical BPM (por defecto: 120.0)"}
             }
         }
+    },
+    {
+        "name": "director_get_cast",
+        "description": "Obtiene la lista y detalles de todos los personajes del reparto del proyecto actual (hojas de personaje, avatares, roles, colores, descriptores WAN 2.1).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {}
+        }
+    },
+    {
+        "name": "director_add_character",
+        "description": "Añade un nuevo personaje al reparto del proyecto con su hoja de personaje, avatar, rol y descriptor WAN 2.1.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+                "name": {"type": "string", "description": "Nombre del personaje"},
+                "role": {"type": "string", "description": "Rol o función escénica (ej: Soprano lírica)"},
+                "tag": {"type": "string", "description": "Etiqueta o badge (ej: SOPRANO, CONTRALTO, CREADOR)"},
+                "color": {"type": "string", "description": "Color hexadecimal identificativo (ej: #00f0ff)"},
+                "character_sheet": {"type": "string", "description": "Ruta o nombre de la hoja de personaje (13-vistas / model sheet)"},
+                "avatar": {"type": "string", "description": "Ruta o nombre de la imagen de avatar o retrato"},
+                "wan_descriptor": {"type": "string", "description": "Descriptor físico y estilístico para generación de vídeo WAN 2.1"},
+                "voice_stem": {"type": "string", "description": "Ruta al stem de voz para LatentSync"}
+            }
+        }
+    },
+    {
+        "name": "director_update_character",
+        "description": "Actualiza los atributos de un personaje del reparto (asignar hoja de personaje, avatar, cambiar rol, color, etc.).",
+        "inputSchema": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+                "name": {"type": "string", "description": "Nombre del personaje a actualizar"},
+                "new_name": {"type": "string", "description": "Nuevo nombre si se desea renombrar"},
+                "role": {"type": "string", "description": "Rol o función escénica"},
+                "tag": {"type": "string", "description": "Etiqueta o badge"},
+                "color": {"type": "string", "description": "Color hexadecimal identificativo"},
+                "character_sheet": {"type": "string", "description": "Ruta o nombre de la hoja de personaje"},
+                "avatar": {"type": "string", "description": "Ruta o nombre de la imagen de avatar"},
+                "wan_descriptor": {"type": "string", "description": "Descriptor físico y estilístico para WAN 2.1"},
+                "voice_stem": {"type": "string", "description": "Ruta al stem de voz"}
+            }
+        }
+    },
+    {
+        "name": "director_delete_character",
+        "description": "Elimina un personaje del reparto del proyecto y lo desvincula de los planos donde estuviera asignado.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+                "name": {"type": "string", "description": "Nombre del personaje a eliminar"}
+            }
+        }
     }
 ]
 
@@ -1538,6 +1658,34 @@ class MCPServer:
                 fps = args.get("fps", 30.0)
                 bpm = args.get("bpm", 120.0)
                 res = self.disk.new_project(project_name=name, duration=dur, fps=fps, bpm=bpm)
+                return json.dumps(res, ensure_ascii=False), False
+
+            elif tool_name == "director_get_cast":
+                res = self.disk.get_cast()
+                return json.dumps(res, ensure_ascii=False), False
+
+            elif tool_name == "director_add_character":
+                res = self.disk.add_character(
+                    name=args.get("name"),
+                    role=args.get("role"),
+                    tag=args.get("tag"),
+                    color=args.get("color"),
+                    character_sheet=args.get("character_sheet"),
+                    avatar=args.get("avatar"),
+                    wan_descriptor=args.get("wan_descriptor"),
+                    voice_stem=args.get("voice_stem")
+                )
+                return json.dumps(res, ensure_ascii=False), False
+
+            elif tool_name == "director_update_character":
+                args_copy = dict(args)
+                name = args_copy.pop("name", None)
+                res = self.disk.update_character(name=name, **args_copy)
+                return json.dumps(res, ensure_ascii=False), False
+
+            elif tool_name == "director_delete_character":
+                name = args.get("name")
+                res = self.disk.delete_character(name=name)
                 return json.dumps(res, ensure_ascii=False), False
 
             else:

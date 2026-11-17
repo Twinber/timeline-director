@@ -125,12 +125,24 @@
     constructor(initialCast = null) {
       this.cast = {};
       if (initialCast && typeof initialCast === 'object') {
-        for (const [key, details] of Object.entries(initialCast)) {
-          this.addCharacter(key, details);
-        }
+        this.loadCast(initialCast);
       } else {
         for (const [key, details] of Object.entries(CANONICAL_CAST)) {
           this.cast[key] = { ...details };
+        }
+      }
+    }
+
+    /**
+     * Loads a cast dictionary, normalizing names and IDs.
+     * @param {object} castData
+     */
+    loadCast(castData) {
+      this.cast = {};
+      if (castData && typeof castData === 'object') {
+        for (const [key, details] of Object.entries(castData)) {
+          const charName = (details && details.name) || key;
+          this.addCharacter(charName, { ...details, name: charName });
         }
       }
     }
@@ -162,13 +174,16 @@
 
       // Direct property lookup
       if (Object.prototype.hasOwnProperty.call(this.cast, idOrName)) {
-        return this.cast[idOrName];
+        const found = this.cast[idOrName];
+        if (!found.name) found.name = idOrName;
+        return found;
       }
 
       // Case-insensitive lookup
       const lower = idOrName.toLowerCase().trim();
       for (const [key, char] of Object.entries(this.cast)) {
         if (key.toLowerCase() === lower || (char.id && char.id.toLowerCase() === lower) || (char.name && char.name.toLowerCase() === lower)) {
+          if (!char.name) char.name = key;
           return char;
         }
       }
