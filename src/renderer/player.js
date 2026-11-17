@@ -1992,8 +1992,11 @@ class DualPlayerEngine {
 
     return {
       project_name: this.projectName || "Sin Título",
+      projectName: this.projectName || "Sin Título",
       project_path: this.projectPath || null,
+      projectPath: this.projectPath || null,
       is_dirty: Boolean(this.isDirty),
+      isDirty: Boolean(this.isDirty),
       version: "1.0.0",
       currentTime: this.currentTime,
       smpte: secondsToSMPTE(this.currentTime, this.fps),
