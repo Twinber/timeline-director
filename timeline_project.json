@@ -1,15 +1,15 @@
 {
   "project_name": "Awaken The Lyre",
   "version": "1.0.0",
-  "currentTime": 23.226,
-  "smpte": "00:00:23:06",
-  "frame": 696,
+  "currentTime": 245,
+  "smpte": "00:04:05:00",
+  "frame": 7350,
   "duration": 270.518667,
   "fps": 30,
   "bpm": 93,
   "mode": "MODE_A",
   "playbackState": "paused",
-  "currentBar": 10,
+  "currentBar": 95,
   "activeShotId": 1,
   "shots": [
     {
@@ -237,7 +237,8 @@
       "prompt": "Plano americano de las dos vocalistas caminando entre vidrieras rotas que reflejan neón.",
       "reference_images": [
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png",
-        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_13views.png"
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_13views.png",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_13views.png"
       ],
       "spatial_anchor": "Movimiento lateral constante de izquierda a derecha.",
       "environment": "ESTADO_02_RUPTURA_DROP",
@@ -264,7 +265,8 @@
       "prompt": "Manos de Vega y Nova encontrándose sobre el mástil de la lira digital, resonancia de frecuencias armónicas.",
       "reference_images": [
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png",
-        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_13views.png"
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_13views.png",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_13views.png"
       ],
       "spatial_anchor": "Plano detalle de las manos iluminadas por campos electromagnéticos.",
       "environment": "ESTADO_02_RUPTURA_DROP",
@@ -349,7 +351,8 @@
       "prompt": "Máximo clímax operístico, notas sobreagudas sostenidas, luz solar rompiendo a través de la cúpula de cristal.",
       "reference_images": [
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png",
-        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_13views.png"
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_13views.png",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_13views.png"
       ],
       "spatial_anchor": "Movimiento de cámara vertiginoso 360 grados alrededor de las vocalistas.",
       "environment": "ESTADO_03_ALBA_RESONANCIA",
@@ -375,7 +378,9 @@
       "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_14_outro_lirico_apagado_amplis.png",
       "prompt": "Las notas del piano se van extinguiendo, las luces de los amplificadores valvulares se apagan lentamente, paz.",
       "reference_images": [
-        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png"
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_13views.png",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_13views.png"
       ],
       "spatial_anchor": "Plano general fijo, fundido lento a negro.",
       "environment": "ESTADO_03_ALBA_RESONANCIA",
