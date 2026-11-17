@@ -439,6 +439,8 @@ assert.ok(htmlContent.includes('id="check-has-singing"'), 'index.html must conta
 assert.ok(htmlContent.includes('id="margin-preroll-val"'), 'index.html must contain #margin-preroll-val');
 assert.ok(htmlContent.includes('id="margin-postroll-val"'), 'index.html must contain #margin-postroll-val');
 assert.ok(htmlContent.includes('id="margin-padded-range"'), 'index.html must contain #margin-padded-range');
+assert.ok(!htmlContent.includes('id="select-environment"'), 'Redundant select-environment dropdown must be removed from RunPod tab');
+assert.ok(htmlContent.includes('id="tab-atmosphere"'), 'Dedicated atmosphere tab must be present');
 
 // 6.3 Syntax checks on all renderer JS files
 const filesToCheck = [

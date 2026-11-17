@@ -1140,7 +1140,7 @@ class DualPlayerEngine {
     if (document.activeElement !== this.wanSpatialInput) {
       this.wanSpatialInput.value = shot.spatial_anchor || '';
     }
-    if (document.activeElement !== this.selectEnvironment && shot.environment) {
+    if (this.selectEnvironment && document.activeElement !== this.selectEnvironment && shot.environment) {
       this.selectEnvironment.value = shot.environment;
     }
 
