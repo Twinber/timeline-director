@@ -271,6 +271,15 @@ class DualPlayerEngine {
     this.shotOutDisplay = document.getElementById('shot-out-display');
     this.shotThumbImg = document.getElementById('shot-thumb-img');
     this.shotThumbPlaceholder = document.getElementById('shot-thumb-placeholder');
+    this.shotThumbBox = document.getElementById('shot-thumbnail-box');
+    this.btnEditStartImg = document.getElementById('btn-edit-start-img');
+    this.btnRemoveStartImg = document.getElementById('btn-remove-start-img');
+
+    this.shotEndThumbImg = document.getElementById('shot-end-thumb-img');
+    this.shotEndThumbPlaceholder = document.getElementById('shot-end-thumb-placeholder');
+    this.shotEndThumbBox = document.getElementById('shot-end-thumbnail-box');
+    this.btnEditEndImg = document.getElementById('btn-edit-end-img');
+    this.btnRemoveEndImg = document.getElementById('btn-remove-end-img');
     this.shotPromptInput = document.getElementById('shot-prompt-input');
     this.checkHasSinging = document.getElementById('check-has-singing');
     this.marginPrerollVal = document.getElementById('margin-preroll-val');
@@ -1279,14 +1288,32 @@ class DualPlayerEngine {
     this.shotInDisplay.textContent = secondsToSMPTE(shot.start_time);
     this.shotOutDisplay.textContent = secondsToSMPTE(shot.end_time);
 
-    // Keyframe Thumbnail
-    if (shot.image_path) {
-      this.shotThumbImg.src = toMedia(shot.image_path);
-      this.shotThumbImg.style.display = 'block';
-      this.shotThumbPlaceholder.style.display = 'none';
-    } else {
-      this.shotThumbImg.style.display = 'none';
-      this.shotThumbPlaceholder.style.display = 'flex';
+    // Keyframe Start Image
+    if (this.shotThumbImg && this.shotThumbPlaceholder) {
+      if (shot.image_path) {
+        this.shotThumbImg.src = toMedia(shot.image_path);
+        this.shotThumbImg.style.display = 'block';
+        this.shotThumbPlaceholder.style.display = 'none';
+        if (this.btnRemoveStartImg) this.btnRemoveStartImg.style.display = 'inline-block';
+      } else {
+        this.shotThumbImg.style.display = 'none';
+        this.shotThumbPlaceholder.style.display = 'flex';
+        if (this.btnRemoveStartImg) this.btnRemoveStartImg.style.display = 'none';
+      }
+    }
+
+    // Keyframe End Image (FLF2V)
+    if (this.shotEndThumbImg && this.shotEndThumbPlaceholder) {
+      if (shot.end_image_path) {
+        this.shotEndThumbImg.src = toMedia(shot.end_image_path);
+        this.shotEndThumbImg.style.display = 'block';
+        this.shotEndThumbPlaceholder.style.display = 'none';
+        if (this.btnRemoveEndImg) this.btnRemoveEndImg.style.display = 'inline-block';
+      } else {
+        this.shotEndThumbImg.style.display = 'none';
+        this.shotEndThumbPlaceholder.style.display = 'flex';
+        if (this.btnRemoveEndImg) this.btnRemoveEndImg.style.display = 'none';
+      }
     }
 
     // Inspector Tab: RunPod / LatentSync Margins
@@ -1726,6 +1753,84 @@ class DualPlayerEngine {
               currentTime: this.currentTime
             }
           });
+        }
+      });
+    }
+
+    // Start Keyframe Actions (Poner, Cambiar, Quitar, Clic Preview)
+    if (this.btnEditStartImg) {
+      this.btnEditStartImg.addEventListener('click', async () => {
+        const active = this.getShotAtTime(this.currentTime);
+        if (!active) return;
+        if (window.electronAPI && typeof window.electronAPI.openImageDialog === 'function') {
+          const res = await window.electronAPI.openImageDialog();
+          if (res && !res.canceled && res.filePath) {
+            this.setShotImage(active.id, res.filePath);
+          }
+        }
+      });
+    }
+
+    if (this.btnRemoveStartImg) {
+      this.btnRemoveStartImg.addEventListener('click', (e) => {
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        const active = this.getShotAtTime(this.currentTime);
+        if (!active) return;
+        this.setShotImage(active.id, null);
+      });
+    }
+
+    if (this.shotThumbBox) {
+      this.shotThumbBox.addEventListener('click', async (e) => {
+        if (e.target && e.target.closest && e.target.closest('.btn-kf-action')) return;
+        const active = this.getShotAtTime(this.currentTime);
+        if (!active) return;
+        if (active.image_path) {
+          this.openImagePreviewModal(active.image_path, `${active.title} — Imagen Inicio`);
+        } else if (window.electronAPI && typeof window.electronAPI.openImageDialog === 'function') {
+          const res = await window.electronAPI.openImageDialog();
+          if (res && !res.canceled && res.filePath) {
+            this.setShotImage(active.id, res.filePath);
+          }
+        }
+      });
+    }
+
+    // End Keyframe Actions (Poner, Cambiar, Quitar, Clic Preview)
+    if (this.btnEditEndImg) {
+      this.btnEditEndImg.addEventListener('click', async () => {
+        const active = this.getShotAtTime(this.currentTime);
+        if (!active) return;
+        if (window.electronAPI && typeof window.electronAPI.openImageDialog === 'function') {
+          const res = await window.electronAPI.openImageDialog();
+          if (res && !res.canceled && res.filePath) {
+            this.setShotEndImage(active.id, res.filePath);
+          }
+        }
+      });
+    }
+
+    if (this.btnRemoveEndImg) {
+      this.btnRemoveEndImg.addEventListener('click', (e) => {
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        const active = this.getShotAtTime(this.currentTime);
+        if (!active) return;
+        this.setShotEndImage(active.id, null);
+      });
+    }
+
+    if (this.shotEndThumbBox) {
+      this.shotEndThumbBox.addEventListener('click', async (e) => {
+        if (e.target && e.target.closest && e.target.closest('.btn-kf-action')) return;
+        const active = this.getShotAtTime(this.currentTime);
+        if (!active) return;
+        if (active.end_image_path) {
+          this.openImagePreviewModal(active.end_image_path, `${active.title} — Imagen Fin`);
+        } else if (window.electronAPI && typeof window.electronAPI.openImageDialog === 'function') {
+          const res = await window.electronAPI.openImageDialog();
+          if (res && !res.canceled && res.filePath) {
+            this.setShotEndImage(active.id, res.filePath);
+          }
         }
       });
     }
@@ -2510,10 +2615,16 @@ class DualPlayerEngine {
         break;
 
       case 'director_set_shot_image':
-        if (params && (typeof params.shot_id === 'number' || typeof params.shot_id === 'string') && params.image_path) {
+        if (params && (typeof params.shot_id === 'number' || typeof params.shot_id === 'string') && (params.image_path !== undefined || params.end_image_path !== undefined)) {
           try {
-            const s = this.setShotImage(Number(params.shot_id), params.image_path);
-            result.data = { shot_id: s.id, image_path: s.image_path };
+            let s;
+            if (params.is_end_image || params.end_image_path !== undefined) {
+              s = this.setShotEndImage(Number(params.shot_id), params.end_image_path !== undefined ? params.end_image_path : params.image_path);
+              result.data = { shot_id: s.id, end_image_path: s.end_image_path };
+            } else {
+              s = this.setShotImage(Number(params.shot_id), params.image_path);
+              result.data = { shot_id: s.id, image_path: s.image_path };
+            }
           } catch (err) {
             result = { status: 'error', error: err.message, requestId };
           }
@@ -2569,8 +2680,11 @@ class DualPlayerEngine {
           if (s) {
             const patch = params.patch || params.updates || {};
             Object.assign(s, patch);
-            if (patch.image_path) {
+            if (patch.image_path !== undefined) {
               try { this.setShotImage(sid, patch.image_path); } catch (_) {}
+            }
+            if (patch.end_image_path !== undefined) {
+              try { this.setShotEndImage(sid, patch.end_image_path); } catch (_) {}
             }
             if (typeof this.buildTimelineTrackShots === 'function') {
               this.buildTimelineTrackShots();
@@ -2904,18 +3018,21 @@ class DualPlayerEngine {
    * @returns {object} Updated shot.
    */
   setShotImage(shotId, imagePath) {
-    if (imagePath !== null && imagePath !== undefined) {
+    if (imagePath !== null && imagePath !== undefined && imagePath !== '') {
       const ext = String(imagePath).split('.').pop().toLowerCase();
       const allowed = ['png', 'jpg', 'jpeg', 'webp'];
       if (!allowed.includes(ext)) {
         throw new Error('Unsupported image format. Allowed: PNG, JPG, WEBP');
       }
+    } else {
+      imagePath = null;
     }
 
     const s = this.shots.find(sh => sh.id === Number(shotId));
     if (!s) throw new Error(`Shot ID ${shotId} not found`);
 
     s.image_path = imagePath;
+    this.setDirty(true);
 
     if (imagePath && typeof Image !== 'undefined') {
       const img = new Image();
@@ -2927,7 +3044,7 @@ class DualPlayerEngine {
     // 1. Update timeline block thumbnail
     if (typeof window !== 'undefined' && window.timelineEngine && typeof window.timelineEngine.setShotImage === 'function') {
       window.timelineEngine.setShotImage(Number(shotId), imagePath);
-    } else {
+    } else if (typeof this.buildTimelineTrackShots === 'function') {
       this.buildTimelineTrackShots();
     }
 
@@ -2937,6 +3054,46 @@ class DualPlayerEngine {
     }
 
     // 3. Update inspector if currently active
+    const activeShot = this.getShotAtTime(this.currentTime);
+    if (activeShot && activeShot.id === s.id) {
+      this.updateActiveShot(s);
+    }
+
+    this.broadcastState();
+    return s;
+  }
+
+  /**
+   * Sets shot end image (FLF2V) and immediately updates inspector and project state.
+   * @param {number} shotId
+   * @param {string|null} endImagePath
+   * @returns {object} Updated shot.
+   */
+  setShotEndImage(shotId, endImagePath) {
+    if (endImagePath !== null && endImagePath !== undefined && endImagePath !== '') {
+      const ext = String(endImagePath).split('.').pop().toLowerCase();
+      const allowed = ['png', 'jpg', 'jpeg', 'webp'];
+      if (!allowed.includes(ext)) {
+        throw new Error('Unsupported image format. Allowed: PNG, JPG, WEBP');
+      }
+    } else {
+      endImagePath = null;
+    }
+
+    const s = this.shots.find(sh => sh.id === Number(shotId));
+    if (!s) throw new Error(`Shot ID ${shotId} not found`);
+
+    s.end_image_path = endImagePath;
+    this.setDirty(true);
+
+    if (endImagePath && typeof Image !== 'undefined') {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.src = toMedia(endImagePath);
+      this.imagesCache.set(endImagePath, img);
+    }
+
+    // Update inspector if currently active
     const activeShot = this.getShotAtTime(this.currentTime);
     if (activeShot && activeShot.id === s.id) {
       this.updateActiveShot(s);

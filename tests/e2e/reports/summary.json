@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-11-17T18:13:19.385Z",
+  "timestamp": "2026-11-17T18:34:09.778Z",
   "environment": {
     "nodeVersion": "v24.14.0",
     "platform": "linux",
@@ -11,7 +11,7 @@
     "passed": 206,
     "failed": 0,
     "skipped": 0,
-    "duration_ms": 1389.6,
+    "duration_ms": 1479.4,
     "exitCode": 0
   },
   "tiers": {
@@ -22,7 +22,7 @@
       "passed": 91,
       "failed": 0,
       "skipped": 0,
-      "duration_ms": 641.9
+      "duration_ms": 681.7
     },
     "tier2": {
       "name": "Tier 2: Boundary & Corner Cases",
@@ -31,7 +31,7 @@
       "passed": 90,
       "failed": 0,
       "skipped": 0,
-      "duration_ms": 299.5
+      "duration_ms": 320.5
     },
     "tier3": {
       "name": "Tier 3: Cross-Feature Pairwise",
@@ -40,7 +40,7 @@
       "passed": 20,
       "failed": 0,
       "skipped": 0,
-      "duration_ms": 172.8
+      "duration_ms": 184.1
     },
     "tier4": {
       "name": "Tier 4: Real-World Scenarios",
@@ -49,7 +49,7 @@
       "passed": 5,
       "failed": 0,
       "skipped": 0,
-      "duration_ms": 273
+      "duration_ms": 290.8
     }
   },
   "failures": []

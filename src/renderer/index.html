@@ -153,13 +153,45 @@
               </div>
             </div>
             
+            <!-- Dual Keyframes: Imagen Inicio (T0) & Imagen Fin (FLF2V) -->
             <div class="form-group">
-              <label>Miniatura de Keyframe</label>
-              <div id="shot-thumbnail-box" class="thumbnail-preview-box">
-                <img id="shot-thumb-img" alt="Keyframe preview" style="display:none;">
-                <div id="shot-thumb-placeholder" class="thumb-placeholder">
-                  <span class="placeholder-icon">🎨</span>
-                  <span class="placeholder-text">DÍA CERO · SIN IMAGEN</span>
+              <div class="shot-keyframes-grid">
+                <!-- Imagen Inicio (T0) -->
+                <div class="keyframe-card-container">
+                  <div class="keyframe-header">
+                    <label>Imagen Inicio</label>
+                    <div class="keyframe-actions">
+                      <button type="button" id="btn-edit-start-img" class="btn-kf-action" title="Poner / Cambiar Imagen de Inicio">📁</button>
+                      <button type="button" id="btn-remove-start-img" class="btn-kf-action btn-kf-danger" title="Quitar Imagen de Inicio" style="display:none;">🗑️</button>
+                    </div>
+                  </div>
+                  <div id="shot-thumbnail-box" class="thumbnail-preview-box" title="Clic para ver o cambiar Imagen de Inicio">
+                    <img id="shot-thumb-img" alt="Keyframe inicio" style="display:none;">
+                    <div id="shot-thumb-placeholder" class="thumb-placeholder">
+                      <span class="placeholder-icon">🎬</span>
+                      <span class="placeholder-text">+ AÑADIR INICIO</span>
+                    </div>
+                    <span class="ref-zoom-icon">🔍</span>
+                  </div>
+                </div>
+
+                <!-- Imagen Fin (FLF2V) -->
+                <div class="keyframe-card-container">
+                  <div class="keyframe-header">
+                    <label>Imagen Fin</label>
+                    <div class="keyframe-actions">
+                      <button type="button" id="btn-edit-end-img" class="btn-kf-action" title="Poner / Cambiar Imagen de Fin">📁</button>
+                      <button type="button" id="btn-remove-end-img" class="btn-kf-action btn-kf-danger" title="Quitar Imagen de Fin" style="display:none;">🗑️</button>
+                    </div>
+                  </div>
+                  <div id="shot-end-thumbnail-box" class="thumbnail-preview-box" title="Clic para ver o cambiar Imagen de Fin">
+                    <img id="shot-end-thumb-img" alt="Keyframe fin" style="display:none;">
+                    <div id="shot-end-thumb-placeholder" class="thumb-placeholder">
+                      <span class="placeholder-icon">🏁</span>
+                      <span class="placeholder-text">+ AÑADIR FIN</span>
+                    </div>
+                    <span class="ref-zoom-icon">🔍</span>
+                  </div>
                 </div>
               </div>
             </div>

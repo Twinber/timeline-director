@@ -863,13 +863,17 @@ class ProjectStateManager:
         self._atomic_save()
         return {"status": "ok", "shot": target_shot}
 
-    def set_shot_image(self, shot_id, image_path):
-        if image_path is not None:
-            ext = str(image_path).split(".")[-1].lower()
+    def set_shot_image(self, shot_id, image_path, is_end_image=False, end_image_path=None):
+        target_path = end_image_path if end_image_path is not None else image_path
+        if target_path is not None and str(target_path).strip() != "":
+            ext = str(target_path).split(".")[-1].lower()
             if ext not in ["png", "jpg", "jpeg", "webp"]:
                 raise ValueError("Unsupported image format. Allowed: PNG, JPG, WEBP")
+        else:
+            target_path = None
 
-        return self.update_shot(shot_id, {"image_path": image_path})
+        field = "end_image_path" if (is_end_image or end_image_path is not None) else "image_path"
+        return self.update_shot(shot_id, {field: target_path})
 
     def generate_keyframe(self, shot_id, prompt_override=None):
         try:
@@ -1551,7 +1555,12 @@ class MCPServer:
                     if tool_name == "director_update_shot":
                         self.disk.update_shot(shot_id=args.get("shot_id"), patch=args.get("patch"), updates=args.get("updates"))
                     elif tool_name == "director_set_shot_image":
-                        self.disk.set_shot_image(shot_id=args.get("shot_id"), image_path=args.get("image_path"))
+                        self.disk.set_shot_image(
+                            shot_id=args.get("shot_id"),
+                            image_path=args.get("image_path"),
+                            is_end_image=args.get("is_end_image", False),
+                            end_image_path=args.get("end_image_path")
+                        )
                     elif tool_name == "director_add_character":
                         self.disk.add_character(**args)
                     elif tool_name == "director_update_character":
@@ -1603,7 +1612,9 @@ class MCPServer:
             elif tool_name == "director_set_shot_image":
                 res = self.disk.set_shot_image(
                     shot_id=args.get("shot_id"),
-                    image_path=args.get("image_path")
+                    image_path=args.get("image_path"),
+                    is_end_image=args.get("is_end_image", False),
+                    end_image_path=args.get("end_image_path")
                 )
                 return json.dumps(res, ensure_ascii=False), False
 
