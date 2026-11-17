@@ -306,6 +306,7 @@ class DualPlayerEngine {
     this.bindMediaListeners();
     this.bindEvents();
     this.bindProjectEvents();
+    this.bindCastEvents();
     this.setupMCPBridge();
     this.startTickLoop();
     this.setupTimelineEngine();
@@ -522,6 +523,7 @@ class DualPlayerEngine {
       if (typeof window.castManager.render === 'function') {
         window.castManager.render();
       }
+      this.renderCastInspector();
     }
 
     // Update SubtitleEditor if present
@@ -1462,6 +1464,8 @@ class DualPlayerEngine {
           if (atm) {
             this.updateAtmosphereInspector(atm);
           }
+        } else if (btn.dataset.tab === 'tab-cast') {
+          this.renderCastInspector();
         }
       });
     });
@@ -1850,9 +1854,12 @@ class DualPlayerEngine {
         btn.type = 'button';
         btn.className = `btn-cast-quick ${isAttached ? 'attached' : ''}`;
         btn.innerHTML = `${isAttached ? '✓' : '+'} ${ref.name}`;
+        if (ref.color && !isAttached) {
+          btn.style.borderColor = ref.color;
+        }
         btn.title = isAttached
-          ? `Quitar ${ref.name} Sheet de este plano`
-          : `Añadir ${ref.name} Sheet a este plano`;
+          ? `Quitar referencia de ${ref.name} de este plano`
+          : `Añadir referencia de ${ref.name} a este plano`;
 
         btn.addEventListener('click', () => {
           const idx = shot.reference_images.indexOf(ref.character_sheet);
@@ -1891,6 +1898,478 @@ class DualPlayerEngine {
     modal.style.display = 'none';
     const modalImg = document.getElementById('modal-preview-img');
     if (modalImg) modalImg.src = '';
+  }
+
+  // ==========================================================================
+  // Project Cast & Character Management (Tab Reparto)
+  // ==========================================================================
+
+  bindCastEvents() {
+    if (typeof document === 'undefined') return;
+
+    // Add Character Button
+    const btnAddChar = document.getElementById('btn-add-character');
+    if (btnAddChar) {
+      btnAddChar.addEventListener('click', () => {
+        this.openCharacterModal(null);
+      });
+    }
+
+    // Modal Close buttons
+    const btnClose = document.getElementById('btn-close-char-modal');
+    if (btnClose) {
+      btnClose.addEventListener('click', () => this.closeCharacterModal());
+    }
+    const btnCancel = document.getElementById('btn-cancel-char-modal');
+    if (btnCancel) {
+      btnCancel.addEventListener('click', () => this.closeCharacterModal());
+    }
+
+    // Modal backdrop click to close
+    const modal = document.getElementById('character-modal');
+    if (modal) {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) this.closeCharacterModal();
+      });
+    }
+
+    // Color Presets
+    const colorPresets = document.querySelectorAll('.btn-color-preset');
+    const colorInput = document.getElementById('char-color-input');
+    colorPresets.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const c = btn.getAttribute('data-color');
+        if (c && colorInput) {
+          colorInput.value = c;
+        }
+      });
+    });
+
+    // Browse Character Sheet
+    const btnBrowseSheet = document.getElementById('btn-browse-sheet');
+    const sheetInput = document.getElementById('char-sheet-input');
+    const sheetPreviewImg = document.getElementById('char-sheet-preview-img');
+    const sheetPlaceholder = document.getElementById('char-sheet-placeholder');
+    if (btnBrowseSheet) {
+      btnBrowseSheet.addEventListener('click', async () => {
+        if (window.electronAPI && typeof window.electronAPI.openImageDialog === 'function') {
+          const res = await window.electronAPI.openImageDialog({
+            title: 'Seleccionar Hoja de Personaje (Character Sheet)'
+          });
+          if (!res.canceled && res.filePath) {
+            sheetInput.value = res.filePath;
+            this.updateModalAssetPreview(sheetInput.value, sheetPreviewImg, sheetPlaceholder);
+          }
+        }
+      });
+    }
+
+    // Clear Sheet
+    const btnClearSheet = document.getElementById('btn-clear-sheet');
+    if (btnClearSheet) {
+      btnClearSheet.addEventListener('click', () => {
+        if (sheetInput) sheetInput.value = '';
+        this.updateModalAssetPreview('', sheetPreviewImg, sheetPlaceholder);
+      });
+    }
+
+    // Browse Avatar / Associated Image
+    const btnBrowseAvatar = document.getElementById('btn-browse-avatar');
+    const avatarInput = document.getElementById('char-avatar-input');
+    const avatarPreviewImg = document.getElementById('char-avatar-preview-img');
+    const avatarPlaceholder = document.getElementById('char-avatar-placeholder');
+    if (btnBrowseAvatar) {
+      btnBrowseAvatar.addEventListener('click', async () => {
+        if (window.electronAPI && typeof window.electronAPI.openImageDialog === 'function') {
+          const res = await window.electronAPI.openImageDialog({
+            title: 'Seleccionar Avatar o Retrato del Personaje'
+          });
+          if (!res.canceled && res.filePath) {
+            avatarInput.value = res.filePath;
+            this.updateModalAssetPreview(avatarInput.value, avatarPreviewImg, avatarPlaceholder);
+          }
+        }
+      });
+    }
+
+    // Clear Avatar
+    const btnClearAvatar = document.getElementById('btn-clear-avatar');
+    if (btnClearAvatar) {
+      btnClearAvatar.addEventListener('click', () => {
+        if (avatarInput) avatarInput.value = '';
+        this.updateModalAssetPreview('', avatarPreviewImg, avatarPlaceholder);
+      });
+    }
+
+    // Live input change previews
+    if (sheetInput) {
+      sheetInput.addEventListener('input', () => {
+        this.updateModalAssetPreview(sheetInput.value.trim(), sheetPreviewImg, sheetPlaceholder);
+      });
+    }
+    if (avatarInput) {
+      avatarInput.addEventListener('input', () => {
+        this.updateModalAssetPreview(avatarInput.value.trim(), avatarPreviewImg, avatarPlaceholder);
+      });
+    }
+
+    // Click on preview thumb in modal opens Lightbox
+    const sheetBox = document.getElementById('char-sheet-preview-box');
+    if (sheetBox) {
+      sheetBox.addEventListener('click', () => {
+        if (sheetInput && sheetInput.value.trim()) {
+          this.openImagePreviewModal(sheetInput.value.trim(), 'Hoja de Personaje');
+        }
+      });
+    }
+    const avatarBox = document.getElementById('char-avatar-preview-box');
+    if (avatarBox) {
+      avatarBox.addEventListener('click', () => {
+        if (avatarInput && avatarInput.value.trim()) {
+          this.openImagePreviewModal(avatarInput.value.trim(), 'Avatar de Personaje');
+        }
+      });
+    }
+
+    // Save Character
+    const btnSave = document.getElementById('btn-save-char');
+    if (btnSave) {
+      btnSave.addEventListener('click', () => {
+        this.saveCharacterFromModal();
+      });
+    }
+  }
+
+  updateModalAssetPreview(filePath, imgElement, placeholderElement) {
+    if (!imgElement || !placeholderElement) return;
+    if (filePath && filePath.trim()) {
+      imgElement.src = toMedia(filePath.trim());
+      imgElement.style.display = 'block';
+      placeholderElement.style.display = 'none';
+      imgElement.onerror = () => {
+        imgElement.style.display = 'none';
+        placeholderElement.style.display = 'flex';
+        placeholderElement.textContent = 'No encontrada';
+      };
+    } else {
+      imgElement.removeAttribute('src');
+      imgElement.style.display = 'none';
+      placeholderElement.style.display = 'flex';
+      placeholderElement.textContent = (placeholderElement.id && placeholderElement.id.includes('sheet')) ? 'Sin Hoja' : 'Sin Avatar';
+    }
+  }
+
+  openCharacterModal(charName = null) {
+    if (typeof document === 'undefined') return;
+    const modal = document.getElementById('character-modal');
+    if (!modal) return;
+
+    const titleElem = document.getElementById('character-modal-title');
+    const origIdInput = document.getElementById('char-orig-id');
+    const nameInput = document.getElementById('char-name-input');
+    const tagInput = document.getElementById('char-tag-input');
+    const roleInput = document.getElementById('char-role-input');
+    const colorInput = document.getElementById('char-color-input');
+    const sheetInput = document.getElementById('char-sheet-input');
+    const avatarInput = document.getElementById('char-avatar-input');
+    const descInput = document.getElementById('char-descriptor-input');
+    const stemInput = document.getElementById('char-stem-input');
+
+    const sheetImg = document.getElementById('char-sheet-preview-img');
+    const sheetPh = document.getElementById('char-sheet-placeholder');
+    const avatarImg = document.getElementById('char-avatar-preview-img');
+    const avatarPh = document.getElementById('char-avatar-placeholder');
+
+    const char = (charName && window.castManager) ? window.castManager.getCharacter(charName) : null;
+
+    if (char) {
+      if (titleElem) titleElem.textContent = `Editar Personaje: ${char.name}`;
+      if (origIdInput) origIdInput.value = char.name;
+      if (nameInput) nameInput.value = char.name || '';
+      if (tagInput) tagInput.value = char.tag || '';
+      if (roleInput) roleInput.value = char.role || '';
+      if (colorInput) colorInput.value = char.color || '#00f0ff';
+      if (sheetInput) sheetInput.value = char.character_sheet || '';
+      if (avatarInput) avatarInput.value = char.avatar || char.native_sheet || '';
+      if (descInput) descInput.value = char.wan_descriptor || '';
+      if (stemInput) stemInput.value = char.voice_stem || '';
+    } else {
+      if (titleElem) titleElem.textContent = 'Añadir Nuevo Personaje';
+      if (origIdInput) origIdInput.value = '';
+      if (nameInput) nameInput.value = '';
+      if (tagInput) tagInput.value = '';
+      if (roleInput) roleInput.value = '';
+      if (colorInput) colorInput.value = '#00f0ff';
+      if (sheetInput) sheetInput.value = '';
+      if (avatarInput) avatarInput.value = '';
+      if (descInput) descInput.value = '';
+      if (stemInput) stemInput.value = '';
+    }
+
+    this.updateModalAssetPreview(sheetInput ? sheetInput.value : '', sheetImg, sheetPh);
+    this.updateModalAssetPreview(avatarInput ? avatarInput.value : '', avatarImg, avatarPh);
+
+    modal.style.display = 'flex';
+    if (nameInput) nameInput.focus();
+  }
+
+  closeCharacterModal() {
+    if (typeof document === 'undefined') return;
+    const modal = document.getElementById('character-modal');
+    if (modal) modal.style.display = 'none';
+  }
+
+  saveCharacterFromModal() {
+    if (typeof document === 'undefined' || !window.castManager) return;
+
+    const origId = (document.getElementById('char-orig-id').value || '').trim();
+    const name = (document.getElementById('char-name-input').value || '').trim();
+    if (!name) {
+      alert('Por favor, indica un nombre para el personaje.');
+      return;
+    }
+
+    const tag = (document.getElementById('char-tag-input').value || '').trim();
+    const role = (document.getElementById('char-role-input').value || '').trim();
+    const color = document.getElementById('char-color-input').value;
+    const character_sheet = (document.getElementById('char-sheet-input').value || '').trim();
+    const avatar = (document.getElementById('char-avatar-input').value || '').trim();
+    const wan_descriptor = (document.getElementById('char-descriptor-input').value || '').trim();
+    const voice_stem = (document.getElementById('char-stem-input').value || '').trim();
+
+    const charData = {
+      name,
+      tag: tag || (role ? role.split(/[\s·,]+/)[0].toUpperCase() : 'REPARTO'),
+      role: role || 'Personaje',
+      color,
+      character_sheet,
+      avatar,
+      wan_descriptor,
+      voice_stem
+    };
+
+    if (origId && window.castManager.hasCharacter(origId)) {
+      window.castManager.updateCharacter(origId, charData);
+    } else {
+      window.castManager.addCharacter(name, charData);
+    }
+
+    this.closeCharacterModal();
+    this.setDirty(true);
+    this.renderCastInspector();
+    if (this.currentShot) {
+      this.renderReferenceImages(this.currentShot);
+    }
+    this.broadcastState();
+  }
+
+  renderCastInspector() {
+    if (typeof document === 'undefined') return;
+    const roster = document.getElementById('cast-roster');
+    const badge = document.getElementById('cast-count-badge');
+    if (!roster) return;
+
+    if (!window.castManager && window.CastManager) {
+      window.castManager = new window.CastManager();
+    }
+    if (!window.castManager) return;
+
+    const castList = window.castManager.getCast();
+    if (badge) {
+      badge.textContent = `${castList.length} Personaje${castList.length === 1 ? '' : 's'}`;
+    }
+
+    roster.innerHTML = '';
+
+    for (const char of castList) {
+      const card = document.createElement('div');
+      card.className = 'cast-card';
+      const color = char.color || '#00f0ff';
+      card.style.borderLeft = `3px solid ${color}`;
+
+      // 1. Header
+      const header = document.createElement('div');
+      header.className = 'cast-header';
+
+      // Avatar thumb (circular)
+      const avatarWrap = document.createElement('div');
+      avatarWrap.className = 'cast-avatar-thumb';
+      avatarWrap.style.borderColor = color;
+      avatarWrap.title = (char.avatar || char.character_sheet) ? 'Clic para ampliar imagen en lightbox' : char.name;
+
+      const avatarPath = char.avatar || char.character_sheet || '';
+      if (avatarPath) {
+        const img = document.createElement('img');
+        img.className = 'cast-avatar-img';
+        img.src = toMedia(avatarPath);
+        img.alt = char.name;
+        avatarWrap.appendChild(img);
+        avatarWrap.addEventListener('click', () => {
+          this.openImagePreviewModal(avatarPath, `Avatar: ${char.name}`);
+        });
+      } else {
+        const fb = document.createElement('span');
+        fb.className = 'cast-avatar-fallback';
+        fb.textContent = (char.name || 'P')[0].toUpperCase();
+        fb.style.color = color;
+        avatarWrap.appendChild(fb);
+      }
+
+      // Name & Tag
+      const info = document.createElement('div');
+      info.className = 'cast-header-info';
+      const nameRow = document.createElement('div');
+      nameRow.className = 'cast-name-row';
+
+      const nameElem = document.createElement('span');
+      nameElem.className = 'cast-name';
+      nameElem.textContent = char.name;
+      nameRow.appendChild(nameElem);
+
+      const tagElem = document.createElement('span');
+      tagElem.className = 'cast-tag';
+      tagElem.textContent = char.tag || 'REPARTO';
+      tagElem.style.color = color;
+      tagElem.style.background = `${color}22`; // semi-transparent
+      nameRow.appendChild(tagElem);
+      info.appendChild(nameRow);
+
+      // Actions: Edit & Delete
+      const actions = document.createElement('div');
+      actions.className = 'cast-actions';
+
+      const btnEdit = document.createElement('button');
+      btnEdit.type = 'button';
+      btnEdit.className = 'btn-cast-action';
+      btnEdit.title = `Editar ${char.name}`;
+      btnEdit.innerHTML = '✏️ Editar';
+      btnEdit.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.openCharacterModal(char.name);
+      });
+
+      const btnDel = document.createElement('button');
+      btnDel.type = 'button';
+      btnDel.className = 'btn-cast-action delete';
+      btnDel.title = `Eliminar ${char.name} del reparto`;
+      btnDel.innerHTML = '🗑️';
+      btnDel.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (confirm(`¿Eliminar a "${char.name}" del reparto del proyecto?`)) {
+          window.castManager.removeCharacter(char.name, this.shots);
+          this.setDirty(true);
+          this.renderCastInspector();
+          if (this.currentShot) {
+            this.renderReferenceImages(this.currentShot);
+          }
+          this.broadcastState();
+        }
+      });
+
+      actions.appendChild(btnEdit);
+      actions.appendChild(btnDel);
+
+      header.appendChild(avatarWrap);
+      header.appendChild(info);
+      header.appendChild(actions);
+      card.appendChild(header);
+
+      // 2. Role & Descriptor
+      if (char.role) {
+        const roleElem = document.createElement('div');
+        roleElem.className = 'cast-role';
+        roleElem.textContent = char.role;
+        card.appendChild(roleElem);
+      }
+
+      if (char.wan_descriptor) {
+        const descElem = document.createElement('div');
+        descElem.className = 'cast-descriptor';
+        descElem.textContent = char.wan_descriptor;
+        card.appendChild(descElem);
+      }
+
+      // 3. Character Sheet Bar
+      const sheetBar = document.createElement('div');
+      sheetBar.className = 'cast-sheet-bar';
+
+      const thumbWrap = document.createElement('div');
+      thumbWrap.className = 'cast-sheet-thumb-wrap';
+      thumbWrap.title = char.character_sheet ? 'Clic para ampliar hoja en lightbox' : 'Sin hoja asignada';
+
+      if (char.character_sheet) {
+        const sheetImg = document.createElement('img');
+        sheetImg.className = 'cast-sheet-thumb-img';
+        sheetImg.src = toMedia(char.character_sheet);
+        sheetImg.alt = `Sheet ${char.name}`;
+        thumbWrap.appendChild(sheetImg);
+
+        const zoomIcon = document.createElement('span');
+        zoomIcon.className = 'ref-zoom-icon';
+        zoomIcon.textContent = '🔍';
+        thumbWrap.appendChild(zoomIcon);
+
+        thumbWrap.addEventListener('click', () => {
+          this.openImagePreviewModal(char.character_sheet, `Hoja de Personaje: ${char.name}`);
+        });
+      } else {
+        const emptyText = document.createElement('div');
+        emptyText.className = 'cast-sheet-thumb-empty';
+        emptyText.textContent = 'Sin Hoja';
+        thumbWrap.appendChild(emptyText);
+      }
+
+      const meta = document.createElement('div');
+      meta.className = 'cast-sheet-meta';
+      const label = document.createElement('span');
+      label.className = 'cast-sheet-label';
+      label.textContent = 'Hoja de Personaje:';
+      meta.appendChild(label);
+
+      const filename = document.createElement('span');
+      filename.className = 'cast-sheet-filename';
+      if (char.character_sheet) {
+        const baseName = char.character_sheet.split(/[\\/]/).pop();
+        filename.textContent = baseName;
+        filename.title = char.character_sheet;
+      } else {
+        filename.textContent = '(Ninguna asignada)';
+        filename.style.color = 'var(--text-muted)';
+      }
+      meta.appendChild(filename);
+
+      // Direct file pick button on card
+      const btnPick = document.createElement('button');
+      btnPick.type = 'button';
+      btnPick.className = 'btn-cast-sheet-pick';
+      btnPick.textContent = char.character_sheet ? '📂 Cambiar Hoja' : '+ Asignar Hoja';
+      btnPick.title = `Seleccionar archivo de hoja de personaje para ${char.name}`;
+      btnPick.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (window.electronAPI && typeof window.electronAPI.openImageDialog === 'function') {
+          const res = await window.electronAPI.openImageDialog({
+            title: `Seleccionar Hoja de Personaje para ${char.name}`
+          });
+          if (!res.canceled && res.filePath) {
+            char.character_sheet = res.filePath;
+            window.castManager.updateCharacter(char.name, { character_sheet: res.filePath });
+            this.setDirty(true);
+            this.renderCastInspector();
+            if (this.currentShot) {
+              this.renderReferenceImages(this.currentShot);
+            }
+            this.broadcastState();
+          }
+        }
+      });
+
+      sheetBar.appendChild(thumbWrap);
+      sheetBar.appendChild(meta);
+      sheetBar.appendChild(btnPick);
+      card.appendChild(sheetBar);
+
+      roster.appendChild(card);
+    }
   }
 
   // ==========================================================================
@@ -2221,6 +2700,57 @@ class DualPlayerEngine {
           }
         });
         return;
+
+      case 'director_get_cast':
+        if (window.castManager && typeof window.castManager.getCast === 'function') {
+          result.data = { cast: window.castManager.cast, list: window.castManager.getCast() };
+        } else {
+          result.data = { cast: {}, list: [] };
+        }
+        break;
+
+      case 'director_add_character':
+        if (window.castManager && params && params.name) {
+          const added = window.castManager.addCharacter(params.name, params);
+          this.setDirty(true);
+          this.renderCastInspector();
+          if (this.currentShot) this.renderReferenceImages(this.currentShot);
+          this.broadcastState();
+          result.data = { status: 'ok', character: added, cast: window.castManager.cast };
+        } else {
+          result = { status: 'error', error: 'Missing character name or castManager unavailable', requestId };
+        }
+        break;
+
+      case 'director_update_character':
+        if (window.castManager && params && params.name) {
+          const updated = window.castManager.updateCharacter(params.name, params);
+          if (updated) {
+            this.setDirty(true);
+            this.renderCastInspector();
+            if (this.currentShot) this.renderReferenceImages(this.currentShot);
+            this.broadcastState();
+            result.data = { status: 'ok', character: updated, cast: window.castManager.cast };
+          } else {
+            result = { status: 'error', error: `Character "${params.name}" not found in cast`, requestId };
+          }
+        } else {
+          result = { status: 'error', error: 'Missing character name', requestId };
+        }
+        break;
+
+      case 'director_delete_character':
+        if (window.castManager && params && params.name) {
+          window.castManager.removeCharacter(params.name, this.shots);
+          this.setDirty(true);
+          this.renderCastInspector();
+          if (this.currentShot) this.renderReferenceImages(this.currentShot);
+          this.broadcastState();
+          result.data = { status: 'ok', deleted: params.name, cast: window.castManager.cast };
+        } else {
+          result = { status: 'error', error: 'Missing character name', requestId };
+        }
+        break;
 
       default:
         result = { status: 'error', error: `Unknown action: ${action}`, requestId };

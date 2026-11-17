@@ -588,12 +588,13 @@ function setupIPC() {
     return { data: createProjectTemplate() };
   });
 
-  ipcMain.handle('dialog:openImage', async () => {
+  ipcMain.handle('dialog:openImage', async (_event, options = {}) => {
     if (!mainWindow) return { canceled: true };
     const defaultSheetsDir = '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets';
-    const initialDir = fs.existsSync(defaultSheetsDir) ? defaultSheetsDir : DEFAULT_PROJECTS_DIR;
+    const initialDir = (options && options.defaultPath) || (fs.existsSync(defaultSheetsDir) ? defaultSheetsDir : DEFAULT_PROJECTS_DIR);
+    const dialogTitle = (options && options.title) || 'Seleccionar Imagen';
     const res = await dialog.showOpenDialog(mainWindow, {
-      title: 'Seleccionar Imagen de Referencia',
+      title: dialogTitle,
       defaultPath: initialDir,
       properties: ['openFile'],
       filters: [

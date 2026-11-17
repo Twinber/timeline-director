@@ -284,39 +284,20 @@
             </div>
           </div>
           
-          <!-- Tab 3: Project Cast -->
+          <!-- Tab 4: Project Cast (Reparto) -->
           <div id="tab-cast" class="tab-pane">
-            <div class="cast-roster">
-              <div class="cast-card vega-card">
-                <div class="cast-header">
-                  <div class="cast-color-dot" style="background:#fc84c0;"></div>
-                  <div class="cast-name">Vega</div>
-                  <div class="cast-tag vega-tag">CONTRALTO</div>
-                </div>
-                <div class="cast-role">Voz principal de metal sinfónico · Piano de cola</div>
-                <div class="cast-descriptor">Cyberpunk lyre singer, magenta hair, neon glow</div>
+            <div class="cast-tab-header">
+              <div class="cast-tab-title-group">
+                <span class="cast-tab-title">Reparto del Proyecto</span>
+                <span id="cast-count-badge" class="badge">0</span>
               </div>
-              
-              <div class="cast-card nova-card">
-                <div class="cast-header">
-                  <div class="cast-color-dot" style="background:#00e5ff;"></div>
-                  <div class="cast-name">Nova</div>
-                  <div class="cast-tag nova-tag">SOPRANO</div>
-                </div>
-                <div class="cast-role">Voz lírica etérea · Armónicos celestiales</div>
-                <div class="cast-descriptor">Celestial white hair, electric cyan circuits, ethereal aura</div>
-              </div>
-              
-              <div class="cast-card twinber-card">
-                <div class="cast-header">
-                  <div class="cast-color-dot" style="background:#a855f7;"></div>
-                  <div class="cast-name">Twinber</div>
-                  <div class="cast-tag twinber-tag">CREADOR</div>
-                </div>
-                <div class="cast-role">Compositor · Guitarra Drop-D · Conductor</div>
-                <div class="cast-descriptor">Composer silhouette, tube amp glow, amber warmth</div>
-              </div>
+              <button type="button" id="btn-add-character" class="btn-subtle" title="Añadir un nuevo personaje al reparto">
+                <span>👤</span> + Añadir Personaje
+              </button>
             </div>
+            
+            <!-- Dynamic Cast Roster Container -->
+            <div id="cast-roster" class="cast-roster"></div>
           </div>
         </div>
       </aside>
@@ -440,6 +421,109 @@
       </div>
       <div class="image-modal-footer">
         <span id="modal-image-path" class="modal-path-text"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal for Creating & Editing Characters -->
+  <div id="character-modal" class="image-modal-backdrop" style="display: none;">
+    <div class="character-modal-dialog">
+      <div class="image-modal-header">
+        <span id="character-modal-title" class="modal-title">Editar Personaje</span>
+        <button type="button" id="btn-close-char-modal" class="btn-modal-close" title="Cerrar (Esc)">×</button>
+      </div>
+      <div class="character-modal-body">
+        <input type="hidden" id="char-orig-id" value="">
+        
+        <div class="form-row">
+          <div class="form-group half">
+            <label for="char-name-input">Nombre del Personaje</label>
+            <input type="text" id="char-name-input" class="input-dark" placeholder="Ej: Vega, Nova...">
+          </div>
+          <div class="form-group half">
+            <label for="char-tag-input">Etiqueta / Tag (Badge)</label>
+            <input type="text" id="char-tag-input" class="input-dark" placeholder="Ej: SOPRANO, CONTRALTO, CREADOR...">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group half">
+            <label for="char-role-input">Rol / Función Escénica</label>
+            <input type="text" id="char-role-input" class="input-dark" placeholder="Ej: Voz lírica etérea · Armónicos celestiales">
+          </div>
+          <div class="form-group half">
+            <label>Color Identificativo</label>
+            <div class="char-color-picker-group">
+              <input type="color" id="char-color-input" class="color-picker-native" value="#00f0ff">
+              <div class="char-color-presets">
+                <button type="button" class="btn-color-preset" data-color="#00f0ff" style="background:#00f0ff;" title="Cian"></button>
+                <button type="button" class="btn-color-preset" data-color="#fc84c0" style="background:#fc84c0;" title="Magenta"></button>
+                <button type="button" class="btn-color-preset" data-color="#ffd700" style="background:#ffd700;" title="Dorado"></button>
+                <button type="button" class="btn-color-preset" data-color="#a855f7" style="background:#a855f7;" title="Púrpura"></button>
+                <button type="button" class="btn-color-preset" data-color="#10b981" style="background:#10b981;" title="Esmeralda"></button>
+                <button type="button" class="btn-color-preset" data-color="#f59e0b" style="background:#f59e0b;" title="Ámbar"></button>
+                <button type="button" class="btn-color-preset" data-color="#ef4444" style="background:#ef4444;" title="Carmesí"></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Character Sheet Asset Row -->
+        <div class="form-group char-asset-group">
+          <label>Hoja de Personaje (Character Sheet / Model Sheet)</label>
+          <div class="char-asset-row">
+            <div class="char-preview-thumb-box" id="char-sheet-preview-box" title="Clic para ampliar en lightbox">
+              <img id="char-sheet-preview-img" class="char-thumb-img" style="display:none;" alt="Sheet">
+              <div id="char-sheet-placeholder" class="char-thumb-empty">Sin Hoja</div>
+            </div>
+            <div class="char-asset-controls">
+              <input type="text" id="char-sheet-input" class="input-dark" placeholder="Ruta o nombre de archivo de la hoja...">
+              <div class="char-btn-actions">
+                <button type="button" id="btn-browse-sheet" class="btn-subtle">
+                  <span>📂</span> Seleccionar Archivo...
+                </button>
+                <button type="button" id="btn-clear-sheet" class="btn-subtle" title="Quitar asignación">✕ Quitar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Avatar Asset Row -->
+        <div class="form-group char-asset-group">
+          <label>Imagen Asociada / Retrato / Avatar</label>
+          <div class="char-asset-row">
+            <div class="char-preview-thumb-box" id="char-avatar-preview-box" title="Clic para ampliar en lightbox">
+              <img id="char-avatar-preview-img" class="char-thumb-img" style="display:none;" alt="Avatar">
+              <div id="char-avatar-placeholder" class="char-thumb-empty">Sin Avatar</div>
+            </div>
+            <div class="char-asset-controls">
+              <input type="text" id="char-avatar-input" class="input-dark" placeholder="Ruta o nombre de archivo del avatar...">
+              <div class="char-btn-actions">
+                <button type="button" id="btn-browse-avatar" class="btn-subtle">
+                  <span>📂</span> Seleccionar Archivo...
+                </button>
+                <button type="button" id="btn-clear-avatar" class="btn-subtle" title="Quitar asignación">✕ Quitar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- WAN 2.1 Prompt Descriptor -->
+        <div class="form-group">
+          <label for="char-descriptor-input">Descriptor WAN 2.1 / Prompt Visual (Rasgos físicos, vestuario, estética)</label>
+          <textarea id="char-descriptor-input" class="textarea-dark" rows="3" placeholder="Ej: Cyberpunk lyre singer, magenta hair, neon glow, intricate cybernetics..."></textarea>
+        </div>
+
+        <!-- Voice Stem (Optional) -->
+        <div class="form-group">
+          <label for="char-stem-input">Pista de Voz / Stem de Audio (Opcional para LatentSync)</label>
+          <input type="text" id="char-stem-input" class="input-dark" placeholder="Ej: audio/shots/vega_stem.wav">
+        </div>
+      </div>
+
+      <div class="character-modal-footer">
+        <button type="button" id="btn-cancel-char-modal" class="btn-subtle">Cancelar</button>
+        <button type="button" id="btn-save-char" class="btn-cta-purple">💾 Guardar Personaje</button>
       </div>
     </div>
   </div>

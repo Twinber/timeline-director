@@ -23,6 +23,7 @@
       id: 'vega',
       name: 'Vega',
       role: 'Contralto profunda',
+      tag: 'CONTRALTO',
       color: '#fc84c0',
       character_sheet: 'Vega_Character_Sheet_13views.png',
       native_sheet: 'Vega_Character_Sheet_Native_Gemini.png',
@@ -34,6 +35,7 @@
       id: 'nova',
       name: 'Nova',
       role: 'Soprano lírica',
+      tag: 'SOPRANO',
       color: '#00f0ff',
       character_sheet: 'Nova_Character_Sheet_13views.png',
       native_sheet: 'Nova_Character_Sheet_Native_Gemini.png',
@@ -45,6 +47,7 @@
       id: 'twinber',
       name: 'Twinber',
       role: 'El Creador / Arquitecto y Guitarrista',
+      tag: 'CREADOR',
       color: '#ffd700',
       character_sheet: 'Twinber_Character_Sheet_13views.png',
       native_sheet: 'Twinber_Character_Sheet_Native_Gemini.png',
@@ -193,11 +196,13 @@
 
       const color = normalizeHexColor(data.color);
       const id = data.id || name.toLowerCase();
+      const defaultTag = data.tag || (data.role ? String(data.role).split(/[\s·,]+/)[0].toUpperCase() : 'REPARTO');
 
       const charObj = {
         id,
         name,
         role: data.role || 'Personaje',
+        tag: defaultTag,
         color,
         character_sheet: data.character_sheet || '',
         native_sheet: data.native_sheet || '',
@@ -232,6 +237,7 @@
         }
       }
       if (data.role !== undefined) char.role = String(data.role);
+      if (data.tag !== undefined) char.tag = String(data.tag);
       if (data.character_sheet !== undefined) char.character_sheet = String(data.character_sheet);
       if (data.native_sheet !== undefined) char.native_sheet = String(data.native_sheet);
       if (data.avatar !== undefined) char.avatar = String(data.avatar);
@@ -302,8 +308,11 @@
     getCastReferenceList() {
       return Object.entries(this.cast).map(([name, char]) => ({
         name,
-        character_sheet: char.character_sheet || '',
-        exists: checkSheetFile(char.character_sheet)
+        character_sheet: char.character_sheet || char.native_sheet || char.avatar || '',
+        avatar: char.avatar || '',
+        color: char.color || '#00f0ff',
+        tag: char.tag || 'REPARTO',
+        exists: checkSheetFile(char.character_sheet || char.native_sheet || char.avatar)
       }));
     }
 

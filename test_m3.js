@@ -121,7 +121,41 @@ assert.ok(stems.vega || stems.Vega, 'Voice stems map must contain Vega');
 assert.ok(stems.nova || stems.Nova, 'Voice stems map must contain Nova');
 assert.strictEqual(stems.twinber || stems.Twinber, undefined, 'Twinber has no singing stem');
 
-console.log('✓ Project Cast Manager methods, characters, validation, and voice stems verified.');
+// 1.9 Tags, Character Sheets & Dynamic Cast Reference List
+assert.strictEqual(vega.tag, 'CONTRALTO', 'Vega tag must be CONTRALTO');
+assert.strictEqual(nova.tag, 'SOPRANO', 'Nova tag must be SOPRANO');
+assert.strictEqual(twinber.tag, 'CREADOR', 'Twinber tag must be CREADOR');
+
+const hero = castManager.addCharacter('Kael', {
+  role: 'Guitarrista Rítmico',
+  tag: 'GUITARRISTA',
+  color: '#10b981',
+  character_sheet: '/path/to/kael_sheet.png',
+  avatar: '/path/to/kael_avatar.png',
+  wan_descriptor: 'cyberpunk rhythm guitarist with emerald neon strings'
+});
+assert.strictEqual(hero.name, 'Kael');
+assert.strictEqual(hero.tag, 'GUITARRISTA');
+assert.strictEqual(hero.character_sheet, '/path/to/kael_sheet.png');
+assert.strictEqual(hero.avatar, '/path/to/kael_avatar.png');
+assert.strictEqual(hero.color, '#10b981');
+
+const updatedHero = castManager.updateCharacter('Kael', {
+  character_sheet: '/path/to/kael_sheet_v2.png',
+  tag: 'SOLISTA'
+});
+assert.strictEqual(updatedHero.character_sheet, '/path/to/kael_sheet_v2.png');
+assert.strictEqual(updatedHero.tag, 'SOLISTA');
+
+const refsWithKael = castManager.getCastReferenceList();
+const kaelRef = refsWithKael.find(r => r.name === 'Kael');
+assert.ok(kaelRef, 'Kael must appear in getCastReferenceList');
+assert.strictEqual(kaelRef.character_sheet, '/path/to/kael_sheet_v2.png');
+assert.strictEqual(kaelRef.tag, 'SOLISTA');
+castManager.removeCharacter('Kael');
+assert.strictEqual(castManager.hasCharacter('Kael'), false);
+
+console.log('✓ Project Cast Manager methods, characters, validation, tags, character sheets, and voice stems verified.');
 
 // ============================================================================
 // Suite 2: ASS Subtitle Editor (`src/renderer/subtitle_editor.js`)
@@ -450,11 +484,28 @@ assert.ok(htmlContent.includes('id="image-preview-modal"'), 'index.html must con
 assert.ok(htmlContent.includes('id="modal-preview-img"'), 'index.html must contain #modal-preview-img');
 assert.ok(htmlContent.includes('id="btn-close-modal"'), 'index.html must contain #btn-close-modal');
 
+// 6.5 Dynamic Cast Roster & Character Management Modal Hooks
+assert.ok(htmlContent.includes('id="tab-cast"'), 'index.html must contain #tab-cast');
+assert.ok(htmlContent.includes('id="btn-add-character"'), 'index.html must contain #btn-add-character');
+assert.ok(htmlContent.includes('id="cast-count-badge"'), 'index.html must contain #cast-count-badge');
+assert.ok(htmlContent.includes('id="cast-roster"'), 'index.html must contain #cast-roster');
+assert.ok(htmlContent.includes('id="character-modal"'), 'index.html must contain #character-modal');
+assert.ok(htmlContent.includes('id="char-name-input"'), 'index.html must contain #char-name-input');
+assert.ok(htmlContent.includes('id="char-tag-input"'), 'index.html must contain #char-tag-input');
+assert.ok(htmlContent.includes('id="char-sheet-input"'), 'index.html must contain #char-sheet-input');
+assert.ok(htmlContent.includes('id="btn-browse-sheet"'), 'index.html must contain #btn-browse-sheet');
+assert.ok(htmlContent.includes('id="btn-save-char"'), 'index.html must contain #btn-save-char');
+
 const cssContent = fs.readFileSync(path.join(__dirname, 'src/renderer/styles.css'), 'utf8');
 assert.ok(cssContent.includes('.reference-gallery'), 'styles.css must style .reference-gallery');
 assert.ok(cssContent.includes('.ref-card'), 'styles.css must style .ref-card');
 assert.ok(cssContent.includes('.btn-remove-ref'), 'styles.css must style .btn-remove-ref');
 assert.ok(cssContent.includes('.image-modal-backdrop'), 'styles.css must style .image-modal-backdrop');
+assert.ok(cssContent.includes('.cast-tab-header'), 'styles.css must style .cast-tab-header');
+assert.ok(cssContent.includes('.cast-avatar-thumb'), 'styles.css must style .cast-avatar-thumb');
+assert.ok(cssContent.includes('.cast-sheet-bar'), 'styles.css must style .cast-sheet-bar');
+assert.ok(cssContent.includes('.btn-cast-sheet-pick'), 'styles.css must style .btn-cast-sheet-pick');
+assert.ok(cssContent.includes('.character-modal-dialog'), 'styles.css must style .character-modal-dialog');
 
 // 6.3 Syntax checks on all renderer JS files
 const filesToCheck = [
