@@ -271,6 +271,18 @@ function registerMediaProtocol() {
       }
 
       if (!fs.existsSync(filePath)) {
+        // Fallback check for legacy turnaround names
+        const canonicalBase = '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets';
+        if (/turnaround_vega/i.test(filePath)) {
+          filePath = path.join(canonicalBase, 'Vega_Character_Sheet_13views.png');
+        } else if (/turnaround_nova/i.test(filePath)) {
+          filePath = path.join(canonicalBase, 'Nova_Character_Sheet_13views.png');
+        } else if (/turnaround_twinber/i.test(filePath)) {
+          filePath = path.join(canonicalBase, 'Twinber_Character_Sheet_13views.png');
+        }
+      }
+
+      if (!fs.existsSync(filePath)) {
         return new Response(`Media file not found: ${filePath}`, { status: 404 });
       }
 

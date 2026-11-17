@@ -25,7 +25,7 @@
       "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_01_catedral_lira_wide.png",
       "prompt": "Gran plano general de la catedral gótica en penumbra, piano de cola con luz cenital tenue, cables de lira flotando.",
       "reference_images": [
-        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/turnaround_vega.png"
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png"
       ],
       "spatial_anchor": "Piano en el tercio inferior, catedral elevándose hacia la penumbra.",
       "environment": "ESTADO_01_NOCHE_PENUMBRA",

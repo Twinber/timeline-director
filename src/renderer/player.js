@@ -183,7 +183,14 @@ const CANONICAL_SHEETS_DIR = '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-
 function toMedia(filePath) {
   if (!filePath) return '';
   let resolved = String(filePath).trim();
-  if (!resolved.startsWith('/') && !resolved.startsWith('media-file://') && !resolved.startsWith('http://') && !resolved.startsWith('https://')) {
+  // Map legacy turnaround references to canonical 13-views sheets
+  if (/turnaround_vega/i.test(resolved)) {
+    resolved = `${CANONICAL_SHEETS_DIR}/Vega_Character_Sheet_13views.png`;
+  } else if (/turnaround_nova/i.test(resolved)) {
+    resolved = `${CANONICAL_SHEETS_DIR}/Nova_Character_Sheet_13views.png`;
+  } else if (/turnaround_twinber/i.test(resolved)) {
+    resolved = `${CANONICAL_SHEETS_DIR}/Twinber_Character_Sheet_13views.png`;
+  } else if (!resolved.startsWith('/') && !resolved.startsWith('media-file://') && !resolved.startsWith('http://') && !resolved.startsWith('https://')) {
     resolved = `${CANONICAL_SHEETS_DIR}/${resolved}`;
   }
   if (window.electronAPI && typeof window.electronAPI.toMediaUrl === 'function') {
@@ -1860,7 +1867,16 @@ class DualPlayerEngine {
       const castRefs = window.castManager.getCastReferenceList();
       for (const ref of castRefs) {
         if (!ref.character_sheet) continue;
-        const isAttached = shot.reference_images.includes(ref.character_sheet);
+        const isAttached = shot.reference_images.some(p => {
+          if (p === ref.character_sheet) return true;
+          const pBase = String(p).split('/').pop().toLowerCase();
+          const refBase = String(ref.character_sheet).split('/').pop().toLowerCase();
+          if (pBase === refBase) return true;
+          if (ref.name && ref.name.toLowerCase() === 'vega' && /turnaround_vega/i.test(pBase)) return true;
+          if (ref.name && ref.name.toLowerCase() === 'nova' && /turnaround_nova/i.test(pBase)) return true;
+          if (ref.name && ref.name.toLowerCase() === 'twinber' && /turnaround_twinber/i.test(pBase)) return true;
+          return false;
+        });
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `btn-cast-quick ${isAttached ? 'attached' : ''}`;
@@ -1873,9 +1889,28 @@ class DualPlayerEngine {
           : `Añadir referencia de ${ref.name} a este plano`;
 
         btn.addEventListener('click', () => {
-          const idx = shot.reference_images.indexOf(ref.character_sheet);
-          if (idx >= 0) {
-            shot.reference_images.splice(idx, 1);
+          const matchingIndices = [];
+          shot.reference_images.forEach((p, i) => {
+            if (p === ref.character_sheet) {
+              matchingIndices.push(i);
+            } else {
+              const pBase = String(p).split('/').pop().toLowerCase();
+              const refBase = String(ref.character_sheet).split('/').pop().toLowerCase();
+              if (pBase === refBase) {
+                matchingIndices.push(i);
+              } else if (ref.name && ref.name.toLowerCase() === 'vega' && /turnaround_vega/i.test(pBase)) {
+                matchingIndices.push(i);
+              } else if (ref.name && ref.name.toLowerCase() === 'nova' && /turnaround_nova/i.test(pBase)) {
+                matchingIndices.push(i);
+              } else if (ref.name && ref.name.toLowerCase() === 'twinber' && /turnaround_twinber/i.test(pBase)) {
+                matchingIndices.push(i);
+              }
+            }
+          });
+          if (matchingIndices.length > 0) {
+            for (let i = matchingIndices.length - 1; i >= 0; i--) {
+              shot.reference_images.splice(matchingIndices[i], 1);
+            }
           } else {
             shot.reference_images.push(ref.character_sheet);
           }

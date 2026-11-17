@@ -159,7 +159,7 @@ function createMockProject(overrides = {}) {
         duration: 10.5,
         image_path: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_01_catedral_lira_wide.png',
         prompt: 'Gran Plano General, Catedral de la Lira flotando en el abismo, suelo obsidiana reflectante, Vega al piano',
-        reference_images: ['/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/turnaround_vega.png'],
+        reference_images: ['/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png'],
         section: 'Intro',
         cast: ['Vega'],
         has_singing: false,
@@ -234,19 +234,19 @@ function createMockCast() {
   return {
     Vega: {
       color: '#fc84c0',
-      character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/turnaround_vega.png',
+      character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png',
       voice_stem: 'audio/shots/vega_stem.wav',
       wan_descriptor: 'Vega, cyberpunk lyre singer, magenta hair, neon glow'
     },
     Nova: {
       color: '#00f0ff',
-      character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/turnaround_nova.png',
+      character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_13views.png',
       voice_stem: 'audio/shots/nova_stem.wav',
       wan_descriptor: 'Nova, ethereal cybernetic soprano, silver-white hair, cyan circuitry'
     },
     Twinber: {
       color: '#ffd700',
-      character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/turnaround_twinber.png',
+      character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_13views.png',
       voice_stem: '',
       wan_descriptor: 'Twinber, mentor and creator, dark trenchcoat, observant gaze'
     }

@@ -104,7 +104,7 @@ describe('Tier 4: Real-World Application Scenarios (5 Workflows)', () => {
 
     // 5. Populate Generation Card (prompt + references)
     shot1.prompt = 'Gran Plano General, Catedral de la Lira flotando en el abismo, suelo obsidiana reflectante, Vega al piano';
-    shot1.reference_images.push('/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/turnaround_vega.png');
+    shot1.reference_images.push('/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png');
 
     // 6. Deliver generated keyframe image
     const keyframeFile = path.join(tempDir, 'shot_01_generated.png');
