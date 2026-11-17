@@ -2575,6 +2575,18 @@ class DualPlayerEngine {
             if (typeof this.buildTimelineTrackShots === 'function') {
               this.buildTimelineTrackShots();
             }
+            if (this.shots[this.activeShotIndex] && this.shots[this.activeShotIndex].id === sid) {
+              if (typeof this.renderReferenceImages === 'function') {
+                this.renderReferenceImages(s);
+              }
+              if (typeof this.updateShotInspector === 'function') {
+                this.updateShotInspector(s);
+              }
+            }
+            this.setDirty(true);
+            if (typeof this.broadcastState === 'function') {
+              this.broadcastState();
+            }
             result.data = { shot: s };
           } else {
             result = { status: 'error', error: `Shot ID ${params.shot_id} not found`, requestId };

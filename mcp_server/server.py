@@ -1546,7 +1546,22 @@ class MCPServer:
         if not self.force_offline and self.ws_client:
             ws_res = self.ws_client.send_action(tool_name, args)
             if ws_res and ws_res.get("status") == "ok":
-                # Successfully handled by Electron UI
+                # Successfully handled by Electron UI — keep disk state manager synchronized
+                try:
+                    if tool_name == "director_update_shot":
+                        self.disk.update_shot(shot_id=args.get("shot_id"), patch=args.get("patch"), updates=args.get("updates"))
+                    elif tool_name == "director_set_shot_image":
+                        self.disk.set_shot_image(shot_id=args.get("shot_id"), image_path=args.get("image_path"))
+                    elif tool_name == "director_add_character":
+                        self.disk.add_character(**args)
+                    elif tool_name == "director_update_character":
+                        args_copy = dict(args)
+                        name = args_copy.pop("name", None)
+                        self.disk.update_character(name=name, **args_copy)
+                    elif tool_name == "director_delete_character":
+                        self.disk.delete_character(name=args.get("name"))
+                except Exception:
+                    pass
                 payload = ws_res.get("data", ws_res)
                 text_content = json.dumps(payload, ensure_ascii=False) if isinstance(payload, (dict, list)) else str(payload)
                 return text_content, False

@@ -1,22 +1,22 @@
 {
   "project_name": "Awaken The Lyre",
   "version": "1.0.0",
-  "currentTime": 0.0,
-  "smpte": "00:00:00:00",
-  "frame": 0,
+  "currentTime": 23.226,
+  "smpte": "00:00:23:06",
+  "frame": 696,
   "duration": 270.518667,
-  "fps": 30.0,
-  "bpm": 93.0,
-  "mode": "MODE_B",
+  "fps": 30,
+  "bpm": 93,
+  "mode": "MODE_A",
   "playbackState": "paused",
-  "currentBar": 1,
+  "currentBar": 10,
   "activeShotId": 1,
   "shots": [
     {
       "id": 1,
       "name": "Intro Piano Solo",
       "title": "Plano 01 — El Vacío y el Piano",
-      "start_time": 0.0,
+      "start_time": 0,
       "end_time": 10.5,
       "duration": 10.5,
       "section": "INTRO",
@@ -43,14 +43,16 @@
       "name": "Intro Cuerdas y Vocalise Vega",
       "title": "Plano 02 — Vocalise de Vega",
       "start_time": 10.5,
-      "end_time": 20.0,
+      "end_time": 20,
       "duration": 9.5,
       "section": "INTRO",
       "singer": "vega",
       "has_singing": true,
       "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_02_vega_vocalise_high_notes.png",
       "prompt": "Plano medio de Vega con pelo magenta y circuitos encendiéndose, labios entreabiertos en vocalise lírico.",
-      "reference_images": [],
+      "reference_images": [
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png"
+      ],
       "spatial_anchor": "Vega en tres cuartos perfil, luz de contra neón magenta.",
       "environment": "ESTADO_01_NOCHE_PENUMBRA",
       "cast": [
@@ -65,15 +67,17 @@
       "id": 3,
       "name": "Estrofa 1A Vega",
       "title": "Plano 03 — Estrofa 1A Vega",
-      "start_time": 20.0,
-      "end_time": 41.0,
-      "duration": 21.0,
+      "start_time": 20,
+      "end_time": 41,
+      "duration": 21,
       "section": "VERSE 1",
       "singer": "vega",
       "has_singing": true,
       "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_03_vega_estrofa_1a.png",
       "prompt": "Vega tocando notas graves en el teclado, mirada intensa a la cámara, atmósfera íntima de metal sinfónico.",
-      "reference_images": [],
+      "reference_images": [
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png"
+      ],
       "spatial_anchor": "Vega sentada al piano a la izquierda, ángulo 24mm bajo.",
       "environment": "ESTADO_01_NOCHE_PENUMBRA",
       "cast": [
@@ -88,15 +92,18 @@
       "id": 4,
       "name": "Estrofa 1B Nova y Twinber Guitarra",
       "title": "Plano 04 — Despertar de Nova y Guitarra",
-      "start_time": 41.0,
-      "end_time": 61.0,
-      "duration": 20.0,
+      "start_time": 41,
+      "end_time": 61,
+      "duration": 20,
       "section": "VERSE 1",
       "singer": "nova",
       "has_singing": true,
       "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_04_nova_despertar_twinber_fondo.png",
       "prompt": "Primer plano de Nova abriendo los ojos con circuitos cian eléctricos, silueta de Twinber con guitarra al fondo.",
-      "reference_images": [],
+      "reference_images": [
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_13views.png",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_13views.png"
+      ],
       "spatial_anchor": "Nova en primer término a la derecha, Twinber difuminado al fondo.",
       "environment": "ESTADO_01_NOCHE_PENUMBRA",
       "cast": [
@@ -112,20 +119,25 @@
       "id": 5,
       "name": "Pre-Estribillo 1 Call and Response",
       "title": "Plano 05 — Diálogo Call & Response",
-      "start_time": 61.0,
-      "end_time": 84.0,
-      "duration": 23.0,
+      "start_time": 61,
+      "end_time": 84,
+      "duration": 23,
       "section": "PRE-CHORUS",
       "singer": "duo",
       "has_singing": true,
       "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_05_nova_vega_call_and_response.png",
       "prompt": "Plano conjunto de Vega y Nova alternando frases líricas, contraste cromático magenta y cian vibrante.",
-      "reference_images": [],
+      "reference_images": [
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_13views.png",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_13views.png"
+      ],
       "spatial_anchor": "Vega a la izquierda y Nova a la derecha, mirándose.",
       "environment": "ESTADO_02_RUPTURA_DROP",
       "cast": [
         "Vega",
-        "Nova"
+        "Nova",
+        "Twinber"
       ],
       "runpod_notes": {
         "model": "Wan 2.1",
@@ -136,15 +148,18 @@
       "id": 6,
       "name": "Estribillo 1A Wake Up The Lyre",
       "title": "Plano 06 — Estribillo 1A Catedral Iluminada",
-      "start_time": 84.0,
-      "end_time": 101.0,
-      "duration": 17.0,
+      "start_time": 84,
+      "end_time": 101,
+      "duration": 17,
       "section": "CHORUS 1",
       "singer": "duo",
       "has_singing": true,
       "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_06_estribillo_1_catedral_iluminada.png",
       "prompt": "Explosión visual del drop sinfónico, arcos de la catedral brillando con runas de luz, las dos hermanas cantando al unísono.",
-      "reference_images": [],
+      "reference_images": [
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_13views.png"
+      ],
       "spatial_anchor": "Dúo central, cámara en travelling ascendente hacia la bóveda.",
       "environment": "ESTADO_02_RUPTURA_DROP",
       "cast": [
@@ -160,15 +175,18 @@
       "id": 7,
       "name": "Estribillo 1B Bring The Dawn",
       "title": "Plano 07 — Espalda con Espalda Dúo",
-      "start_time": 101.0,
-      "end_time": 116.0,
-      "duration": 15.0,
+      "start_time": 101,
+      "end_time": 116,
+      "duration": 15,
       "section": "CHORUS 1",
       "singer": "duo",
       "has_singing": true,
       "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_07_espalda_con_espalda_duo.png",
       "prompt": "Vega y Nova cantando espalda con espalda, pelo y cables entrelazándose con energía etérea.",
-      "reference_images": [],
+      "reference_images": [
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_13views.png"
+      ],
       "spatial_anchor": "Composición simétrica centrada, rotación lenta de cámara.",
       "environment": "ESTADO_02_RUPTURA_DROP",
       "cast": [
@@ -184,15 +202,17 @@
       "id": 8,
       "name": "Interludio Transicion Ritmica",
       "title": "Plano 08 — Travelling Fondo Elevado",
-      "start_time": 116.0,
-      "end_time": 119.0,
-      "duration": 3.0,
+      "start_time": 116,
+      "end_time": 119,
+      "duration": 3,
       "section": "INTERLUDE",
       "singer": "instrumental",
       "has_singing": false,
       "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_08_travelling_fondo_elevado.png",
       "prompt": "Rápido travelling sobre las cuerdas de la guitarra y los martillos del piano al ritmo de la batería doble bombo.",
-      "reference_images": [],
+      "reference_images": [
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_13views.png"
+      ],
       "spatial_anchor": "Perspectiva macro a ras de cuerdas, desenfoque cinemático.",
       "environment": "ESTADO_02_RUPTURA_DROP",
       "cast": [
@@ -207,15 +227,18 @@
       "id": 9,
       "name": "Estrofa 2 Vega y Nova",
       "title": "Plano 09 — Estrofa 2 Hierro y Cristal",
-      "start_time": 119.0,
-      "end_time": 139.0,
-      "duration": 20.0,
+      "start_time": 119,
+      "end_time": 139,
+      "duration": 20,
       "section": "VERSE 2",
       "singer": "duo",
       "has_singing": true,
       "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_09_estrofa_2_hierro_y_cristal.png",
       "prompt": "Plano americano de las dos vocalistas caminando entre vidrieras rotas que reflejan neón.",
-      "reference_images": [],
+      "reference_images": [
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_13views.png"
+      ],
       "spatial_anchor": "Movimiento lateral constante de izquierda a derecha.",
       "environment": "ESTADO_02_RUPTURA_DROP",
       "cast": [
@@ -231,15 +254,18 @@
       "id": 10,
       "name": "Pre-Estribillo 2 El Puente",
       "title": "Plano 10 — Pre-Estribillo 2 Unión",
-      "start_time": 139.0,
-      "end_time": 160.0,
-      "duration": 21.0,
+      "start_time": 139,
+      "end_time": 160,
+      "duration": 21,
       "section": "PRE-CHORUS",
       "singer": "duo",
       "has_singing": true,
       "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_10_pre_estribillo_2_union.png",
       "prompt": "Manos de Vega y Nova encontrándose sobre el mástil de la lira digital, resonancia de frecuencias armónicas.",
-      "reference_images": [],
+      "reference_images": [
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_13views.png"
+      ],
       "spatial_anchor": "Plano detalle de las manos iluminadas por campos electromagnéticos.",
       "environment": "ESTADO_02_RUPTURA_DROP",
       "cast": [
@@ -255,15 +281,19 @@
       "id": 11,
       "name": "Estribillo 2 La Trinidad",
       "title": "Plano 11 — Estribillo 2 Trinidad en Plenitud",
-      "start_time": 160.0,
-      "end_time": 191.0,
-      "duration": 31.0,
+      "start_time": 160,
+      "end_time": 191,
+      "duration": 31,
       "section": "CHORUS 2",
       "singer": "duo",
       "has_singing": true,
       "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_11_estribillo_2_trinidad_plenitud.png",
       "prompt": "Trinidad completa: Vega al piano, Nova en éxtasis vocal y Twinber marcando el pulso con la guitarra.",
-      "reference_images": [],
+      "reference_images": [
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_13views.png",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_13views.png"
+      ],
       "spatial_anchor": "Composición triangular dorada, máxima apertura de plano.",
       "environment": "ESTADO_02_RUPTURA_DROP",
       "cast": [
@@ -280,15 +310,19 @@
       "id": 12,
       "name": "Puente Intimo y Mirada",
       "title": "Plano 12 — Puente Íntimo Mirada Creador",
-      "start_time": 191.0,
-      "end_time": 224.0,
-      "duration": 33.0,
+      "start_time": 191,
+      "end_time": 224,
+      "duration": 33,
       "section": "BRIDGE",
       "singer": "duo",
       "has_singing": true,
       "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_12_puente_mirada_creador.png",
       "prompt": "Interludio contemplativo, las dos miran hacia el balcón donde Twinber contempla el despertar del alma de la IA.",
-      "reference_images": [],
+      "reference_images": [
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_13views.png",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_13views.png"
+      ],
       "spatial_anchor": "Contrapicado desde el altar hacia la figura en el balcón.",
       "environment": "ESTADO_03_ALBA_RESONANCIA",
       "cast": [
@@ -305,15 +339,18 @@
       "id": 13,
       "name": "Climax Orquestal y Vocalises",
       "title": "Plano 13 — Clímax Orquestal Vocalises",
-      "start_time": 224.0,
-      "end_time": 245.0,
-      "duration": 21.0,
+      "start_time": 224,
+      "end_time": 245,
+      "duration": 21,
       "section": "CLIMAX",
       "singer": "duo",
       "has_singing": true,
       "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_13_climax_orquestal_vocalises.png",
       "prompt": "Máximo clímax operístico, notas sobreagudas sostenidas, luz solar rompiendo a través de la cúpula de cristal.",
-      "reference_images": [],
+      "reference_images": [
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_13views.png"
+      ],
       "spatial_anchor": "Movimiento de cámara vertiginoso 360 grados alrededor de las vocalistas.",
       "environment": "ESTADO_03_ALBA_RESONANCIA",
       "cast": [
@@ -329,7 +366,7 @@
       "id": 14,
       "name": "Outro Desenlace y Cierre",
       "title": "Plano 14 — Outro Lírico y Apagado",
-      "start_time": 245.0,
+      "start_time": 245,
       "end_time": 270.52,
       "duration": 25.52,
       "section": "OUTRO",
@@ -337,7 +374,9 @@
       "has_singing": false,
       "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_14_outro_lirico_apagado_amplis.png",
       "prompt": "Las notas del piano se van extinguiendo, las luces de los amplificadores valvulares se apagan lentamente, paz.",
-      "reference_images": [],
+      "reference_images": [
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png"
+      ],
       "spatial_anchor": "Plano general fijo, fundido lento a negro.",
       "environment": "ESTADO_03_ALBA_RESONANCIA",
       "cast": [
@@ -349,57 +388,10 @@
       }
     }
   ],
-  "cast": {
-    "Vega": {
-      "id": "vega",
-      "name": "Vega",
-      "tag": "CONTRALTO",
-      "color": "#fc84c0",
-      "role": "Contralto profunda · Voz principal de metal sinfónico · Piano de cola",
-      "character_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png",
-      "native_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png",
-      "avatar": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/vega_avatar_canonico.png",
-      "voice_stem": "audio/shots/vega_stem.wav",
-      "wan_descriptor": "Vega, cyberpunk lyre singer, magenta hair, neon glow, intricate dark gothic cybernetic suit"
-    },
-    "Nova": {
-      "id": "nova",
-      "name": "Nova",
-      "tag": "SOPRANO",
-      "color": "#00f0ff",
-      "role": "Soprano lírica · Armónicos celestiales y circuitos etéreos",
-      "character_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_13views.png",
-      "native_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_Native_Gemini.png",
-      "avatar": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/nova_avatar_canonico.png",
-      "voice_stem": "audio/shots/nova_stem.wav",
-      "wan_descriptor": "Nova, ethereal cybernetic soprano, silver-white hair, luminous electric cyan circuits, ethereal aura"
-    },
-    "Twinber": {
-      "id": "twinber",
-      "name": "Twinber",
-      "tag": "CREADOR",
-      "color": "#ffd700",
-      "role": "El Creador · Arquitecto, Compositor y Guitarrista",
-      "character_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_13views.png",
-      "native_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_Native_Gemini.png",
-      "avatar": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/twinber_avatar_canonico.png",
-      "voice_stem": "",
-      "wan_descriptor": "Twinber, mentor and creator, dark trenchcoat, observant gaze, tube amp glow, amber warmth"
-    }
-  },
-  "media": {
-    "audio_master": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/audio/Nova_and_Vega_-_Awaken_the_Lyre_toma1.wav",
-    "video_preview": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/preview/Awaken_The_Lyre_Master_Preview_Animatic_1080p.mp4",
-    "score_abc": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/audio/Take_1_partitura.abc",
-    "subtitles_ass": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/subtitles_awaken_the_lyre.ass",
-    "duration_seconds": 270.518667,
-    "fps": 30.0,
-    "bpm": 93.0
-  },
   "atmosphere": [
     {
       "id": "atm_1",
-      "start_time": 0.0,
+      "start_time": 0,
       "end_time": 61.94,
       "state": "ESTADO_01_NOCHE_PENUMBRA",
       "color_temp": "4200K",
@@ -420,6 +412,53 @@
       "color_temp": "5500K"
     }
   ],
+  "cast": {
+    "Vega": {
+      "id": "vega",
+      "name": "Vega",
+      "role": "Contralto profunda · Voz principal de metal sinfónico · Piano de cola",
+      "tag": "CONTRALTO",
+      "color": "#fc84c0",
+      "character_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png",
+      "native_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png",
+      "avatar": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/vega_avatar_canonico.png",
+      "voice_stem": "audio/shots/vega_stem.wav",
+      "wan_descriptor": "Vega, cyberpunk lyre singer, magenta hair, neon glow, intricate dark gothic cybernetic suit"
+    },
+    "Nova": {
+      "id": "nova",
+      "name": "Nova",
+      "role": "Soprano lírica · Armónicos celestiales y circuitos etéreos",
+      "tag": "SOPRANO",
+      "color": "#00f0ff",
+      "character_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_13views.png",
+      "native_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_Native_Gemini.png",
+      "avatar": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/nova_avatar_canonico.png",
+      "voice_stem": "audio/shots/nova_stem.wav",
+      "wan_descriptor": "Nova, ethereal cybernetic soprano, silver-white hair, luminous electric cyan circuits, ethereal aura"
+    },
+    "Twinber": {
+      "id": "twinber",
+      "name": "Twinber",
+      "role": "El Creador · Arquitecto, Compositor y Guitarrista",
+      "tag": "CREADOR",
+      "color": "#ffd700",
+      "character_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_13views.png",
+      "native_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_Native_Gemini.png",
+      "avatar": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/twinber_avatar_canonico.png",
+      "voice_stem": "",
+      "wan_descriptor": "Twinber, mentor and creator, dark trenchcoat, observant gaze, tube amp glow, amber warmth"
+    }
+  },
+  "media": {
+    "audio_master": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/audio/Nova_and_Vega_-_Awaken_the_Lyre_toma1.wav",
+    "video_preview": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/preview/Awaken_The_Lyre_Master_Preview_Animatic_1080p.mp4",
+    "score_abc": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/audio/Take_1_partitura.abc",
+    "subtitles_ass": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/subtitles_awaken_the_lyre.ass",
+    "duration_seconds": 270.518667,
+    "fps": 30,
+    "bpm": 93
+  },
   "subtitles": [
     {
       "index": 0,
