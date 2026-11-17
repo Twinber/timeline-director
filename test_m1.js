@@ -137,7 +137,9 @@ assert(htmlSource.includes('track-shots'), 'HTML must have track-shots lane');
 assert(cssSource.includes('--bg-base: #0a0b10;'), 'CSS must define gothic dark background #0a0b10');
 assert(cssSource.includes('--accent-purple: #8a5cf6;'), 'CSS must define accent purple #8a5cf6');
 assert(cssSource.includes('--accent-cyan: #38bdf8;'), 'CSS must define accent cyan #38bdf8');
-console.log('✓ HTML & CSS contain all required structural elements and gothic variables.');
+assert(cssSource.includes('#side-inspector {\n  flex: 1;'), 'Side inspector must expand flexibly to fill remaining horizontal workspace');
+assert(cssSource.includes('calc((100vh - var(--header-height) - var(--timeline-height) - 32px) * (16 / 9) + 32px)'), 'Viewer stage must calculate exact 16:9 frame width without wasted pillarboxes');
+console.log('✓ HTML & CSS contain all required structural elements, gothic variables, and responsive layout without wasted pillarboxes.');
 
 // Test 7: HTTP 206 Partial Content Range Parsing & MIME Logic
 console.log('\n--- Test 7: HTTP 206 Partial Content Range Parsing & MIME Logic ---');

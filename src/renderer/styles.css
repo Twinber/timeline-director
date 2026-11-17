@@ -362,9 +362,12 @@ input, textarea, select, button {
   overflow: hidden;
 }
 
-/* Center Viewer Stage */
+/* Center Viewer Stage: sized tightly to the 16:9 frame without horizontal wasted black pillarboxes */
 #viewer-stage {
-  flex: 1;
+  flex: 0 0 auto;
+  width: calc((100vh - var(--header-height) - var(--timeline-height) - 32px) * (16 / 9) + 32px);
+  max-width: calc(100vw - 420px);
+  min-width: 380px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -378,6 +381,7 @@ input, textarea, select, button {
   position: relative;
   width: 100%;
   max-width: calc((100vh - var(--header-height) - var(--timeline-height) - 32px) * (16 / 9));
+  max-height: calc(100vh - var(--header-height) - var(--timeline-height) - 32px);
   aspect-ratio: 16 / 9;
   background-color: #000000;
   border-radius: 8px;
@@ -496,14 +500,16 @@ input, textarea, select, button {
 /* ==========================================================================
    Side Inspector Panel
    ========================================================================== */
+/* Side Inspector Panel: expands to utilize the full remaining width of the screen */
 #side-inspector {
-  width: var(--inspector-width);
+  flex: 1;
+  min-width: 420px;
   background-color: var(--bg-surface);
   border-left: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
-  flex-shrink: 0;
   z-index: 50;
+  overflow: hidden;
 }
 
 .inspector-tabs {
@@ -615,6 +621,7 @@ input, textarea, select, button {
 /* Thumbnail Box */
 .thumbnail-preview-box {
   width: 100%;
+  max-width: 440px;
   aspect-ratio: 16 / 9;
   background-color: var(--bg-base);
   border: 1px dashed var(--border-strong);
