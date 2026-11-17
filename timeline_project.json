@@ -393,7 +393,8 @@
       "start_time": 0.0,
       "end_time": 61.94,
       "state": "ESTADO_01_NOCHE_PENUMBRA",
-      "color_temp": "4200K"
+      "color_temp": "4200K",
+      "prompt": "Prompt actualizado para Wan 2.1"
     },
     {
       "id": "atm_2",

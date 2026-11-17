@@ -773,9 +773,9 @@ describe('Tier 1: Feature Coverage (90 Tests)', () => {
   });
 
   // ---------------------------------------------------------------------------
-  // Feature 15: Python MCP Stdio Server & 10 Tools (T1-F15)
+  // Feature 15: Python MCP Stdio Server & 14 Tools (T1-F15)
   // ---------------------------------------------------------------------------
-  describe('Feature 15: Python MCP Stdio Server & 10 Tools', () => {
+  describe('Feature 15: Python MCP Stdio Server & 14 Tools', () => {
     const expectedTools = [
       'director_get_state',
       'director_seek',
@@ -786,7 +786,11 @@ describe('Tier 1: Feature Coverage (90 Tests)', () => {
       'director_load_score',
       'director_set_note',
       'director_update_subtitle',
-      'director_export_manifest'
+      'director_export_manifest',
+      'director_get_atmosphere',
+      'director_update_atmosphere',
+      'director_split_atmosphere',
+      'director_delete_atmosphere'
     ];
 
     test('T1-F15-01: MCP Protocol Initialization & Tools Listing', async () => {
@@ -837,11 +841,15 @@ describe('Tier 1: Feature Coverage (90 Tests)', () => {
           'director_load_score',
           'director_set_note',
           'director_update_subtitle',
-          'director_export_manifest'
+          'director_export_manifest',
+          'director_get_atmosphere',
+          'director_update_atmosphere',
+          'director_split_atmosphere',
+          'director_delete_atmosphere'
         ];
 
         const exposedNames = res.result.tools.map((t) => t.name);
-        assert.strictEqual(exposedNames.length, 10, 'Must expose exactly 10 MCP tools');
+        assert.strictEqual(exposedNames.length, 14, 'Must expose exactly 14 MCP tools');
         for (const tool of requiredTools) {
           assert.ok(exposedNames.includes(tool), `Missing required MCP tool: ${tool}`);
         }
@@ -918,6 +926,78 @@ describe('Tier 1: Feature Coverage (90 Tests)', () => {
       const project = createMockProject();
       const manifest = compileRunPodManifest(project);
       assertValidRunPodManifest(manifest);
+    });
+
+    test('T1-F15-06: Atmosphere Management MCP Tools (get, update, split, delete)', async () => {
+      const serverScript = path.resolve(__dirname, '../../mcp_server/server.py');
+      const child = spawn('python3', [serverScript, '--offline'], {
+        cwd: path.resolve(__dirname, '../..'),
+        stdio: ['pipe', 'pipe', 'pipe']
+      });
+
+      try {
+        let reqId = 100;
+        function callRpc(method, params) {
+          reqId++;
+          const curId = reqId;
+          return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error(`Timeout RPC ${method}`)), 3000);
+            function onData(chunk) {
+              const lines = chunk.toString('utf8').split('\n');
+              for (const line of lines) {
+                if (!line.trim()) continue;
+                try {
+                  const p = JSON.parse(line);
+                  if (p.id === curId) {
+                    clearTimeout(timer);
+                    child.stdout.removeListener('data', onData);
+                    resolve(p);
+                    return;
+                  }
+                } catch (_) {}
+              }
+            }
+            child.stdout.on('data', onData);
+            child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: curId, method, params }) + '\n');
+          });
+        }
+
+        // 1. get_atmosphere
+        const getRes = await callRpc('tools/call', { name: 'director_get_atmosphere', arguments: { time: 10.0 } });
+        assert.strictEqual(getRes.result.isError, false);
+        const getData = JSON.parse(getRes.result.content[0].text);
+        assert.ok(getData.activeAtmosphere && getData.activeAtmosphere.id === 'atm_1');
+
+        // 2. update_atmosphere
+        const updRes = await callRpc('tools/call', {
+          name: 'director_update_atmosphere',
+          arguments: { atmosphere_id: 'atm_1', prompt: 'Prompt actualizado para Wan 2.1' }
+        });
+        assert.strictEqual(updRes.result.isError, false);
+        const updData = JSON.parse(updRes.result.content[0].text);
+        assert.strictEqual(updData.atmosphere.prompt, 'Prompt actualizado para Wan 2.1');
+
+        // 3. split_atmosphere
+        const splitRes = await callRpc('tools/call', {
+          name: 'director_split_atmosphere',
+          arguments: { time: 35.0, title: 'Tramo Cenital Claraboya' }
+        });
+        assert.strictEqual(splitRes.result.isError, false);
+        const splitData = JSON.parse(splitRes.result.content[0].text);
+        const newId = splitData.newAtmosphere.id;
+        assert.ok(newId.startsWith('atm_'));
+
+        // 4. delete_atmosphere
+        const delRes = await callRpc('tools/call', {
+          name: 'director_delete_atmosphere',
+          arguments: { atmosphere_id: newId }
+        });
+        assert.strictEqual(delRes.result.isError, false);
+        const delData = JSON.parse(delRes.result.content[0].text);
+        assert.ok(!delData.atmosphere.some(a => a.id === newId));
+      } finally {
+        child.kill('SIGTERM');
+      }
     });
   });
 

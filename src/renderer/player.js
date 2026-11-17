@@ -1563,22 +1563,27 @@ class DualPlayerEngine {
         break;
 
       case 'director_seek':
+        let targetSec = 0.0;
         if (params && typeof params.time === 'number') {
-          this.seek(params.time);
-          result.data = { currentTime: this.currentTime, smpte: secondsToSMPTE(this.currentTime) };
+          targetSec = Number(params.time) || 0.0;
+        } else if (params && typeof params.timestamp === 'number') {
+          targetSec = Number(params.timestamp) || 0.0;
         } else if (params && typeof params.smpte === 'string') {
-          const sec = smpteToSeconds(params.smpte, this.fps);
-          this.seek(sec);
-          result.data = { currentTime: this.currentTime, smpte: secondsToSMPTE(this.currentTime) };
+          targetSec = smpteToSeconds(params.smpte, this.fps);
         } else if (params && typeof params.shot_id === 'number') {
           const s = this.shots.find(sh => sh.id === params.shot_id);
           if (s) {
-            this.seek(s.start_time);
-            result.data = { currentTime: this.currentTime, shot: s };
+            targetSec = s.start_time;
           } else {
             result = { status: 'error', error: `Shot ID ${params.shot_id} not found`, requestId };
+            break;
           }
+        } else if (params && (params.time !== undefined || params.timestamp !== undefined)) {
+          const parsed = parseFloat(params.time !== undefined ? params.time : params.timestamp);
+          targetSec = isNaN(parsed) ? 0.0 : parsed;
         }
+        this.seek(targetSec);
+        result.data = { currentTime: this.currentTime, smpte: secondsToSMPTE(this.currentTime) };
         break;
 
       case 'director_set_mode':
@@ -1732,6 +1737,71 @@ class DualPlayerEngine {
           output_path: (params && params.output_path) || 'runpod_manifest.json',
           total_shots: this.shots.length
         };
+        break;
+
+      case 'director_get_atmosphere':
+        if (typeof window !== 'undefined' && window.timelineEngine) {
+          const t = (params && typeof params.time === 'number') ? params.time : this.currentTime;
+          const active = window.timelineEngine.getAtmosphereAtTime(t);
+          result.data = {
+            currentTime: this.currentTime,
+            queryTime: t,
+            activeAtmosphere: active,
+            atmosphere: window.timelineEngine.atmosphere || []
+          };
+        } else {
+          result.data = { atmosphere: [], activeAtmosphere: null };
+        }
+        break;
+
+      case 'director_update_atmosphere':
+        if (params && params.atmosphere_id) {
+          if (typeof window !== 'undefined' && window.timelineEngine) {
+            const patch = params.patch || params.updates || params;
+            if (patch.new_boundary !== undefined) {
+              window.timelineEngine.trimAtmosphereRolling(params.atmosphere_id, patch.new_boundary);
+            }
+            const atm = window.timelineEngine.updateAtmosphere(params.atmosphere_id, patch);
+            if (atm) {
+              this.updateAtmosphereInspector(atm);
+              result.data = { status: 'ok', atmosphere: atm, all_atmosphere: window.timelineEngine.atmosphere };
+            } else {
+              result = { status: 'error', error: `Atmosphere ID ${params.atmosphere_id} not found`, requestId };
+            }
+          }
+        } else {
+          result = { status: 'error', error: 'Missing atmosphere_id', requestId };
+        }
+        break;
+
+      case 'director_split_atmosphere':
+        if (typeof window !== 'undefined' && window.timelineEngine) {
+          const splitTime = params && typeof params.time === 'number' ? params.time : this.currentTime;
+          const splitRes = window.timelineEngine.splitAtmosphereAtTime(splitTime, params || {});
+          if (splitRes && splitRes.success) {
+            this.updateAtmosphereInspector(splitRes.newAtmosphere);
+            result.data = { status: 'ok', newAtmosphere: splitRes.newAtmosphere, atmosphere: splitRes.atmosphere };
+          } else {
+            result = { status: 'error', error: (splitRes && splitRes.error) || 'Failed to split atmosphere', requestId };
+          }
+        }
+        break;
+
+      case 'director_delete_atmosphere':
+        if (params && params.atmosphere_id) {
+          if (typeof window !== 'undefined' && window.timelineEngine) {
+            const delRes = window.timelineEngine.deleteAtmosphere(params.atmosphere_id);
+            if (delRes && delRes.success) {
+              const active = window.timelineEngine.getActiveAtmosphere();
+              if (active) this.updateAtmosphereInspector(active);
+              result.data = { status: 'ok', atmosphere: delRes.atmosphere };
+            } else {
+              result = { status: 'error', error: (delRes && delRes.error) || 'Failed to delete atmosphere segment', requestId };
+            }
+          }
+        } else {
+          result = { status: 'error', error: 'Missing atmosphere_id', requestId };
+        }
         break;
 
       default:

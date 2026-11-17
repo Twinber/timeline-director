@@ -111,7 +111,7 @@ function createRpcSession(args = []) {
     // Test --test flag
     const testFlagCheck = spawnSync('python3', [serverScript, '--test'], { encoding: 'utf8' });
     assert.strictEqual(testFlagCheck.status, 0, `server.py --test failed: ${testFlagCheck.stderr}`);
-    assert.ok(testFlagCheck.stderr.includes('10 Tools defined'), 'server.py --test must output diagnostics');
+    assert.ok(testFlagCheck.stderr.includes('14 Tools defined'), 'server.py --test must output diagnostics');
 
     console.log('✓ server.py and test_client.py verified with clean Python 3 compilation and diagnostics.');
 
@@ -134,7 +134,7 @@ function createRpcSession(args = []) {
     assert.strictEqual(listRes.jsonrpc, '2.0');
     const tools = listRes.result.tools;
     assert.ok(Array.isArray(tools), 'tools must be an array');
-    assert.strictEqual(tools.length, 10, 'Must expose exactly 10 MCP tools');
+    assert.strictEqual(tools.length, 14, 'Must expose exactly 14 MCP tools');
 
     const expectedTools = [
       'director_get_state',
@@ -146,7 +146,11 @@ function createRpcSession(args = []) {
       'director_load_score',
       'director_set_note',
       'director_update_subtitle',
-      'director_export_manifest'
+      'director_export_manifest',
+      'director_get_atmosphere',
+      'director_update_atmosphere',
+      'director_split_atmosphere',
+      'director_delete_atmosphere'
     ];
 
     const foundNames = tools.map(t => t.name);
@@ -157,7 +161,7 @@ function createRpcSession(args = []) {
       assert.strictEqual(t.inputSchema.type, 'object', `Tool ${exp} inputSchema must be type object`);
     }
 
-    console.log('✓ Handshake initialize and tools/list returned exactly 10 tools with full schemas.');
+    console.log('✓ Handshake initialize and tools/list returned exactly 14 tools with full schemas.');
 
     // ========================================================================
     // Suite 3: All 10 MCP Tools Execution
@@ -299,8 +303,57 @@ function createRpcSession(args = []) {
     assert.ok(manifestJson.shots.length >= 14);
     fs.unlinkSync(tempManifest);
 
+    // Tool 11: director_get_atmosphere
+    const getAtmRes = await session.call('tools/call', {
+      name: 'director_get_atmosphere',
+      arguments: { time: 5.0 }
+    });
+    assert.strictEqual(getAtmRes.result.isError, false);
+    const getAtmData = JSON.parse(getAtmRes.result.content[0].text);
+    assert.ok(getAtmData.activeAtmosphere && getAtmData.activeAtmosphere.id === 'atm_1');
+    assert.ok(Array.isArray(getAtmData.atmosphere) && getAtmData.atmosphere.length >= 3);
+
+    // Tool 12: director_update_atmosphere
+    const updAtmRes = await session.call('tools/call', {
+      name: 'director_update_atmosphere',
+      arguments: {
+        atmosphere_id: 'atm_1',
+        title: 'Noche Penumbra (Master Gótico)',
+        prompt: 'Iluminación azul-cian con veladuras de polvo suspendido y sombras afiladas'
+      }
+    });
+    assert.strictEqual(updAtmRes.result.isError, false);
+    const updAtmData = JSON.parse(updAtmRes.result.content[0].text);
+    assert.strictEqual(updAtmData.atmosphere.title, 'Noche Penumbra (Master Gótico)');
+
+    // Tool 13: director_split_atmosphere
+    const splitAtmRes = await session.call('tools/call', {
+      name: 'director_split_atmosphere',
+      arguments: {
+        time: 25.0,
+        state: 'ESTADO_01_SOLO_INICIAL',
+        title: 'Solo de Piano en Foco',
+        color_temp: '3800K',
+        prompt: 'Haz cenital blanco cálido sobre el teclado'
+      }
+    });
+    assert.strictEqual(splitAtmRes.result.isError, false);
+    const splitAtmData = JSON.parse(splitAtmRes.result.content[0].text);
+    const createdAtmId = splitAtmData.newAtmosphere.id;
+    assert.ok(createdAtmId.startsWith('atm_'));
+    assert.strictEqual(splitAtmData.newAtmosphere.title, 'Solo de Piano en Foco');
+
+    // Tool 14: director_delete_atmosphere
+    const delAtmRes = await session.call('tools/call', {
+      name: 'director_delete_atmosphere',
+      arguments: { atmosphere_id: createdAtmId }
+    });
+    assert.strictEqual(delAtmRes.result.isError, false);
+    const delAtmData = JSON.parse(delAtmRes.result.content[0].text);
+    assert.ok(!delAtmData.atmosphere.some(a => a.id === createdAtmId));
+
     session.close();
-    console.log('✓ All 10 MCP tools executed successfully over stdio with verified payloads.');
+    console.log('✓ All 14 MCP tools executed successfully over stdio with verified payloads.');
 
     // ========================================================================
     // Suite 4: Offline Disk Fallback & Boundary Error Handling
@@ -449,8 +502,8 @@ function createRpcSession(args = []) {
       encoding: 'utf8'
     });
     assert.strictEqual(clientRun.status, 0, `mcp_server/test_client.py failed: ${clientRun.stderr}`);
-    assert.ok(clientRun.stdout.includes('ALL 17 MCP CLIENT VERIFICATION TESTS PASSED'), 'test_client.py must pass all 17 tests');
-    console.log('✓ python3 mcp_server/test_client.py passed all 17 tests cleanly.');
+    assert.ok(clientRun.stdout.includes('ALL 21 MCP CLIENT VERIFICATION TESTS PASSED'), 'test_client.py must pass all 21 tests');
+    console.log('✓ python3 mcp_server/test_client.py passed all 21 tests cleanly.');
 
     console.log('\n====================================================');
     console.log('ALL 7 MILESTONE 4 TEST SUITES PASSED PERFECTLY!');

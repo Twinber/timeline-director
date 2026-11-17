@@ -89,7 +89,7 @@ def run_tests():
         assert "non_existent_tool" in unknown_res.get("error", {}).get("message", "")
         print("✓ Standard error -32601 for unknown tool verified")
 
-        # --- Test 2: Tools Listing (10 Tools) ---
+        # --- Test 2: Tools Listing (14 Tools) ---
         print("\n--- Test 2: Tools Listing ---")
         tools_res = call_rpc("tools/list")
         tools = tools_res.get("result", {}).get("tools", [])
@@ -104,12 +104,16 @@ def run_tests():
             "director_load_score",
             "director_set_note",
             "director_update_subtitle",
-            "director_export_manifest"
+            "director_export_manifest",
+            "director_get_atmosphere",
+            "director_update_atmosphere",
+            "director_split_atmosphere",
+            "director_delete_atmosphere"
         ]
-        assert len(tools) == 10, f"Expected 10 tools, found {len(tools)}"
+        assert len(tools) == 14, f"Expected 14 tools, found {len(tools)}"
         for exp in expected_tools:
             assert exp in tool_names, f"Missing tool: {exp}"
-        print(f"✓ All 10 tools exposed with valid schemas: {tool_names}")
+        print(f"✓ All 14 tools exposed with valid schemas: {tool_names}")
 
         # --- Test 3: director_get_state ---
         print("\n--- Test 3: Tool director_get_state ---")
@@ -308,8 +312,66 @@ def run_tests():
             assert any(s.get("title") == "Solo de Guitarra Eléctrica" for s in disk_project.get("shots", [])), "Added shot must persist to disk"
         print("✓ Disk persistence confirmed: state correctly written and preserved")
 
+        # --- Test 18: director_get_atmosphere ---
+        print("\n--- Test 18: Tool director_get_atmosphere ---")
+        atm_get_res = call_rpc("tools/call", {
+            "name": "director_get_atmosphere",
+            "arguments": {"time": 10.0}
+        })
+        assert atm_get_res.get("result", {}).get("isError") is False
+        atm_get_data = json.loads(atm_get_res["result"]["content"][0]["text"])
+        assert atm_get_data.get("activeAtmosphere") is not None
+        assert isinstance(atm_get_data.get("atmosphere"), list)
+        print("✓ Atmosphere query returned active macro-block and list")
+
+        # --- Test 19: director_update_atmosphere ---
+        print("\n--- Test 19: Tool director_update_atmosphere ---")
+        atm_upd_res = call_rpc("tools/call", {
+            "name": "director_update_atmosphere",
+            "arguments": {
+                "atmosphere_id": "atm_1",
+                "color_temp": "4400K",
+                "prompt": "Gótico industrial con niebla densa y mercurio azul",
+                "title": "Noche Penumbra Mercurial"
+            }
+        })
+        assert atm_upd_res.get("result", {}).get("isError") is False
+        atm_upd_data = json.loads(atm_upd_res["result"]["content"][0]["text"])
+        assert atm_upd_data.get("atmosphere", {}).get("color_temp") == "4400K"
+        print("✓ Atmosphere segment updated successfully")
+
+        # --- Test 20: director_split_atmosphere ---
+        print("\n--- Test 20: Tool director_split_atmosphere ---")
+        atm_split_res = call_rpc("tools/call", {
+            "name": "director_split_atmosphere",
+            "arguments": {
+                "time": 30.0,
+                "state": "ESTADO_01B_CLARABOYA",
+                "title": "Entrada Luz Claraboya",
+                "color_temp": "4800K",
+                "prompt": "Foco cenital cruzando la catedral"
+            }
+        })
+        assert atm_split_res.get("result", {}).get("isError") is False
+        atm_split_data = json.loads(atm_split_res["result"]["content"][0]["text"])
+        new_atm_id = atm_split_data.get("newAtmosphere", {}).get("id")
+        assert new_atm_id is not None
+        assert len(atm_split_data.get("atmosphere", [])) >= 4
+        print(f"✓ Atmosphere split created segment {new_atm_id}")
+
+        # --- Test 21: director_delete_atmosphere ---
+        print("\n--- Test 21: Tool director_delete_atmosphere ---")
+        atm_del_res = call_rpc("tools/call", {
+            "name": "director_delete_atmosphere",
+            "arguments": {"atmosphere_id": new_atm_id}
+        })
+        assert atm_del_res.get("result", {}).get("isError") is False
+        atm_del_data = json.loads(atm_del_res["result"]["content"][0]["text"])
+        assert not any(a.get("id") == new_atm_id for a in atm_del_data.get("atmosphere", []))
+        print(f"✓ Atmosphere segment {new_atm_id} deleted and merged cleanly")
+
         print("\n====================================================")
-        print("ALL 17 MCP CLIENT VERIFICATION TESTS PASSED!")
+        print("ALL 21 MCP CLIENT VERIFICATION TESTS PASSED!")
         print("====================================================")
 
     finally:

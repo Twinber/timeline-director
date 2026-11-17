@@ -1132,6 +1132,9 @@
     updateAtmosphere(atmId, fields = {}) {
       const atm = this.atmosphere.find((a) => a.id === atmId);
       if (!atm) return null;
+      if (fields.new_boundary !== undefined && typeof fields.new_boundary === 'number') {
+        this.trimAtmosphereRolling(atmId, fields.new_boundary);
+      }
       if (fields.state !== undefined) atm.state = String(fields.state);
       if (fields.title !== undefined) atm.title = String(fields.title);
       if (fields.color_temp !== undefined) atm.color_temp = String(fields.color_temp);
@@ -1216,8 +1219,8 @@
       return { success: true, atmosphere: this.atmosphere };
     }
 
-    splitAtmosphereAtTime(splitTime) {
-      const t = splitTime !== undefined ? Number(splitTime) : this.currentTime;
+    splitAtmosphereAtTime(splitTime, fields = {}) {
+      const t = splitTime !== undefined && splitTime !== null ? Number(splitTime) : this.currentTime;
       let idx = this.atmosphere.findIndex((a) => t > a.start_time + this.minDuration && t < a.end_time - this.minDuration);
       if (idx === -1) {
         const active = this.getActiveAtmosphere();
@@ -1238,16 +1241,16 @@
 
       target.end_time = newEnd;
 
-      const newId = `atm_${Date.now()}`;
+      const newId = fields.id || `atm_${Date.now()}`;
       const newAtm = {
         id: newId,
         start_time: newEnd,
         end_time: oldEnd,
-        state: `${target.state}_VAR`,
-        title: `${target.title || target.state} (Variación)`,
-        color_temp: target.color_temp || '5000K',
-        css_class: target.css_class || 'atm-noche',
-        prompt: target.prompt || ''
+        state: fields.state || `${target.state}_VAR`,
+        title: fields.title || `${target.title || target.state} (Variación)`,
+        color_temp: fields.color_temp || target.color_temp || '5000K',
+        css_class: fields.css_class || target.css_class || 'atm-noche',
+        prompt: fields.prompt !== undefined ? String(fields.prompt) : (target.prompt || '')
       };
 
       this.atmosphere.splice(idx + 1, 0, newAtm);
