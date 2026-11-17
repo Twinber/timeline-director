@@ -504,6 +504,13 @@ assert.strictEqual(scoreSecChorus, 3, 'Time 95.0s is in Chorus (section index 3)
 timeline.setPlayhead(95.0);
 assert.strictEqual(timeline.activeScoreSectionIndex, 3, 'Playhead at 95.0s activates section 3');
 
+// Verify seeking to section start time
+let scoreSoughtTime = null;
+timeline.onSeek((t) => { scoreSoughtTime = t; });
+timeline.seekTo(87.742);
+assertCloseTo(timeline.currentTime, 87.742, 0.001, 'seekTo places playhead at start of Chorus');
+assert.strictEqual(scoreSoughtTime, timeline.currentTime, 'onSeek callback fired with Chorus start time');
+
 // Verify CSS definitions for score-section-block hover and active glowing border
 const cssContent = fs.readFileSync(path.join(__dirname, 'src/renderer/styles.css'), 'utf8');
 assert.ok(cssContent.includes('.score-section-block:hover'), 'CSS contains .score-section-block:hover');

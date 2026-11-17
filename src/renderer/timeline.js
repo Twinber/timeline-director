@@ -678,9 +678,7 @@
           e.stopPropagation();
           this.activeScoreSectionIndex = i;
           this.updateActiveScoreHighlight();
-          if (typeof this.seek === 'function') {
-            this.seek(sTime, 'score_click');
-          }
+          this.seekTo(sTime);
         });
 
         this.laneScore.appendChild(block);
@@ -925,6 +923,10 @@
       for (const cb of this.onSeekCallbacks) {
         cb(this.currentTime);
       }
+    }
+
+    seek(timeSeconds) {
+      this.seekTo(timeSeconds);
     }
 
     handleRulerScrubStart(e) {
