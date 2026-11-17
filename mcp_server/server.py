@@ -1513,6 +1513,24 @@ MCP_TOOLS = [
                 "name": {"type": "string", "description": "Nombre del personaje a eliminar"}
             }
         }
+    },
+    {
+        "name": "director_get_keyframe_queue",
+        "description": "Consulta la cola de solicitudes de generación de keyframes pendientes para Nova (Inicio T0 o Fin FLF2V), incluyendo prompts específicos, referencias visuales y reparto.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "status": {
+                    "type": "string",
+                    "enum": ["pending", "completed", "all"],
+                    "description": "Filtro por estado de la solicitud (por defecto 'pending')"
+                },
+                "shot_id": {
+                    "type": "integer",
+                    "description": "Filtro opcional por identificador de plano"
+                }
+            }
+        }
     }
 ]
 
@@ -1552,15 +1570,25 @@ class MCPServer:
             if ws_res and ws_res.get("status") == "ok":
                 # Successfully handled by Electron UI — keep disk state manager synchronized
                 try:
-                    if tool_name == "director_update_shot":
+                    if tool_name == "director_add_shot":
+                        self.disk.add_shot(
+                            start_time=args.get("start_time"),
+                            end_time=args.get("end_time"),
+                            title=args.get("title"),
+                            prompt=args.get("prompt"),
+                            character_id=args.get("character_id"),
+                            section=args.get("section")
+                        )
+                    elif tool_name == "director_update_shot":
                         self.disk.update_shot(shot_id=args.get("shot_id"), patch=args.get("patch"), updates=args.get("updates"))
                     elif tool_name == "director_set_shot_image":
-                        self.disk.set_shot_image(
-                            shot_id=args.get("shot_id"),
-                            image_path=args.get("image_path"),
-                            is_end_image=args.get("is_end_image", False),
-                            end_image_path=args.get("end_image_path")
-                        )
+                        if not args.get("review"):
+                            self.disk.set_shot_image(
+                                shot_id=args.get("shot_id"),
+                                image_path=args.get("image_path"),
+                                is_end_image=args.get("is_end_image", False),
+                                end_image_path=args.get("end_image_path")
+                            )
                     elif tool_name == "director_add_character":
                         self.disk.add_character(**args)
                     elif tool_name == "director_update_character":
@@ -1569,6 +1597,8 @@ class MCPServer:
                         self.disk.update_character(name=name, **args_copy)
                     elif tool_name == "director_delete_character":
                         self.disk.delete_character(name=args.get("name"))
+                    elif tool_name == "director_export_manifest":
+                        self.disk.export_manifest(output_path=args.get("output_path"))
                 except Exception:
                     pass
                 payload = ws_res.get("data", ws_res)
@@ -1610,6 +1640,8 @@ class MCPServer:
                 return json.dumps(res, ensure_ascii=False), False
 
             elif tool_name == "director_set_shot_image":
+                if args.get("review"):
+                    return json.dumps({"status": "ok", "modal": "opened", "message": "Keyframe proposal queued (UI offline)"}), False
                 res = self.disk.set_shot_image(
                     shot_id=args.get("shot_id"),
                     image_path=args.get("image_path"),
@@ -1713,6 +1745,25 @@ class MCPServer:
                 name = args.get("name")
                 res = self.disk.delete_character(name=name)
                 return json.dumps(res, ensure_ascii=False), False
+
+            elif tool_name == "director_get_keyframe_queue":
+                status_filter = args.get("status", "pending")
+                shot_filter = args.get("shot_id")
+                queue_path = "/home/twinber/Nova/state/keyframe_queue.json"
+                items = []
+                if os.path.exists(queue_path):
+                    try:
+                        with open(queue_path, "r", encoding="utf-8") as f:
+                            raw_items = json.load(f)
+                            if status_filter == "all":
+                                items = raw_items
+                            else:
+                                items = [it for it in raw_items if it.get("status") == status_filter]
+                            if shot_filter is not None:
+                                items = [it for it in items if it.get("shot_id") == int(shot_filter)]
+                    except Exception as e:
+                        return json.dumps({"error": str(e), "queue": []}), True
+                return json.dumps({"status": "ok", "filter": status_filter, "count": len(items), "queue": items}, ensure_ascii=False), False
 
             else:
                 return f"Unknown tool: {tool_name}", True

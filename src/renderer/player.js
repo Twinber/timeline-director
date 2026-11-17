@@ -280,6 +280,14 @@ class DualPlayerEngine {
     this.shotEndThumbBox = document.getElementById('shot-end-thumbnail-box');
     this.btnEditEndImg = document.getElementById('btn-edit-end-img');
     this.btnRemoveEndImg = document.getElementById('btn-remove-end-img');
+    this.shotPromptStartInput = document.getElementById('shot-prompt-start-input');
+    this.shotPromptEndInput = document.getElementById('shot-prompt-end-input');
+    this.btnRequestStartKf = document.getElementById('btn-request-start-kf');
+    this.btnRefineStartKf = document.getElementById('btn-refine-start-kf');
+    this.btnRequestEndKf = document.getElementById('btn-request-end-kf');
+    this.btnRefineEndKf = document.getElementById('btn-refine-end-kf');
+    this.pendingKeyframeCandidate = null;
+    this.kfQueueToast = document.getElementById('kf-queue-toast');
     this.shotPromptInput = document.getElementById('shot-prompt-input');
     this.checkHasSinging = document.getElementById('check-has-singing');
     this.marginPrerollVal = document.getElementById('margin-preroll-val');
@@ -1268,6 +1276,7 @@ class DualPlayerEngine {
 
   updateActiveShot(shot) {
     if (!shot) return;
+    this.currentShot = shot;
 
     // Stage HUD Banner
     this.shotOverlayId.textContent = `SHOT ${String(shot.id).padStart(2, '0')}`;
@@ -1284,6 +1293,12 @@ class DualPlayerEngine {
     }
     if (document.activeElement !== this.shotPromptInput) {
       this.shotPromptInput.value = shot.prompt || '';
+    }
+    if (this.shotPromptStartInput && document.activeElement !== this.shotPromptStartInput) {
+      this.shotPromptStartInput.value = shot.prompt_start || '';
+    }
+    if (this.shotPromptEndInput && document.activeElement !== this.shotPromptEndInput) {
+      this.shotPromptEndInput.value = shot.prompt_end || '';
     }
     this.shotInDisplay.textContent = secondsToSMPTE(shot.start_time);
     this.shotOutDisplay.textContent = secondsToSMPTE(shot.end_time);
@@ -1313,6 +1328,39 @@ class DualPlayerEngine {
         this.shotEndThumbImg.style.display = 'none';
         this.shotEndThumbPlaceholder.style.display = 'flex';
         if (this.btnRemoveEndImg) this.btnRemoveEndImg.style.display = 'none';
+      }
+    }
+
+    // Refinement vs New Buttons Adaptive Visibility & Text (Clean, concise, icon-driven)
+    const hasStartImg = Boolean(shot.image_path);
+    if (this.btnRefineStartKf) {
+      this.btnRefineStartKf.style.display = hasStartImg ? 'inline-flex' : 'none';
+      this.btnRefineStartKf.innerHTML = '✨ Mejorar';
+      this.btnRefineStartKf.title = 'Pedir mejora/corrección sobre la imagen actual (A/B)';
+    }
+    if (this.btnRequestStartKf) {
+      this.btnRequestStartKf.innerHTML = hasStartImg ? '↻ Nueva' : '⚡ Generar';
+      this.btnRequestStartKf.title = hasStartImg ? 'Generar nueva imagen desde cero (sin base)' : 'Pedir keyframe de inicio';
+      if (hasStartImg) {
+        this.btnRequestStartKf.classList.add('is-secondary');
+      } else {
+        this.btnRequestStartKf.classList.remove('is-secondary');
+      }
+    }
+
+    const hasEndImg = Boolean(shot.end_image_path);
+    if (this.btnRefineEndKf) {
+      this.btnRefineEndKf.style.display = hasEndImg ? 'inline-flex' : 'none';
+      this.btnRefineEndKf.innerHTML = '✨ Mejorar';
+      this.btnRefineEndKf.title = 'Pedir mejora/corrección sobre la imagen actual (A/B)';
+    }
+    if (this.btnRequestEndKf) {
+      this.btnRequestEndKf.innerHTML = hasEndImg ? '↻ Nueva' : '⚡ Generar';
+      this.btnRequestEndKf.title = hasEndImg ? 'Generar nueva imagen desde cero (sin base)' : 'Pedir keyframe de fin';
+      if (hasEndImg) {
+        this.btnRequestEndKf.classList.add('is-secondary');
+      } else {
+        this.btnRequestEndKf.classList.remove('is-secondary');
       }
     }
 
@@ -1673,10 +1721,13 @@ class DualPlayerEngine {
       });
     }
 
+    // Helper to get currently inspected/selected shot or playhead shot
+    const getActiveTargetShot = () => this.currentShot || this.getShotAtTime(this.currentTime);
+
     // Two-Way Binding for Shot Title Input
     if (this.shotTitleInput) {
       this.shotTitleInput.addEventListener('input', () => {
-        const activeShot = this.getShotAtTime(this.currentTime);
+        const activeShot = getActiveTargetShot();
         if (activeShot) {
           activeShot.title = this.shotTitleInput.value;
           activeShot.name = this.shotTitleInput.value;
@@ -1694,10 +1745,10 @@ class DualPlayerEngine {
       });
     }
 
-    // Two-Way Binding for Shot Prompt Input
+    // Two-Way Binding for Shot Prompt Input (Motion / Action Wan 2.1)
     if (this.shotPromptInput) {
       this.shotPromptInput.addEventListener('input', () => {
-        const activeShot = this.getShotAtTime(this.currentTime);
+        const activeShot = getActiveTargetShot();
         if (activeShot) {
           activeShot.prompt = this.shotPromptInput.value;
           if (window.timelineEngine) {
@@ -1709,10 +1760,40 @@ class DualPlayerEngine {
       });
     }
 
+    // Two-Way Binding for Shot Prompt Start Input (T0 Visual)
+    if (this.shotPromptStartInput) {
+      this.shotPromptStartInput.addEventListener('input', () => {
+        const activeShot = getActiveTargetShot();
+        if (activeShot) {
+          activeShot.prompt_start = this.shotPromptStartInput.value;
+          if (window.timelineEngine) {
+            const s = window.timelineEngine.shots.find(sh => sh.id === activeShot.id);
+            if (s) s.prompt_start = this.shotPromptStartInput.value;
+          }
+          this.setDirty(true);
+        }
+      });
+    }
+
+    // Two-Way Binding for Shot Prompt End Input (FLF2V Visual)
+    if (this.shotPromptEndInput) {
+      this.shotPromptEndInput.addEventListener('input', () => {
+        const activeShot = getActiveTargetShot();
+        if (activeShot) {
+          activeShot.prompt_end = this.shotPromptEndInput.value;
+          if (window.timelineEngine) {
+            const s = window.timelineEngine.shots.find(sh => sh.id === activeShot.id);
+            if (s) s.prompt_end = this.shotPromptEndInput.value;
+          }
+          this.setDirty(true);
+        }
+      });
+    }
+
     // Two-Way Binding for Has Singing Checkbox
     if (this.checkHasSinging) {
       this.checkHasSinging.addEventListener('change', () => {
-        const activeShot = this.getShotAtTime(this.currentTime);
+        const activeShot = getActiveTargetShot();
         if (activeShot) {
           activeShot.has_singing = this.checkHasSinging.checked;
           if (window.timelineEngine) {
@@ -1734,33 +1815,101 @@ class DualPlayerEngine {
       });
     }
 
-    // Request Keyframe to Nova Button
+    // Dedicated Keyframe Generation Request Handler (Start vs End, with Refinement support)
+    const handleKeyframeRequest = async (target, btnElement, isRefinement = false) => {
+      const activeShot = getActiveTargetShot();
+      if (!activeShot) return;
+
+      const visualPrompt = target === 'start'
+        ? ((this.shotPromptStartInput ? this.shotPromptStartInput.value.trim() : '') || activeShot.prompt_start || activeShot.prompt || '')
+        : ((this.shotPromptEndInput ? this.shotPromptEndInput.value.trim() : '') || activeShot.prompt_end || activeShot.prompt || '');
+      
+      if (target === 'start') {
+        activeShot.prompt_start = visualPrompt;
+      } else {
+        activeShot.prompt_end = visualPrompt;
+      }
+
+      const existingImage = target === 'start' ? activeShot.image_path : activeShot.end_image_path;
+      const willRefine = Boolean(isRefinement && existingImage);
+      const motionPrompt = (this.shotPromptInput ? this.shotPromptInput.value.trim() : '') || activeShot.prompt || '';
+      const targetLabel = target === 'start' ? 'Inicio (T0)' : 'Fin (FLF2V)';
+
+      const payload = {
+        shot_id: activeShot.id,
+        shot_title: activeShot.title,
+        target,
+        is_refinement: willRefine,
+        base_image_path: willRefine ? existingImage : null,
+        prompt: visualPrompt,
+        motion_prompt: motionPrompt,
+        reference_images: activeShot.reference_images || [],
+        cast: activeShot.cast || [],
+        aspect_ratio: '16:9'
+      };
+
+      try {
+        if (window.electronAPI && typeof window.electronAPI.enqueueKeyframeRequest === 'function') {
+          await window.electronAPI.enqueueKeyframeRequest(payload);
+        } else if (window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
+          window.electronAPI.sendMCPResponse({
+            action: 'director_generate_keyframe',
+            data: payload
+          });
+        }
+        if (btnElement) {
+          const originalText = btnElement.innerHTML;
+          btnElement.classList.add('enqueued');
+          btnElement.innerHTML = willRefine ? '✨ En cola...' : '⚡ En cola...';
+          setTimeout(() => {
+            btnElement.classList.remove('enqueued');
+            btnElement.innerHTML = originalText;
+          }, 3500);
+        }
+        const actionDesc = willRefine ? 'Mejora solicitada sobre imagen actual' : 'Solicitud encolada';
+        this.showQueueToast(`✓ ${actionDesc} para Nova: Plano ${activeShot.id} [${targetLabel}]`, true);
+      } catch (err) {
+        console.error('[KeyframeQueue] Error encolando:', err);
+        this.showQueueToast(`✖ Error encolando solicitud: ${err.message}`, false);
+      }
+    };
+
+    if (this.btnRequestStartKf) {
+      this.btnRequestStartKf.addEventListener('click', () => {
+        handleKeyframeRequest('start', this.btnRequestStartKf, false);
+      });
+    }
+
+    if (this.btnRefineStartKf) {
+      this.btnRefineStartKf.addEventListener('click', () => {
+        handleKeyframeRequest('start', this.btnRefineStartKf, true);
+      });
+    }
+
+    if (this.btnRequestEndKf) {
+      this.btnRequestEndKf.addEventListener('click', () => {
+        handleKeyframeRequest('end', this.btnRequestEndKf, false);
+      });
+    }
+
+    if (this.btnRefineEndKf) {
+      this.btnRefineEndKf.addEventListener('click', () => {
+        handleKeyframeRequest('end', this.btnRefineEndKf, true);
+      });
+    }
+
+    // Legacy Fallback Request Keyframe to Nova Button (hidden in UI)
     const btnRequestKeyframe = document.getElementById('btn-request-keyframe');
     if (btnRequestKeyframe) {
       btnRequestKeyframe.addEventListener('click', () => {
-        const activeShot = this.getShotAtTime(this.currentTime);
-        if (activeShot && window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
-          window.electronAPI.sendMCPResponse({
-            action: 'director_generate_keyframe',
-            data: {
-              shot_id: activeShot.id,
-              prompt: this.shotPromptInput.value || activeShot.prompt || '',
-              reference_images: activeShot.reference_images || [],
-              aspect_ratio: '16:9',
-              model: 'Wan 2.1',
-              cast: activeShot.cast || [],
-              character_sheets: (activeShot.cast && activeShot.cast.length > 0) ? activeShot.cast.map(c => `/sheets/${c}.png`) : [],
-              currentTime: this.currentTime
-            }
-          });
-        }
+        handleKeyframeRequest('start', btnRequestKeyframe);
       });
     }
 
     // Start Keyframe Actions (Poner, Cambiar, Quitar, Clic Preview)
     if (this.btnEditStartImg) {
       this.btnEditStartImg.addEventListener('click', async () => {
-        const active = this.getShotAtTime(this.currentTime);
+        const active = getActiveTargetShot();
         if (!active) return;
         if (window.electronAPI && typeof window.electronAPI.openImageDialog === 'function') {
           const res = await window.electronAPI.openImageDialog();
@@ -1774,7 +1923,7 @@ class DualPlayerEngine {
     if (this.btnRemoveStartImg) {
       this.btnRemoveStartImg.addEventListener('click', (e) => {
         if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-        const active = this.getShotAtTime(this.currentTime);
+        const active = getActiveTargetShot();
         if (!active) return;
         this.setShotImage(active.id, null);
       });
@@ -1783,7 +1932,7 @@ class DualPlayerEngine {
     if (this.shotThumbBox) {
       this.shotThumbBox.addEventListener('click', async (e) => {
         if (e.target && e.target.closest && e.target.closest('.btn-kf-action')) return;
-        const active = this.getShotAtTime(this.currentTime);
+        const active = getActiveTargetShot();
         if (!active) return;
         if (active.image_path) {
           this.openImagePreviewModal(active.image_path, `${active.title} — Imagen Inicio`);
@@ -1799,7 +1948,7 @@ class DualPlayerEngine {
     // End Keyframe Actions (Poner, Cambiar, Quitar, Clic Preview)
     if (this.btnEditEndImg) {
       this.btnEditEndImg.addEventListener('click', async () => {
-        const active = this.getShotAtTime(this.currentTime);
+        const active = getActiveTargetShot();
         if (!active) return;
         if (window.electronAPI && typeof window.electronAPI.openImageDialog === 'function') {
           const res = await window.electronAPI.openImageDialog();
@@ -1813,7 +1962,7 @@ class DualPlayerEngine {
     if (this.btnRemoveEndImg) {
       this.btnRemoveEndImg.addEventListener('click', (e) => {
         if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-        const active = this.getShotAtTime(this.currentTime);
+        const active = getActiveTargetShot();
         if (!active) return;
         this.setShotEndImage(active.id, null);
       });
@@ -1822,7 +1971,7 @@ class DualPlayerEngine {
     if (this.shotEndThumbBox) {
       this.shotEndThumbBox.addEventListener('click', async (e) => {
         if (e.target && e.target.closest && e.target.closest('.btn-kf-action')) return;
-        const active = this.getShotAtTime(this.currentTime);
+        const active = getActiveTargetShot();
         if (!active) return;
         if (active.end_image_path) {
           this.openImagePreviewModal(active.end_image_path, `${active.title} — Imagen Fin`);
@@ -1839,7 +1988,7 @@ class DualPlayerEngine {
     const btnAddRefFile = document.getElementById('btn-add-ref-file');
     const btnAddRef = document.getElementById('btn-add-ref');
     const handleAddImage = async () => {
-      const activeShot = this.getShotAtTime(this.currentTime);
+      const activeShot = getActiveTargetShot();
       if (!activeShot) return;
       activeShot.reference_images = Array.isArray(activeShot.reference_images) ? activeShot.reference_images : [];
 
@@ -1869,10 +2018,49 @@ class DualPlayerEngine {
         if (e.target === modal) this.closeImagePreviewModal();
       });
     }
+
+    // Keyframe Review Modal Event Handlers
+    const btnCloseReview = document.getElementById('btn-close-review-modal');
+    if (btnCloseReview) {
+      btnCloseReview.addEventListener('click', () => this.closeKeyframeReviewModal());
+    }
+    const btnAcceptReview = document.getElementById('btn-accept-keyframe');
+    if (btnAcceptReview) {
+      btnAcceptReview.addEventListener('click', () => this.acceptKeyframeCandidate());
+    }
+    const btnRejectReview = document.getElementById('btn-reject-keyframe');
+    if (btnRejectReview) {
+      btnRejectReview.addEventListener('click', () => this.rejectKeyframeCandidate());
+    }
+    const reviewModal = document.getElementById('keyframe-review-modal');
+    if (reviewModal) {
+      reviewModal.addEventListener('click', (e) => {
+        if (e.target === reviewModal) this.closeKeyframeReviewModal();
+      });
+    }
+    const reviewOrigFrame = document.getElementById('review-orig-frame');
+    if (reviewOrigFrame) {
+      reviewOrigFrame.addEventListener('click', () => {
+        if (this.pendingKeyframeCandidate) {
+          const path = this.pendingKeyframeCandidate.original_image_path || (this.pendingKeyframeCandidate.target === 'start' ? this.currentShot?.image_path : this.currentShot?.end_image_path);
+          if (path) this.openImagePreviewModal(path, 'Imagen Actual (Original)');
+        }
+      });
+    }
+    const reviewCandFrame = document.getElementById('review-cand-frame');
+    if (reviewCandFrame) {
+      reviewCandFrame.addEventListener('click', () => {
+        if (this.pendingKeyframeCandidate && this.pendingKeyframeCandidate.candidate_image_path) {
+          this.openImagePreviewModal(this.pendingKeyframeCandidate.candidate_image_path, 'Propuesta de Mejora (Nova)');
+        }
+      });
+    }
+
     if (typeof window !== 'undefined') {
       window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           this.closeImagePreviewModal();
+          this.closeKeyframeReviewModal();
         }
       });
     }
@@ -2042,6 +2230,20 @@ class DualPlayerEngine {
     modal.style.display = 'flex';
   }
 
+  showQueueToast(message, isSuccess = true) {
+    if (typeof document === 'undefined') return;
+    const toast = this.kfQueueToast || document.getElementById('kf-queue-toast');
+    if (!toast) return;
+
+    toast.textContent = message;
+    toast.className = `kf-queue-toast ${isSuccess ? 'success' : 'error'}`;
+    toast.style.display = 'flex';
+    if (this._kfToastTimer) clearTimeout(this._kfToastTimer);
+    this._kfToastTimer = setTimeout(() => {
+      toast.style.display = 'none';
+    }, 4000);
+  }
+
   closeImagePreviewModal() {
     if (typeof document === 'undefined') return;
     const modal = document.getElementById('image-preview-modal');
@@ -2049,6 +2251,112 @@ class DualPlayerEngine {
     modal.style.display = 'none';
     const modalImg = document.getElementById('modal-preview-img');
     if (modalImg) modalImg.src = '';
+  }
+
+  // ==========================================================================
+  // Keyframe Review & A/B Comparison Modal
+  // ==========================================================================
+
+  showKeyframeReviewModal(data) {
+    if (typeof document === 'undefined' || !data) return;
+    this.pendingKeyframeCandidate = data;
+    const modal = document.getElementById('keyframe-review-modal');
+    if (!modal) return;
+
+    const shotId = Number(data.shot_id);
+    const shot = (this.shots && this.shots.find(s => s.id === shotId)) || this.currentShot;
+    const target = data.target || (data.is_end_image ? 'end' : 'start');
+    const targetLabel = target === 'start' ? 'Inicio (T0)' : 'Fin (FLF2V)';
+
+    const origPath = data.original_image_path || (target === 'start' ? shot?.image_path : shot?.end_image_path);
+    const candPath = data.candidate_image_path || data.image_path;
+
+    const titleElem = document.getElementById('review-modal-title');
+    if (titleElem) {
+      const shotTitle = (shot && shot.title) ? ` — ${shot.title}` : '';
+      titleElem.textContent = `Plano ${shotId}${shotTitle} [${targetLabel}]`;
+    }
+
+    const origImg = document.getElementById('review-orig-img');
+    const origPathElem = document.getElementById('review-orig-path');
+    if (origImg) {
+      if (origPath) {
+        origImg.src = toMedia(origPath);
+        origImg.style.display = 'block';
+      } else {
+        origImg.src = '';
+        origImg.style.display = 'none';
+      }
+    }
+    if (origPathElem) {
+      origPathElem.textContent = origPath ? origPath.split('/').pop() : '(Sin imagen previa)';
+      origPathElem.title = origPath || '';
+    }
+
+    const candImg = document.getElementById('review-cand-img');
+    const candPathElem = document.getElementById('review-cand-path');
+    if (candImg) {
+      if (candPath) {
+        candImg.src = toMedia(candPath);
+        candImg.style.display = 'block';
+      } else {
+        candImg.src = '';
+        candImg.style.display = 'none';
+      }
+    }
+    if (candPathElem) {
+      candPathElem.textContent = candPath ? candPath.split('/').pop() : '';
+      candPathElem.title = candPath || '';
+    }
+
+    const promptElem = document.getElementById('review-prompt-text');
+    if (promptElem) {
+      promptElem.textContent = data.prompt || data.correction_prompt || '(Sin prompt especificado)';
+    }
+
+    modal.style.display = 'flex';
+  }
+
+  closeKeyframeReviewModal() {
+    if (typeof document === 'undefined') return;
+    const modal = document.getElementById('keyframe-review-modal');
+    if (modal) modal.style.display = 'none';
+    this.pendingKeyframeCandidate = null;
+  }
+
+  acceptKeyframeCandidate() {
+    if (!this.pendingKeyframeCandidate) return;
+    const { shot_id, target, candidate_image_path } = this.pendingKeyframeCandidate;
+    const sid = Number(shot_id);
+    const isEnd = target === 'end';
+
+    try {
+      if (isEnd) {
+        this.setShotEndImage(sid, candidate_image_path);
+      } else {
+        this.setShotImage(sid, candidate_image_path);
+      }
+
+      if (typeof this.saveProject === 'function') {
+        this.saveProject();
+      }
+
+      this.showQueueToast(`✓ Propuesta aceptada y aplicada al Plano ${sid} [${isEnd ? 'Fin' : 'Inicio'}]`, true);
+    } catch (err) {
+      console.error('[KeyframeReview] Error accepting candidate:', err);
+      this.showQueueToast(`✖ Error al aplicar propuesta: ${err.message}`, false);
+    }
+
+    this.closeKeyframeReviewModal();
+  }
+
+  rejectKeyframeCandidate() {
+    if (!this.pendingKeyframeCandidate) return;
+    const { shot_id, target } = this.pendingKeyframeCandidate;
+    const sid = Number(shot_id);
+    const isEnd = target === 'end';
+    this.showQueueToast(`✖ Propuesta descartada. Se conserva la imagen actual del Plano ${sid} [${isEnd ? 'Fin' : 'Inicio'}]`, false);
+    this.closeKeyframeReviewModal();
   }
 
   // ==========================================================================
@@ -2614,8 +2922,43 @@ class DualPlayerEngine {
         result.data = { currentTime: this.currentTime, smpte: secondsToSMPTE(this.currentTime) };
         break;
 
+      case 'director_propose_keyframe_candidate':
+        if (params && (params.shot_id !== undefined) && (params.candidate_image_path || params.image_path)) {
+          try {
+            this.showKeyframeReviewModal({
+              shot_id: Number(params.shot_id),
+              target: params.target || (params.is_end_image ? 'end' : 'start'),
+              candidate_image_path: params.candidate_image_path || params.image_path,
+              original_image_path: params.original_image_path,
+              prompt: params.prompt || params.correction_prompt || '',
+              notes: params.notes || ''
+            });
+            result.data = { status: 'ok', modal: 'opened', shot_id: Number(params.shot_id) };
+          } catch (err) {
+            result = { status: 'error', error: err.message, requestId };
+          }
+        } else {
+          result = { status: 'error', error: 'Missing shot_id or candidate_image_path', requestId };
+        }
+        break;
+
       case 'director_set_shot_image':
         if (params && (typeof params.shot_id === 'number' || typeof params.shot_id === 'string') && (params.image_path !== undefined || params.end_image_path !== undefined)) {
+          if (params.review === true) {
+            try {
+              this.showKeyframeReviewModal({
+                shot_id: Number(params.shot_id),
+                target: (params.is_end_image || params.end_image_path !== undefined) ? 'end' : 'start',
+                candidate_image_path: params.end_image_path !== undefined ? params.end_image_path : params.image_path,
+                original_image_path: params.original_image_path,
+                prompt: params.prompt || ''
+              });
+              result.data = { status: 'ok', modal: 'opened', shot_id: Number(params.shot_id) };
+            } catch (err) {
+              result = { status: 'error', error: err.message, requestId };
+            }
+            break;
+          }
           try {
             let s;
             if (params.is_end_image || params.end_image_path !== undefined) {
@@ -2837,8 +3180,9 @@ class DualPlayerEngine {
         break;
 
       case 'director_open_project':
-        if (params && params.path) {
-          this.openProject(params.path).then((res) => {
+        const openPath = params ? (params.path || params.project_path) : null;
+        if (openPath) {
+          this.openProject(openPath).then((res) => {
             if (res && res.error) {
               result = { status: 'error', error: res.error, requestId };
             } else {
@@ -2931,6 +3275,34 @@ class DualPlayerEngine {
           result.data = { status: 'ok', deleted: params.name, cast: window.castManager.cast };
         } else {
           result = { status: 'error', error: 'Missing character name', requestId };
+        }
+        break;
+
+      case 'director_get_keyframe_queue':
+        if (window.electronAPI && typeof window.electronAPI.getKeyframeQueue === 'function') {
+          window.electronAPI.getKeyframeQueue().then((items) => {
+            const filterStatus = (params && params.status) || 'pending';
+            const filterShotId = params && params.shot_id !== undefined ? Number(params.shot_id) : null;
+            let filtered = Array.isArray(items) ? items : [];
+            if (filterStatus !== 'all') {
+              filtered = filtered.filter(it => it.status === filterStatus);
+            }
+            if (filterShotId !== null) {
+              filtered = filtered.filter(it => Number(it.shot_id) === filterShotId);
+            }
+            result.data = { status: 'ok', count: filtered.length, queue: filtered };
+            if (window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
+              window.electronAPI.sendMCPResponse(result);
+            }
+          }).catch(err => {
+            result = { status: 'error', error: err.message, requestId };
+            if (window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
+              window.electronAPI.sendMCPResponse(result);
+            }
+          });
+          return;
+        } else {
+          result.data = { status: 'ok', count: 0, queue: [] };
         }
         break;
 

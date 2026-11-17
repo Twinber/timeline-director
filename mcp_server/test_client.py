@@ -115,12 +115,13 @@ def run_tests():
             "director_get_cast",
             "director_add_character",
             "director_update_character",
-            "director_delete_character"
+            "director_delete_character",
+            "director_get_keyframe_queue"
         ]
-        assert len(tools) == 21, f"Expected 21 tools, found {len(tools)}"
+        assert len(tools) == 22, f"Expected 22 tools, found {len(tools)}"
         for exp in expected_tools:
             assert exp in tool_names, f"Missing tool: {exp}"
-        print(f"✓ All 21 tools exposed with valid schemas: {tool_names}")
+        print(f"✓ All 22 tools exposed with valid schemas: {tool_names}")
 
         # --- Test 3: director_get_state ---
         print("\n--- Test 3: Tool director_get_state ---")
@@ -476,8 +477,20 @@ def run_tests():
         assert del_char_data.get("deleted") == "Kael"
         print("✓ Character Kael deleted cleanly via MCP")
 
+        # --- Test 29: director_get_keyframe_queue ---
+        print("\n--- Test 29: Tool director_get_keyframe_queue ---")
+        queue_res = call_rpc("tools/call", {
+            "name": "director_get_keyframe_queue",
+            "arguments": {"status": "all"}
+        })
+        assert queue_res.get("result", {}).get("isError") is False
+        queue_data = json.loads(queue_res["result"]["content"][0]["text"])
+        assert queue_data.get("status") == "ok"
+        assert isinstance(queue_data.get("queue"), list)
+        print("✓ Keyframe queue queried cleanly via MCP")
+
         print("\n====================================================")
-        print("ALL 28 MCP CLIENT VERIFICATION TESTS PASSED!")
+        print("ALL 29 MCP CLIENT VERIFICATION TESTS PASSED!")
         print("====================================================")
 
     finally:

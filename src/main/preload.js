@@ -85,6 +85,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getRecentProjects: () => ipcRenderer.invoke('project:getRecent'),
   newProjectTemplate: () => ipcRenderer.invoke('project:new'),
   openImageDialog: () => ipcRenderer.invoke('dialog:openImage'),
+  enqueueKeyframeRequest: (request) => ipcRenderer.invoke('queue:enqueueKeyframe', request),
+  getKeyframeQueue: () => ipcRenderer.invoke('queue:getKeyframeQueue'),
 
   /**
    * Convert an absolute local file path to a streaming media-file:// URL.

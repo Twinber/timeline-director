@@ -173,6 +173,18 @@
                     </div>
                     <span class="ref-zoom-icon">🔍</span>
                   </div>
+                  <div class="kf-prompt-group">
+                    <label for="shot-prompt-start-input" class="kf-prompt-label">Prompt Visual Inicio</label>
+                    <textarea id="shot-prompt-start-input" class="textarea-dark kf-prompt-textarea" rows="2" placeholder="Descripción visual de la escena de inicio (T0)..."></textarea>
+                    <div class="kf-btn-row">
+                      <button type="button" id="btn-refine-start-kf" class="btn-cta-cyan btn-kf-refine" style="display:none;" title="Pedir mejora sobre la imagen actual (A/B)">
+                        ✨ Mejorar
+                      </button>
+                      <button type="button" id="btn-request-start-kf" class="btn-cta-purple btn-kf-request" title="Pedir generación de keyframe">
+                        ⚡ Generar
+                      </button>
+                    </div>
+                  </div>
                 </div>
 
                 <!-- Imagen Fin (FLF2V) -->
@@ -192,13 +204,28 @@
                     </div>
                     <span class="ref-zoom-icon">🔍</span>
                   </div>
+                  <div class="kf-prompt-group">
+                    <label for="shot-prompt-end-input" class="kf-prompt-label">Prompt Visual Fin</label>
+                    <textarea id="shot-prompt-end-input" class="textarea-dark kf-prompt-textarea" rows="2" placeholder="Descripción visual de la escena de fin (FLF2V)..."></textarea>
+                    <div class="kf-btn-row">
+                      <button type="button" id="btn-refine-end-kf" class="btn-cta-cyan btn-kf-refine" style="display:none;" title="Pedir mejora sobre la imagen actual (A/B)">
+                        ✨ Mejorar
+                      </button>
+                      <button type="button" id="btn-request-end-kf" class="btn-cta-purple btn-kf-request" title="Pedir generación de keyframe">
+                        ⚡ Generar
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
+
+            <!-- Toast de confirmación de cola para Nova -->
+            <div id="kf-queue-toast" class="kf-queue-toast" style="display:none;"></div>
             
             <div class="form-group">
-              <label for="shot-prompt-input">Prompt Escueto (Generación Wan 2.1 / SD)</label>
-              <textarea id="shot-prompt-input" class="textarea-dark" rows="3" placeholder="Descripción escueta para generación de keyframe..."></textarea>
+              <label for="shot-prompt-input">Prompt de Movimiento / Acción (Wan 2.1 Video)</label>
+              <textarea id="shot-prompt-input" class="textarea-dark" rows="3" placeholder="Describe la acción escénica, movimiento de cámara y dinámicas que Wan 2.1 debe animar en este plano..."></textarea>
             </div>
             
             <div class="form-group reference-images-group">
@@ -223,7 +250,7 @@
               <button id="btn-add-ref" style="display:none;">+ Añadir Referencia</button>
             </div>
             
-            <button id="btn-request-keyframe" class="btn-cta-purple">⚡ Solicitar Keyframe a Nova</button>
+            <button id="btn-request-keyframe" style="display:none;"></button>
           </div>
           
           <!-- Tab: Atmosphere / Lighting Details -->
@@ -556,6 +583,65 @@
       <div class="character-modal-footer">
         <button type="button" id="btn-cancel-char-modal" class="btn-subtle">Cancelar</button>
         <button type="button" id="btn-save-char" class="btn-cta-purple">💾 Guardar Personaje</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Keyframe Review & A/B Comparison Modal -->
+  <div id="keyframe-review-modal" class="image-modal-backdrop" style="display: none;">
+    <div class="review-modal-dialog">
+      <div class="review-modal-header">
+        <div class="review-modal-title-group">
+          <span class="review-modal-badge">REVISIÓN DE KEYFRAME</span>
+          <h3 id="review-modal-title" class="modal-title">Plano 14 — Outro Lírico y Apagado</h3>
+        </div>
+        <button type="button" id="btn-close-review-modal" class="btn-modal-close" title="Cerrar (Esc)">×</button>
+      </div>
+
+      <div class="review-modal-body">
+        <div class="review-comparison-grid">
+          <!-- Columna Izquierda: Original -->
+          <div class="review-pane">
+            <div class="review-pane-header">
+              <span class="review-badge-original">ORIGINAL (ACTUAL)</span>
+              <span id="review-orig-path" class="review-path-text" title=""></span>
+            </div>
+            <div class="review-image-frame" id="review-orig-frame" title="Clic para ampliar original a pantalla completa">
+              <img id="review-orig-img" src="" alt="Keyframe original actual">
+            </div>
+          </div>
+
+          <!-- Columna Derecha: Candidata (Mejora) -->
+          <div class="review-pane review-pane-candidate">
+            <div class="review-pane-header">
+              <span class="review-badge-candidate">✨ PROPUESTA DE MEJORA (NOVA)</span>
+              <span id="review-cand-path" class="review-path-text" title=""></span>
+            </div>
+            <div class="review-image-frame highlight-cyan" id="review-cand-frame" title="Clic para ampliar propuesta a pantalla completa">
+              <img id="review-cand-img" src="" alt="Propuesta de mejora">
+            </div>
+          </div>
+        </div>
+
+        <!-- Prompt de Corrección Aplicado -->
+        <div class="review-prompt-container">
+          <label class="review-prompt-label">Prompt de Corrección / Modificación Aplicado:</label>
+          <div id="review-prompt-text" class="review-prompt-box"></div>
+        </div>
+      </div>
+
+      <div class="review-modal-footer">
+        <div class="review-footer-hint">
+          <span>💡 Compara la imagen actual con la nueva propuesta de Nova antes de decidir.</span>
+        </div>
+        <div class="review-footer-actions">
+          <button type="button" id="btn-reject-keyframe" class="btn-review-reject" title="Descartar la nueva propuesta y conservar la imagen actual">
+            ✖ Rechazar Propuesta
+          </button>
+          <button type="button" id="btn-accept-keyframe" class="btn-review-accept" title="Aceptar y reemplazar la imagen del plano con esta propuesta">
+            ✓ Aceptar y Aplicar Mejora
+          </button>
+        </div>
       </div>
     </div>
   </div>

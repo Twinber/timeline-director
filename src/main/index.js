@@ -619,6 +619,135 @@ function setupIPC() {
     }
     return { canceled: false, filePath: res.filePaths[0] };
   });
+
+  // Keyframe Requests Queue Management (Nova Co-Creation)
+  const KEYFRAME_QUEUE_FILE = '/home/twinber/Nova/state/keyframe_queue.json';
+
+  function loadKeyframeQueue() {
+    try {
+      if (fs.existsSync(KEYFRAME_QUEUE_FILE)) {
+        return JSON.parse(fs.readFileSync(KEYFRAME_QUEUE_FILE, 'utf8'));
+      }
+    } catch (err) {
+      console.warn('[Queue] Failed to read keyframe queue:', err.message);
+    }
+    return [];
+  }
+
+  function saveKeyframeQueue(queue) {
+    try {
+      const dir = path.dirname(KEYFRAME_QUEUE_FILE);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(KEYFRAME_QUEUE_FILE, JSON.stringify(queue, null, 2), 'utf8');
+    } catch (err) {
+      console.error('[Queue] Failed to save keyframe queue:', err.message);
+    }
+  }
+
+  ipcMain.handle('queue:enqueueKeyframe', async (_event, req) => {
+    if (!req || typeof req !== 'object') throw new Error('Invalid keyframe request');
+    const queue = loadKeyframeQueue();
+    const reqId = req.id || `req_shot_${String(req.shot_id || 'x').padStart(2, '0')}_${req.target || 'start'}_${Date.now()}`;
+    const entry = {
+      id: reqId,
+      timestamp: new Date().toISOString(),
+      shot_id: req.shot_id,
+      shot_title: req.shot_title || `Shot ${req.shot_id}`,
+      target: req.target || 'start',
+      prompt: req.prompt || '',
+      motion_prompt: req.motion_prompt || '',
+      reference_images: Array.isArray(req.reference_images) ? req.reference_images : [],
+      cast: Array.isArray(req.cast) ? req.cast : [],
+      aspect_ratio: req.aspect_ratio || '16:9',
+      is_refinement: Boolean(req.is_refinement),
+      base_image_path: req.base_image_path || null,
+      status: 'pending'
+    };
+
+    const existingIdx = queue.findIndex(q => q.shot_id === entry.shot_id && q.target === entry.target && q.status === 'pending');
+    if (existingIdx >= 0) {
+      queue[existingIdx] = { ...queue[existingIdx], ...entry };
+    } else {
+      queue.push(entry);
+    }
+
+    saveKeyframeQueue(queue);
+    broadcastToMCPClients({
+      type: 'keyframe-request-queued',
+      action: 'director_generate_keyframe',
+      request: entry,
+      queue_length: queue.length
+    });
+
+    // Proactive Agent Wakeup via Herdr (Dynamic Target Resolution)
+    try {
+      const { exec } = require('child_process');
+      const targetLabel = entry.target === 'start' ? 'Inicio (T0)' : 'Fin (FLF2V)';
+      const refsStr = (Array.isArray(entry.reference_images) && entry.reference_images.length > 0)
+        ? entry.reference_images.join(', ')
+        : 'Ninguna';
+      const castStr = (Array.isArray(entry.cast) && entry.cast.length > 0)
+        ? entry.cast.join(', ')
+        : 'Ninguno';
+
+      let promptText;
+      if (entry.is_refinement && entry.base_image_path) {
+        promptText = `⚡ [Mesa de Dirección] Solicitud de MEJORA de Keyframe:
+- Plano: ${entry.shot_id} — ${entry.shot_title}
+- Tipo: ${targetLabel} (${entry.target}) [MEJORA / REFINAMIENTO SOBRE IMAGEN PREVIA]
+- Imagen Base a Mejorar: ${entry.base_image_path}
+- Prompt de Corrección / Modificaciones: "${entry.prompt || '(Sin prompt de corrección específico)'}"
+- Prompt Movimiento Wan 2.1: "${entry.motion_prompt || '(Sin prompt de movimiento)'}"
+- Referencias de Cast: ${refsStr}
+- Personajes en escena: ${castStr}
+Genera la imagen mejorada como candidata e inyéctala para revisión comparativa (A/B) en La Mesa de Dirección.`;
+      } else {
+        promptText = `⚡ [Mesa de Dirección] Solicitud de Keyframe:
+- Plano: ${entry.shot_id} — ${entry.shot_title}
+- Tipo: ${targetLabel} (${entry.target})
+- Prompt Visual: "${entry.prompt || '(Sin prompt visual específico)'}"
+- Prompt Movimiento Wan 2.1: "${entry.motion_prompt || '(Sin prompt de movimiento)'}"
+- Referencias de Cast: ${refsStr}
+- Personajes en escena: ${castStr}
+Genera de inmediato la imagen e inyéctala en La Mesa de Dirección.`;
+      }
+
+      exec('herdr agent list', (listErr, stdout) => {
+        let target = 'nova';
+        if (!listErr && stdout) {
+          try {
+            const data = JSON.parse(stdout);
+            const agents = (data.result && Array.isArray(data.result.agents)) ? data.result.agents : [];
+            const novaAgent = agents.find(a => 
+              (a.cwd && a.cwd.endsWith('/Nova')) ||
+              (a.foreground_cwd && a.foreground_cwd.endsWith('/Nova')) ||
+              a.name === 'nova'
+            );
+            if (novaAgent) {
+              target = novaAgent.name || novaAgent.pane_id;
+            }
+          } catch (_) {}
+        }
+
+        const herdrCmd = `herdr agent prompt ${target} ${JSON.stringify(promptText)}`;
+        exec(herdrCmd, (promptErr, pStdout) => {
+          if (promptErr) {
+            console.warn(`[Herdr] Note: Could not dispatch prompt to ${target}:`, promptErr.message);
+          } else {
+            console.log(`[Herdr] Successfully dispatched prompt to Nova (${target}) via Herdr:`, pStdout ? pStdout.trim() : '');
+          }
+        });
+      });
+    } catch (herdrErr) {
+      console.warn('[Herdr] Dispatch error:', herdrErr.message);
+    }
+
+    return { status: 'ok', request: entry, queue_length: queue.length };
+  });
+
+  ipcMain.handle('queue:getKeyframeQueue', async () => {
+    return loadKeyframeQueue();
+  });
 }
 
 // 5. App lifecycle
