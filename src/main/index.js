@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, protocol, net, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, net, Menu, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { Readable } = require('stream');
@@ -371,6 +371,221 @@ function setupIPC() {
       timestamp: Date.now(),
       data: state
     });
+  });
+
+  // Project persistence & native dialogs
+  const DEFAULT_PROJECTS_DIR = '/home/twinber/Nova/iaLabs/timeline_projects';
+  const CANONICAL_PROJECT_PATH = path.join(DEFAULT_PROJECTS_DIR, '05-Awaken-The-Lyre', 'project.json');
+
+  function getSettingsPath() {
+    const userData = app && app.getPath ? app.getPath('userData') : path.join(process.env.HOME || '/home/twinber', '.config', 'timeline-director');
+    return path.join(userData, 'settings.json');
+  }
+
+  function loadSettings() {
+    try {
+      const p = getSettingsPath();
+      if (fs.existsSync(p)) {
+        return JSON.parse(fs.readFileSync(p, 'utf8'));
+      }
+    } catch (err) {
+      console.warn('[Settings] Failed to load settings:', err.message);
+    }
+    return { recentProjects: [], lastOpenProject: CANONICAL_PROJECT_PATH };
+  }
+
+  function saveSettings(settings) {
+    try {
+      const p = getSettingsPath();
+      fs.mkdirSync(path.dirname(p), { recursive: true });
+      const tmp = `${p}.tmp_${Date.now()}`;
+      fs.writeFileSync(tmp, JSON.stringify(settings, null, 2), 'utf8');
+      fs.renameSync(tmp, p);
+    } catch (err) {
+      console.error('[Settings] Failed to save settings:', err.message);
+    }
+  }
+
+  function addRecentProject(filePath) {
+    if (!filePath) return;
+    const settings = loadSettings();
+    let recents = Array.isArray(settings.recentProjects) ? settings.recentProjects : [];
+    recents = [filePath, ...recents.filter(p => p !== filePath)].slice(0, 10);
+    settings.recentProjects = recents;
+    settings.lastOpenProject = filePath;
+    saveSettings(settings);
+  }
+
+  function atomicSaveProject(filePath, data) {
+    if (!filePath) throw new Error('Ruta de archivo requerida para guardar el proyecto');
+    const dir = path.dirname(filePath);
+    fs.mkdirSync(dir, { recursive: true });
+    const tmpPath = path.join(dir, `.${path.basename(filePath)}.tmp_${Date.now()}_${Math.floor(Math.random() * 10000)}`);
+    const content = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+    const fd = fs.openSync(tmpPath, 'w');
+    try {
+      fs.writeSync(fd, content, 0, 'utf8');
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    fs.renameSync(tmpPath, filePath);
+    addRecentProject(filePath);
+    return { success: true, path: filePath, timestamp: Date.now() };
+  }
+
+  function createProjectTemplate() {
+    return {
+      project_name: "Nuevo Proyecto",
+      version: "1.0.0",
+      currentTime: 0.0,
+      smpte: "00:00:00:00",
+      frame: 0,
+      duration: 60.0,
+      fps: 30.0,
+      bpm: 120.0,
+      mode: "MODE_B",
+      playbackState: "paused",
+      currentBar: 1,
+      activeShotId: 1,
+      shots: [
+        {
+          id: 1,
+          name: "Plano 01",
+          title: "Plano 01 — Escena Inicial",
+          start_time: 0.0,
+          end_time: 60.0,
+          duration: 60.0,
+          section: "ESCENA 1",
+          singer: "instrumental",
+          has_singing: false,
+          image_path: "",
+          prompt: "Plano general de apertura cinematográfica.",
+          reference_images: [],
+          spatial_anchor: "Encuadre equilibrado en tercios.",
+          environment: "ESTADO_01",
+          cast: []
+        }
+      ],
+      cast: {},
+      media: {
+        audio_master: "",
+        video_preview: "",
+        score_abc: "",
+        subtitles_ass: "",
+        duration_seconds: 60.0,
+        fps: 30.0,
+        bpm: 120.0
+      },
+      atmosphere: [
+        {
+          id: "atm_1",
+          start_time: 0.0,
+          end_time: 60.0,
+          state: "ESTADO_01",
+          color_temp: "5500K",
+          prompt: "Iluminación natural balanceada."
+        }
+      ],
+      subtitles: []
+    };
+  }
+
+  ipcMain.handle('project:getInitial', async () => {
+    const settings = loadSettings();
+    let targetPath = settings.lastOpenProject || CANONICAL_PROJECT_PATH;
+    if (fs.existsSync(targetPath)) {
+      try {
+        const raw = fs.readFileSync(targetPath, 'utf8');
+        return { path: targetPath, data: JSON.parse(raw) };
+      } catch (err) {
+        console.warn(`[Project] Error loading last project ${targetPath}:`, err.message);
+      }
+    }
+    if (fs.existsSync(CANONICAL_PROJECT_PATH)) {
+      try {
+        const raw = fs.readFileSync(CANONICAL_PROJECT_PATH, 'utf8');
+        return { path: CANONICAL_PROJECT_PATH, data: JSON.parse(raw) };
+      } catch (_) {}
+    }
+    return { path: null, data: createProjectTemplate() };
+  });
+
+  ipcMain.handle('project:open', async (_event, filePath) => {
+    let chosenPath = filePath;
+    if (!chosenPath) {
+      if (!mainWindow) return { canceled: true };
+      const res = await dialog.showOpenDialog(mainWindow, {
+        title: 'Abrir Proyecto de Timeline Director',
+        defaultPath: DEFAULT_PROJECTS_DIR,
+        properties: ['openFile'],
+        filters: [
+          { name: 'Timeline Projects (*.json, *.tlproj)', extensions: ['json', 'tlproj'] },
+          { name: 'Todos los archivos', extensions: ['*'] }
+        ]
+      });
+      if (res.canceled || !res.filePaths || res.filePaths.length === 0) {
+        return { canceled: true };
+      }
+      chosenPath = res.filePaths[0];
+    }
+
+    try {
+      const raw = fs.readFileSync(chosenPath, 'utf8');
+      const data = JSON.parse(raw);
+      addRecentProject(chosenPath);
+      return { canceled: false, path: chosenPath, data };
+    } catch (err) {
+      return { canceled: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('project:save', async (_event, { filePath, data }) => {
+    try {
+      if (!filePath) {
+        return { error: 'No se ha especificado ruta para guardar el proyecto.' };
+      }
+      return atomicSaveProject(filePath, data);
+    } catch (err) {
+      return { error: err.message };
+    }
+  });
+
+  ipcMain.handle('project:saveAs', async (_event, { data, defaultName }) => {
+    if (!mainWindow) return { canceled: true };
+    const safeName = (defaultName || 'nuevo_proyecto').replace(/[/\\?%*:|"<>]/g, '_');
+    const targetDir = path.join(DEFAULT_PROJECTS_DIR, safeName);
+    const defaultTarget = path.join(targetDir, 'project.json');
+
+    const res = await dialog.showSaveDialog(mainWindow, {
+      title: 'Guardar Proyecto Como...',
+      defaultPath: defaultTarget,
+      filters: [
+        { name: 'Timeline Project (*.json)', extensions: ['json', 'tlproj'] },
+        { name: 'Todos los archivos', extensions: ['*'] }
+      ]
+    });
+
+    if (res.canceled || !res.filePath) {
+      return { canceled: true };
+    }
+
+    try {
+      const saveRes = atomicSaveProject(res.filePath, data);
+      return { canceled: false, path: res.filePath, ...saveRes };
+    } catch (err) {
+      return { canceled: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('project:getRecent', async () => {
+    const settings = loadSettings();
+    const recents = Array.isArray(settings.recentProjects) ? settings.recentProjects : [];
+    return recents.filter(p => fs.existsSync(p));
+  });
+
+  ipcMain.handle('project:new', async () => {
+    return { data: createProjectTemplate() };
   });
 }
 

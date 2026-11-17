@@ -89,7 +89,7 @@ def run_tests():
         assert "non_existent_tool" in unknown_res.get("error", {}).get("message", "")
         print("✓ Standard error -32601 for unknown tool verified")
 
-        # --- Test 2: Tools Listing (14 Tools) ---
+        # --- Test 2: Tools Listing (17 Tools) ---
         print("\n--- Test 2: Tools Listing ---")
         tools_res = call_rpc("tools/list")
         tools = tools_res.get("result", {}).get("tools", [])
@@ -108,12 +108,15 @@ def run_tests():
             "director_get_atmosphere",
             "director_update_atmosphere",
             "director_split_atmosphere",
-            "director_delete_atmosphere"
+            "director_delete_atmosphere",
+            "director_open_project",
+            "director_save_project",
+            "director_new_project"
         ]
-        assert len(tools) == 14, f"Expected 14 tools, found {len(tools)}"
+        assert len(tools) == 17, f"Expected 17 tools, found {len(tools)}"
         for exp in expected_tools:
             assert exp in tool_names, f"Missing tool: {exp}"
-        print(f"✓ All 14 tools exposed with valid schemas: {tool_names}")
+        print(f"✓ All 17 tools exposed with valid schemas: {tool_names}")
 
         # --- Test 3: director_get_state ---
         print("\n--- Test 3: Tool director_get_state ---")
@@ -370,8 +373,54 @@ def run_tests():
         assert not any(a.get("id") == new_atm_id for a in atm_del_data.get("atmosphere", []))
         print(f"✓ Atmosphere segment {new_atm_id} deleted and merged cleanly")
 
+        # --- Test 22: director_save_project ---
+        print("\n--- Test 22: Tool director_save_project ---")
+        tmp_proj_path = "/tmp/test_timeline_project_save.json"
+        save_res = call_rpc("tools/call", {
+            "name": "director_save_project",
+            "arguments": {"project_path": tmp_proj_path}
+        })
+        assert save_res.get("result", {}).get("isError") is False
+        save_data = json.loads(save_res["result"]["content"][0]["text"])
+        assert save_data.get("status") == "ok"
+        assert os.path.exists(tmp_proj_path)
+        print("✓ Project saved to disk cleanly")
+
+        # --- Test 23: director_open_project ---
+        print("\n--- Test 23: Tool director_open_project ---")
+        open_res = call_rpc("tools/call", {
+            "name": "director_open_project",
+            "arguments": {"project_path": tmp_proj_path}
+        })
+        assert open_res.get("result", {}).get("isError") is False
+        open_data = json.loads(open_res["result"]["content"][0]["text"])
+        assert open_data.get("project_name") == save_data.get("project_name")
+        try:
+            os.remove(tmp_proj_path)
+        except OSError:
+            pass
+        print("✓ Project opened from disk cleanly")
+
+        # --- Test 24: director_new_project ---
+        print("\n--- Test 24: Tool director_new_project ---")
+        new_res = call_rpc("tools/call", {
+            "name": "director_new_project",
+            "arguments": {
+                "project_name": "Nuevo Proyecto Unit Test",
+                "duration": 50.0,
+                "fps": 30.0,
+                "bpm": 128.0
+            }
+        })
+        assert new_res.get("result", {}).get("isError") is False
+        new_data = json.loads(new_res["result"]["content"][0]["text"])
+        assert new_data.get("project_name") == "Nuevo Proyecto Unit Test"
+        assert new_data.get("duration") == 50.0
+        assert new_data.get("bpm") == 128.0
+        print("✓ New project template initialized successfully")
+
         print("\n====================================================")
-        print("ALL 21 MCP CLIENT VERIFICATION TESTS PASSED!")
+        print("ALL 24 MCP CLIENT VERIFICATION TESTS PASSED!")
         print("====================================================")
 
     finally:

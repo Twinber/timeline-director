@@ -632,13 +632,17 @@ class ProjectStateManager:
         if env_path and os.path.exists(env_path):
             return Path(env_path).resolve()
 
+        canonical_path = Path("/home/twinber/Nova/iaLabs/timeline_projects/05-Awaken-The-Lyre/project.json")
+        if canonical_path.exists():
+            return canonical_path.resolve()
+
         cwd = Path.cwd()
         for candidate in ["timeline_project.json", "project_state.json"]:
             p = cwd / candidate
             if p.exists():
                 return p.resolve()
 
-        return (cwd / "timeline_project.json").resolve()
+        return canonical_path.resolve()
 
     def _load_or_initialize(self):
         if self.project_path and Path(self.project_path).exists():
@@ -1089,8 +1093,90 @@ class ProjectStateManager:
         self._atomic_save()
         return {"status": "ok", "deleted": deleted, "atmosphere": atm_list}
 
+    def open_project(self, project_path):
+        p = Path(project_path).resolve()
+        if not p.exists():
+            raise FileNotFoundError(f"Project file not found: {project_path}")
+        with open(p, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict) or "shots" not in data:
+            raise ValueError(f"Invalid project manifest: missing 'shots' in {project_path}")
+        self.project_path = p
+        self.state = data
+        return self.state
+
+    def save_project(self, project_path=None):
+        if project_path:
+            self.project_path = Path(project_path).resolve()
+        self._atomic_save()
+        return {
+            "status": "ok",
+            "path": str(self.project_path),
+            "project_name": self.state.get("project_name", "Sin Título"),
+            "shots_count": len(self.state.get("shots", [])),
+            "timestamp": time.time()
+        }
+
+    def new_project(self, project_name="Nuevo Proyecto", duration=60.0, fps=30.0, bpm=120.0):
+        new_state = {
+            "project_name": project_name,
+            "version": "1.0.0",
+            "currentTime": 0.0,
+            "smpte": "00:00:00:00",
+            "frame": 0,
+            "duration": float(duration),
+            "fps": float(fps),
+            "bpm": float(bpm),
+            "mode": "MODE_B",
+            "playbackState": "paused",
+            "currentBar": 1,
+            "activeShotId": 1,
+            "shots": [
+                {
+                    "id": 1,
+                    "name": "Plano 01",
+                    "title": "Plano 01 — Escena Inicial",
+                    "start_time": 0.0,
+                    "end_time": float(duration),
+                    "duration": float(duration),
+                    "section": "ESCENA 1",
+                    "singer": "instrumental",
+                    "has_singing": False,
+                    "image_path": "",
+                    "prompt": "Plano general de apertura cinematográfica.",
+                    "reference_images": [],
+                    "spatial_anchor": "Encuadre equilibrado en tercios.",
+                    "environment": "ESTADO_01",
+                    "cast": []
+                }
+            ],
+            "cast": {},
+            "media": {
+                "audio_master": "",
+                "video_preview": "",
+                "score_abc": "",
+                "subtitles_ass": "",
+                "duration_seconds": float(duration),
+                "fps": float(fps),
+                "bpm": float(bpm)
+            },
+            "atmosphere": [
+                {
+                    "id": "atm_1",
+                    "start_time": 0.0,
+                    "end_time": float(duration),
+                    "state": "ESTADO_01",
+                    "color_temp": "5500K",
+                    "prompt": "Iluminación natural balanceada."
+                }
+            ],
+            "subtitles": []
+        }
+        self.state = new_state
+        return self.state
+
 # ============================================================================
-# 5. MCP 14 Tools Schemas
+# 5. MCP 17 Tools Schemas
 # ============================================================================
 
 MCP_TOOLS = [
@@ -1269,6 +1355,40 @@ MCP_TOOLS = [
                 "atmosphere_id": {"type": "string", "description": "ID of atmosphere segment to delete"}
             }
         }
+    },
+    {
+        "name": "director_open_project",
+        "description": "Carga un proyecto completo de Timeline Director desde su archivo JSON/TLPROJ, actualizando pistas, planos, reparto, atmósfera y medios.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["project_path"],
+            "properties": {
+                "project_path": {"type": "string", "description": "Ruta absoluta al archivo project.json o .tlproj"}
+            }
+        }
+    },
+    {
+        "name": "director_save_project",
+        "description": "Guarda atómicamente el estado actual del proyecto de Timeline Director a disco.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_path": {"type": "string", "description": "Ruta destino opcional. Si se omite, guarda en la ruta del proyecto activo."}
+            }
+        }
+    },
+    {
+        "name": "director_new_project",
+        "description": "Crea un nuevo proyecto en blanco en Timeline Director con estructura inicial de pistas, plantilla de plano 01 y atmósfera limpia.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_name": {"type": "string", "description": "Nombre del nuevo proyecto"},
+                "duration": {"type": "number", "description": "Duración total en segundos (por defecto: 60.0)"},
+                "fps": {"type": "number", "description": "Fotogramas por segundo (por defecto: 30.0)"},
+                "bpm": {"type": "number", "description": "Tempo musical BPM (por defecto: 120.0)"}
+            }
+        }
     }
 ]
 
@@ -1398,6 +1518,26 @@ class MCPServer:
             elif tool_name == "director_delete_atmosphere":
                 atm_id = args.get("atmosphere_id")
                 res = self.disk.delete_atmosphere(atm_id)
+                return json.dumps(res, ensure_ascii=False), False
+
+            elif tool_name == "director_open_project":
+                path = args.get("project_path") or args.get("path")
+                if not path:
+                    raise ValueError("Missing project_path")
+                res = self.disk.open_project(path)
+                return json.dumps(res, ensure_ascii=False), False
+
+            elif tool_name == "director_save_project":
+                path = args.get("project_path") or args.get("path")
+                res = self.disk.save_project(path)
+                return json.dumps(res, ensure_ascii=False), False
+
+            elif tool_name == "director_new_project":
+                name = args.get("project_name", "Nuevo Proyecto")
+                dur = args.get("duration", 60.0)
+                fps = args.get("fps", 30.0)
+                bpm = args.get("bpm", 120.0)
+                res = self.disk.new_project(project_name=name, duration=dur, fps=fps, bpm=bpm)
                 return json.dumps(res, ensure_ascii=False), False
 
             else:
@@ -1530,7 +1670,7 @@ def main():
         manager = ProjectStateManager(project_path=args.project)
         state = manager.get_state()
         sys.stderr.write(f"✓ Project: {state.get('project_name')} with {len(state.get('shots', []))} shots\n")
-        sys.stderr.write(f"✓ 14 Tools defined: {[t['name'] for t in MCP_TOOLS]}\n")
+        sys.stderr.write(f"✓ {len(MCP_TOOLS)} Tools defined: {[t['name'] for t in MCP_TOOLS]}\n")
         sys.stderr.write("✓ Self-test passed successfully.\n")
         sys.exit(0)
 

@@ -76,6 +76,16 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getSystemInfo: () => ipcRenderer.invoke('system:get-info'),
 
   /**
+   * Project Save & Load Engine APIs
+   */
+  getInitialProject: () => ipcRenderer.invoke('project:getInitial'),
+  openProject: (filePath) => ipcRenderer.invoke('project:open', filePath),
+  saveProject: (filePath, data) => ipcRenderer.invoke('project:save', { filePath, data }),
+  saveProjectAs: (data, defaultName) => ipcRenderer.invoke('project:saveAs', { data, defaultName }),
+  getRecentProjects: () => ipcRenderer.invoke('project:getRecent'),
+  newProjectTemplate: () => ipcRenderer.invoke('project:new'),
+
+  /**
    * Convert an absolute local file path to a streaming media-file:// URL.
    * @param {string} absolutePath
    * @returns {string}

@@ -86,6 +86,8 @@ function createRpcSession(args = []) {
 (async () => {
   const projectFile = path.join(projectRoot, 'timeline_project.json');
   const projectBackup = fs.existsSync(projectFile) ? fs.readFileSync(projectFile, 'utf8') : null;
+  const canonicalFile = '/home/twinber/Nova/iaLabs/timeline_projects/05-Awaken-The-Lyre/project.json';
+  const canonicalBackup = fs.existsSync(canonicalFile) ? fs.readFileSync(canonicalFile, 'utf8') : null;
   try {
     // ========================================================================
     // Suite 1: Python MCP Server Files & Syntax
@@ -111,7 +113,7 @@ function createRpcSession(args = []) {
     // Test --test flag
     const testFlagCheck = spawnSync('python3', [serverScript, '--test'], { encoding: 'utf8' });
     assert.strictEqual(testFlagCheck.status, 0, `server.py --test failed: ${testFlagCheck.stderr}`);
-    assert.ok(testFlagCheck.stderr.includes('14 Tools defined'), 'server.py --test must output diagnostics');
+    assert.ok(testFlagCheck.stderr.includes('Tools defined'), 'server.py --test must output diagnostics');
 
     console.log('✓ server.py and test_client.py verified with clean Python 3 compilation and diagnostics.');
 
@@ -134,7 +136,7 @@ function createRpcSession(args = []) {
     assert.strictEqual(listRes.jsonrpc, '2.0');
     const tools = listRes.result.tools;
     assert.ok(Array.isArray(tools), 'tools must be an array');
-    assert.strictEqual(tools.length, 14, 'Must expose exactly 14 MCP tools');
+    assert.strictEqual(tools.length, 17, 'Must expose exactly 17 MCP tools');
 
     const expectedTools = [
       'director_get_state',
@@ -150,7 +152,10 @@ function createRpcSession(args = []) {
       'director_get_atmosphere',
       'director_update_atmosphere',
       'director_split_atmosphere',
-      'director_delete_atmosphere'
+      'director_delete_atmosphere',
+      'director_open_project',
+      'director_save_project',
+      'director_new_project'
     ];
 
     const foundNames = tools.map(t => t.name);
@@ -161,7 +166,7 @@ function createRpcSession(args = []) {
       assert.strictEqual(t.inputSchema.type, 'object', `Tool ${exp} inputSchema must be type object`);
     }
 
-    console.log('✓ Handshake initialize and tools/list returned exactly 14 tools with full schemas.');
+    console.log('✓ Handshake initialize and tools/list returned exactly 17 tools with full schemas.');
 
     // ========================================================================
     // Suite 3: All 10 MCP Tools Execution
@@ -352,8 +357,42 @@ function createRpcSession(args = []) {
     const delAtmData = JSON.parse(delAtmRes.result.content[0].text);
     assert.ok(!delAtmData.atmosphere.some(a => a.id === createdAtmId));
 
+    // Tool 15: director_save_project
+    const tmpSavePath = path.join(projectRoot, 'tests', 'fixtures', 'test_save_project.json');
+    fs.mkdirSync(path.dirname(tmpSavePath), { recursive: true });
+    const saveRes = await session.call('tools/call', {
+      name: 'director_save_project',
+      arguments: { project_path: tmpSavePath }
+    });
+    assert.strictEqual(saveRes.result.isError, false);
+    const saveData = JSON.parse(saveRes.result.content[0].text);
+    assert.strictEqual(saveData.status, 'ok');
+    assert.ok(fs.existsSync(tmpSavePath), 'Project file must be saved to disk');
+
+    // Tool 16: director_open_project
+    const openRes = await session.call('tools/call', {
+      name: 'director_open_project',
+      arguments: { project_path: tmpSavePath }
+    });
+    assert.strictEqual(openRes.result.isError, false);
+    const openData = JSON.parse(openRes.result.content[0].text);
+    assert.strictEqual(openData.project_name, saveData.project_name);
+    try { fs.unlinkSync(tmpSavePath); } catch (_) {}
+
+    // Tool 17: director_new_project
+    const newProjRes = await session.call('tools/call', {
+      name: 'director_new_project',
+      arguments: { project_name: 'Proyecto Test MCP', duration: 45.0, bpm: 110.0 }
+    });
+    assert.strictEqual(newProjRes.result.isError, false);
+    const newProjData = JSON.parse(newProjRes.result.content[0].text);
+    assert.strictEqual(newProjData.project_name, 'Proyecto Test MCP');
+    assert.strictEqual(newProjData.duration, 45.0);
+    assert.strictEqual(newProjData.bpm, 110.0);
+    assert.strictEqual(newProjData.shots.length, 1);
+
     session.close();
-    console.log('✓ All 14 MCP tools executed successfully over stdio with verified payloads.');
+    console.log('✓ All 17 MCP tools executed successfully over stdio with verified payloads.');
 
     // ========================================================================
     // Suite 4: Offline Disk Fallback & Boundary Error Handling
@@ -502,7 +541,7 @@ function createRpcSession(args = []) {
       encoding: 'utf8'
     });
     assert.strictEqual(clientRun.status, 0, `mcp_server/test_client.py failed: ${clientRun.stderr}`);
-    assert.ok(clientRun.stdout.includes('ALL 21 MCP CLIENT VERIFICATION TESTS PASSED'), 'test_client.py must pass all 21 tests');
+    assert.ok(clientRun.stdout.includes('ALL 24 MCP CLIENT VERIFICATION TESTS PASSED'), 'test_client.py must pass all 24 tests');
     console.log('✓ python3 mcp_server/test_client.py passed all 21 tests cleanly.');
 
     console.log('\n====================================================');
@@ -514,6 +553,9 @@ function createRpcSession(args = []) {
   } finally {
     if (projectBackup && fs.existsSync(projectFile)) {
       fs.writeFileSync(projectFile, projectBackup, 'utf8');
+    }
+    if (canonicalBackup && fs.existsSync(canonicalFile)) {
+      fs.writeFileSync(canonicalFile, canonicalBackup, 'utf8');
     }
   }
 })();

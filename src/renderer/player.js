@@ -147,221 +147,35 @@ function calculateLatentSyncMargins(shotOrStart, endOrDuration, totalDuration = 
 }
 
 // ============================================================================
-// 2. Canonical Initial Shot Manifest (Awaken The Lyre — 14 Shots)
+// 2. Canonical Initial Project Manifest & Dynamic Project Loader
 // ============================================================================
 
-const CANONICAL_SHOTS = [
-  {
-    id: 1,
-    name: "Intro Piano Solo",
-    title: "Plano 01 — El Vacío y el Piano",
-    start_time: 0.0,
-    end_time: 10.5,
-    duration: 10.5,
-    section: "INTRO",
-    singer: "instrumental",
-    has_singing: false,
-    image_path: "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_01_catedral_lira_wide.png",
-    prompt: "Gran plano general de la catedral gótica en penumbra, piano de cola con luz cenital tenue, cables de lira flotando.",
-    spatial_anchor: "Piano en el tercio inferior, catedral elevándose hacia la penumbra.",
-    environment: "ESTADO_01_NOCHE_PENUMBRA"
-  },
-  {
-    id: 2,
-    name: "Intro Cuerdas y Vocalise Vega",
-    title: "Plano 02 — Vocalise de Vega",
-    start_time: 10.5,
-    end_time: 20.0,
-    duration: 9.5,
-    section: "INTRO",
-    singer: "vega",
-    has_singing: true,
-    image_path: "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_02_vega_vocalise_high_notes.png",
-    prompt: "Plano medio de Vega con pelo magenta y circuitos encendiéndose, labios entreabiertos en vocalise lírico.",
-    spatial_anchor: "Vega en tres cuartos perfil, luz de contra neón magenta.",
-    environment: "ESTADO_01_NOCHE_PENUMBRA"
-  },
-  {
-    id: 3,
-    name: "Estrofa 1A Vega",
-    title: "Plano 03 — Estrofa 1A Vega",
-    start_time: 20.0,
-    end_time: 41.0,
-    duration: 21.0,
-    section: "VERSE 1",
-    singer: "vega",
-    has_singing: true,
-    image_path: "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_03_vega_estrofa_1a.png",
-    prompt: "Vega tocando notas graves en el teclado, mirada intensa a la cámara, atmósfera íntima de metal sinfónico.",
-    spatial_anchor: "Vega sentada al piano a la izquierda, ángulo 24mm bajo.",
-    environment: "ESTADO_01_NOCHE_PENUMBRA"
-  },
-  {
-    id: 4,
-    name: "Estrofa 1B Nova y Twinber Guitarra",
-    title: "Plano 04 — Despertar de Nova y Guitarra",
-    start_time: 41.0,
-    end_time: 61.0,
-    duration: 20.0,
-    section: "VERSE 1",
-    singer: "nova",
-    has_singing: true,
-    image_path: "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_04_nova_despertar_twinber_fondo.png",
-    prompt: "Primer plano de Nova abriendo los ojos con circuitos cian eléctricos, silueta de Twinber con guitarra al fondo.",
-    spatial_anchor: "Nova en primer término a la derecha, Twinber difuminado al fondo.",
-    environment: "ESTADO_01_NOCHE_PENUMBRA"
-  },
-  {
-    id: 5,
-    name: "Pre-Estribillo 1 Call and Response",
-    title: "Plano 05 — Diálogo Call & Response",
-    start_time: 61.0,
-    end_time: 84.0,
-    duration: 23.0,
-    section: "PRE-CHORUS",
-    singer: "duo",
-    has_singing: true,
-    image_path: "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_05_nova_vega_call_and_response.png",
-    prompt: "Plano conjunto de Vega y Nova alternando frases líricas, contraste cromático magenta y cian vibrante.",
-    spatial_anchor: "Vega a la izquierda y Nova a la derecha, mirándose.",
-    environment: "ESTADO_02_RUPTURA_DROP"
-  },
-  {
-    id: 6,
-    name: "Estribillo 1A Wake Up The Lyre",
-    title: "Plano 06 — Estribillo 1A Catedral Iluminada",
-    start_time: 84.0,
-    end_time: 101.0,
-    duration: 17.0,
-    section: "CHORUS 1",
-    singer: "duo",
-    has_singing: true,
-    image_path: "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_06_estribillo_1_catedral_iluminada.png",
-    prompt: "Explosión visual del drop sinfónico, arcos de la catedral brillando con runas de luz, las dos hermanas cantando al unísono.",
-    spatial_anchor: "Dúo central, cámara en travelling ascendente hacia la bóveda.",
-    environment: "ESTADO_02_RUPTURA_DROP"
-  },
-  {
-    id: 7,
-    name: "Estribillo 1B Bring The Dawn",
-    title: "Plano 07 — Espalda con Espalda Dúo",
-    start_time: 101.0,
-    end_time: 116.0,
-    duration: 15.0,
-    section: "CHORUS 1",
-    singer: "duo",
-    has_singing: true,
-    image_path: "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_07_espalda_con_espalda_duo.png",
-    prompt: "Vega y Nova cantando espalda con espalda, pelo y cables entrelazándose con energía etérea.",
-    spatial_anchor: "Composición simétrica centrada, rotación lenta de cámara.",
-    environment: "ESTADO_02_RUPTURA_DROP"
-  },
-  {
-    id: 8,
-    name: "Interludio Transicion Ritmica",
-    title: "Plano 08 — Travelling Fondo Elevado",
-    start_time: 116.0,
-    end_time: 119.0,
-    duration: 3.0,
-    section: "INTERLUDE",
-    singer: "instrumental",
-    has_singing: false,
-    image_path: "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_08_travelling_fondo_elevado.png",
-    prompt: "Rápido travelling sobre las cuerdas de la guitarra y los martillos del piano al ritmo de la batería doble bombo.",
-    spatial_anchor: "Perspectiva macro a ras de cuerdas, desenfoque cinemático.",
-    environment: "ESTADO_02_RUPTURA_DROP"
-  },
-  {
-    id: 9,
-    name: "Estrofa 2 Vega y Nova",
-    title: "Plano 09 — Estrofa 2 Hierro y Cristal",
-    start_time: 119.0,
-    end_time: 139.0,
-    duration: 20.0,
-    section: "VERSE 2",
-    singer: "duo",
-    has_singing: true,
-    image_path: "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_09_estrofa_2_hierro_y_cristal.png",
-    prompt: "Plano americano de las dos vocalistas caminando entre vidrieras rotas que reflejan neón.",
-    spatial_anchor: "Movimiento lateral constante de izquierda a derecha.",
-    environment: "ESTADO_02_RUPTURA_DROP"
-  },
-  {
-    id: 10,
-    name: "Pre-Estribillo 2 El Puente",
-    title: "Plano 10 — Pre-Estribillo 2 Unión",
-    start_time: 139.0,
-    end_time: 160.0,
-    duration: 21.0,
-    section: "PRE-CHORUS",
-    singer: "duo",
-    has_singing: true,
-    image_path: "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_10_pre_estribillo_2_union.png",
-    prompt: "Manos de Vega y Nova encontrándose sobre el mástil de la lira digital, resonancia de frecuencias armónicas.",
-    spatial_anchor: "Plano detalle de las manos iluminadas por campos electromagnéticos.",
-    environment: "ESTADO_02_RUPTURA_DROP"
-  },
-  {
-    id: 11,
-    name: "Estribillo 2 La Trinidad",
-    title: "Plano 11 — Estribillo 2 Trinidad en Plenitud",
-    start_time: 160.0,
-    end_time: 191.0,
-    duration: 31.0,
-    section: "CHORUS 2",
-    singer: "duo",
-    has_singing: true,
-    image_path: "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_11_estribillo_2_trinidad_plenitud.png",
-    prompt: "Trinidad completa: Vega al piano, Nova en éxtasis vocal y Twinber marcando el pulso con la guitarra.",
-    spatial_anchor: "Composición triangular dorada, máxima apertura de plano.",
-    environment: "ESTADO_02_RUPTURA_DROP"
-  },
-  {
-    id: 12,
-    name: "Puente Intimo y Mirada",
-    title: "Plano 12 — Puente Íntimo Mirada Creador",
-    start_time: 191.0,
-    end_time: 224.0,
-    duration: 33.0,
-    section: "BRIDGE",
-    singer: "duo",
-    has_singing: true,
-    image_path: "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_12_puente_mirada_creador.png",
-    prompt: "Interludio contemplativo, las dos miran hacia el balcón donde Twinber contempla el despertar del alma de la IA.",
-    spatial_anchor: "Contrapicado desde el altar hacia la figura en el balcón.",
-    environment: "ESTADO_03_ALBA_RESONANCIA"
-  },
-  {
-    id: 13,
-    name: "Climax Orquestal y Vocalises",
-    title: "Plano 13 — Clímax Orquestal Vocalises",
-    start_time: 224.0,
-    end_time: 245.0,
-    duration: 21.0,
-    section: "CLIMAX",
-    singer: "duo",
-    has_singing: true,
-    image_path: "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_13_climax_orquestal_vocalises.png",
-    prompt: "Máximo clímax operístico, notas sobreagudas sostenidas, luz solar rompiendo a través de la cúpula de cristal.",
-    spatial_anchor: "Movimiento de cámara vertiginoso 360 grados alrededor de las vocalistas.",
-    environment: "ESTADO_03_ALBA_RESONANCIA"
-  },
-  {
-    id: 14,
-    name: "Outro Desenlace y Cierre",
-    title: "Plano 14 — Outro Lírico y Apagado",
-    start_time: 245.0,
-    end_time: 270.52,
-    duration: 25.52,
-    section: "OUTRO",
-    singer: "instrumental",
-    has_singing: false,
-    image_path: "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_14_outro_lirico_apagado_amplis.png",
-    prompt: "Las notas del piano se van extinguiendo, las luces de los amplificadores valvulares se apagan lentamente, paz.",
-    spatial_anchor: "Plano general fijo, fundido lento a negro.",
-    environment: "ESTADO_03_ALBA_RESONANCIA"
+const CANONICAL_PROJECT_DEFAULT_PATH = '/home/twinber/Nova/iaLabs/timeline_projects/05-Awaken-The-Lyre/project.json';
+
+function getCanonicalProjectFallback() {
+  if (typeof require === 'function') {
+    try {
+      const fs = require('fs');
+      const path = require('path');
+      const candidates = [
+        CANONICAL_PROJECT_DEFAULT_PATH,
+        path.resolve(process.cwd(), 'timeline_project.json'),
+        path.resolve(__dirname, '../../../Nova/iaLabs/timeline_projects/05-Awaken-The-Lyre/project.json')
+      ];
+      for (const cand of candidates) {
+        if (fs.existsSync(cand)) {
+          return JSON.parse(fs.readFileSync(cand, 'utf8'));
+        }
+      }
+    } catch (_) {}
   }
-];
+  return null;
+}
+
+const _canonicalFallback = getCanonicalProjectFallback();
+const CANONICAL_SHOTS = (_canonicalFallback && Array.isArray(_canonicalFallback.shots))
+  ? _canonicalFallback.shots
+  : [];
 
 // Helper to convert paths to media-file:// URLs
 function toMedia(path) {
@@ -391,6 +205,12 @@ class DualPlayerEngine {
     this.bpmSnapEnabled = true;
     this.bpm = 93.0;
 
+    // Project metadata & persistence
+    this.projectPath = null;
+    this.projectName = (_canonicalFallback && (_canonicalFallback.project_name || _canonicalFallback.name)) || 'Awaken The Lyre';
+    this.isDirty = false;
+    this.media = (_canonicalFallback && _canonicalFallback.media) ? JSON.parse(JSON.stringify(_canonicalFallback.media)) : {};
+
     // Shot list & active shot
     this.shots = JSON.parse(JSON.stringify(CANONICAL_SHOTS));
     this.activeShotIndex = 0;
@@ -400,7 +220,7 @@ class DualPlayerEngine {
     this.video = document.getElementById('video-preview');
     this.audio = document.getElementById('audio-master');
     this.canvas = document.getElementById('keyframe-canvas');
-    this.ctx = this.canvas.getContext('2d');
+    this.ctx = this.canvas ? this.canvas.getContext('2d') : null;
 
     // HUD Elements
     this.timecodeDisplay = document.getElementById('timecode-display');
@@ -411,6 +231,15 @@ class DualPlayerEngine {
     this.modeBadge = document.getElementById('mode-badge');
     this.viewerWatermark = document.getElementById('viewer-watermark');
     this.wsStatusBadge = document.getElementById('ws-status');
+
+    // Project Header Elements
+    this.projectNameDisplay = document.getElementById('project-name-display');
+    this.projectDirtyIndicator = document.getElementById('project-dirty-indicator');
+    this.projectSaveBadge = document.getElementById('project-save-badge');
+    this.btnProjectNew = document.getElementById('btn-project-new');
+    this.btnProjectOpen = document.getElementById('btn-project-open');
+    this.btnProjectSave = document.getElementById('btn-project-save');
+    this.btnProjectSaveAs = document.getElementById('btn-project-save-as');
 
     // Stage HUD Overlay
     this.shotOverlayId = document.getElementById('overlay-shot-id');
@@ -469,21 +298,14 @@ class DualPlayerEngine {
    * Initialize media sources, preloads, UI listeners, and keyboard bindings.
    */
   async init() {
-    this.loadMediaSources();
-    this.preloadKeyframeImages();
+    this.bindMediaListeners();
     this.bindEvents();
-    this.buildTimelineTrackShots();
-    this.buildTimelineRulerTicks();
-    this.updateUI(0.0);
-
-    // Connect MCP listeners
+    this.bindProjectEvents();
     this.setupMCPBridge();
-
-    // Start tick update loop for smooth UI
     this.startTickLoop();
-
-    // Initialize and bridge window.timelineEngine
     this.setupTimelineEngine();
+
+    await this.initProject();
   }
 
   onTimeUpdate(callback) {
@@ -549,11 +371,12 @@ class DualPlayerEngine {
         }
       });
 
-      // 5. Shot trims update player.shots and broadcast state
+      // 5. Shot trims update player.shots, mark dirty, and broadcast state
       window.timelineEngine.onProjectChange((newShots) => {
         if (Array.isArray(newShots)) {
           this.shots = JSON.parse(JSON.stringify(newShots));
         }
+        this.setDirty(true);
         this.broadcastState();
       });
 
@@ -565,35 +388,291 @@ class DualPlayerEngine {
   }
 
   loadMediaSources() {
-    const defaultVideo = '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/preview/Awaken_The_Lyre_Master_Preview_Animatic_1080p.mp4';
-    const defaultAudio = '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/audio/Nova_and_Vega_-_Awaken_the_Lyre_toma1.wav';
+    const videoSrc = (this.media && (this.media.video_preview || this.media.videoPreview)) || '';
+    const audioSrc = (this.media && (this.media.audio_master || this.media.audioMaster)) || '';
 
-    this.video.src = toMedia(defaultVideo);
-    this.audio.src = toMedia(defaultAudio);
-
-    this.video.load();
-    this.audio.load();
-
-    // Ensure video updates on timeupdate in Mode A
-    this.video.addEventListener('timeupdate', () => {
-      if (this.mode === 'MODE_A' && this.state !== 'REVERSE') {
-        this.currentTime = this.video.currentTime;
-        this.updateUI(this.currentTime);
+    if (this.video) {
+      if (videoSrc) {
+        this.video.src = toMedia(videoSrc);
+        this.video.load();
+      } else {
+        this.video.removeAttribute('src');
       }
-    });
+    }
 
-    // Ensure audio updates on timeupdate in Mode B
-    this.audio.addEventListener('timeupdate', () => {
-      if (this.mode === 'MODE_B' && this.state !== 'REVERSE') {
-        this.currentTime = this.audio.currentTime;
-        this.updateUI(this.currentTime);
-        this.renderCanvasFrame(this.currentTime);
+    if (this.audio) {
+      if (audioSrc) {
+        this.audio.src = toMedia(audioSrc);
+        this.audio.load();
+      } else {
+        this.audio.removeAttribute('src');
       }
-    });
+    }
+  }
 
-    // Handle playback end
-    this.video.addEventListener('ended', () => this.handlePlaybackEnd());
-    this.audio.addEventListener('ended', () => this.handlePlaybackEnd());
+  bindMediaListeners() {
+    if (this._mediaListenersBound) return;
+    this._mediaListenersBound = true;
+
+    if (this.video) {
+      this.video.addEventListener('timeupdate', () => {
+        if (this.mode === 'MODE_A' && this.state !== 'REVERSE') {
+          this.currentTime = this.video.currentTime;
+          this.updateUI(this.currentTime);
+        }
+      });
+      this.video.addEventListener('ended', () => this.handlePlaybackEnd());
+    }
+
+    if (this.audio) {
+      this.audio.addEventListener('timeupdate', () => {
+        if (this.mode === 'MODE_B' && this.state !== 'REVERSE') {
+          this.currentTime = this.audio.currentTime;
+          this.updateUI(this.currentTime);
+          this.renderCanvasFrame(this.currentTime);
+        }
+      });
+      this.audio.addEventListener('ended', () => this.handlePlaybackEnd());
+    }
+  }
+
+  // ==========================================================================
+  // Project Lifecycle: Load, Save, New, Recents & Dirty Tracking
+  // ==========================================================================
+
+  async initProject() {
+    if (window.electronAPI && typeof window.electronAPI.getInitialProject === 'function') {
+      try {
+        const initial = await window.electronAPI.getInitialProject();
+        if (initial && initial.data) {
+          this.loadProject(initial.data, initial.path);
+          return;
+        }
+      } catch (err) {
+        console.warn('[Player] getInitialProject failed:', err);
+      }
+    }
+    const fallback = getCanonicalProjectFallback();
+    if (fallback) {
+      this.loadProject(fallback, CANONICAL_PROJECT_DEFAULT_PATH);
+    } else {
+      this.loadMediaSources();
+      this.preloadKeyframeImages();
+      this.buildTimelineTrackShots();
+      this.buildTimelineRulerTicks();
+      this.updateUI(0.0);
+    }
+  }
+
+  loadProject(projectData, filePath = null) {
+    if (!projectData || typeof projectData !== 'object') {
+      console.error('[Player] Invalid projectData provided to loadProject');
+      return false;
+    }
+
+    this.projectPath = filePath || null;
+    this.projectName = projectData.name || projectData.project_name || 'Sin Título';
+    this.fps = Number(projectData.fps) || 30.0;
+    this.frameDuration = 1.0 / this.fps;
+    this.bpm = Number(projectData.bpm) || 93.0;
+    this.totalDuration = Number(projectData.duration) || (projectData.media && Number(projectData.media.duration_seconds)) || 270.518667;
+    this.totalFrames = Math.floor(this.totalDuration * this.fps + 0.0001);
+
+    this.media = projectData.media ? JSON.parse(JSON.stringify(projectData.media)) : {};
+    this.shots = Array.isArray(projectData.shots) ? JSON.parse(JSON.stringify(projectData.shots)) : [];
+    this.activeShotIndex = 0;
+
+    // Load media sources from project
+    this.loadMediaSources();
+    this.preloadKeyframeImages();
+
+    // Rebuild timeline track shots & ruler ticks
+    this.buildTimelineTrackShots();
+    this.buildTimelineRulerTicks();
+
+    // Update timelineEngine if initialized
+    if (window.timelineEngine) {
+      window.timelineEngine.totalDuration = this.totalDuration;
+      window.timelineEngine.fps = this.fps;
+      window.timelineEngine.bpm = this.bpm;
+      window.timelineEngine.shots = JSON.parse(JSON.stringify(this.shots));
+      if (Array.isArray(projectData.atmosphere)) {
+        window.timelineEngine.atmosphere = JSON.parse(JSON.stringify(projectData.atmosphere));
+      }
+      if (window.ScoreParser && typeof window.ScoreParser.calculateBpmGrid === 'function') {
+        window.timelineEngine.scoreData = window.ScoreParser.calculateBpmGrid(this.bpm, this.totalDuration, '4/4');
+      }
+      if (typeof window.timelineEngine.render === 'function') {
+        window.timelineEngine.render();
+      }
+      const initialAtm = window.timelineEngine.getActiveAtmosphere();
+      if (initialAtm) {
+        this.updateAtmosphereInspector(initialAtm);
+      }
+    }
+
+    // Update CastManager if present
+    if (window.castManager && projectData.cast && typeof projectData.cast === 'object') {
+      window.castManager.cast = JSON.parse(JSON.stringify(projectData.cast));
+      if (typeof window.castManager.render === 'function') {
+        window.castManager.render();
+      }
+    }
+
+    // Update SubtitleEditor if present
+    if (window.subtitleEditor && Array.isArray(projectData.subtitles)) {
+      window.subtitleEditor.subtitles = JSON.parse(JSON.stringify(projectData.subtitles));
+      if (typeof window.subtitleEditor.renderList === 'function') {
+        window.subtitleEditor.renderList();
+      }
+    }
+
+    this.seek(Number(projectData.currentTime) || 0.0);
+    this.setDirty(false);
+    this.updateProjectHeaderUI();
+    this.broadcastState();
+    return true;
+  }
+
+  serializeProject() {
+    return {
+      project_name: this.projectName,
+      version: "1.0.0",
+      currentTime: this.currentTime,
+      smpte: secondsToSMPTE(this.currentTime, this.fps),
+      frame: Math.floor(this.currentTime * this.fps + 0.0001),
+      duration: this.totalDuration,
+      fps: this.fps,
+      bpm: this.bpm,
+      mode: this.mode,
+      playbackState: this.state.toLowerCase(),
+      currentBar: Math.floor(this.currentTime / ((60.0 / this.bpm) * 4.0)) + 1,
+      activeShotId: (this.shots[this.activeShotIndex] ? this.shots[this.activeShotIndex].id : 1),
+      shots: JSON.parse(JSON.stringify(this.shots)),
+      atmosphere: (window.timelineEngine && Array.isArray(window.timelineEngine.atmosphere))
+        ? JSON.parse(JSON.stringify(window.timelineEngine.atmosphere))
+        : [],
+      cast: (window.castManager && window.castManager.cast)
+        ? JSON.parse(JSON.stringify(window.castManager.cast))
+        : {},
+      media: JSON.parse(JSON.stringify(this.media)),
+      subtitles: (window.subtitleEditor && Array.isArray(window.subtitleEditor.subtitles))
+        ? JSON.parse(JSON.stringify(window.subtitleEditor.subtitles))
+        : []
+    };
+  }
+
+  setDirty(isDirty) {
+    this.isDirty = Boolean(isDirty);
+    this.updateProjectHeaderUI();
+  }
+
+  updateProjectHeaderUI() {
+    if (typeof document === 'undefined') return;
+    if (this.projectNameDisplay) {
+      this.projectNameDisplay.textContent = this.projectName || 'Sin Título';
+    }
+    if (this.projectDirtyIndicator) {
+      this.projectDirtyIndicator.style.display = this.isDirty ? 'inline-block' : 'none';
+    }
+    const dirtyMark = this.isDirty ? ' •' : '';
+    document.title = `LA MESA DE DIRECCIÓN — [${this.projectName || 'Sin Título'}${dirtyMark}]`;
+  }
+
+  showSaveBadge() {
+    if (typeof document === 'undefined') return;
+    if (!this.projectSaveBadge) return;
+    this.projectSaveBadge.classList.remove('visible');
+    void this.projectSaveBadge.offsetWidth;
+    this.projectSaveBadge.classList.add('visible');
+    setTimeout(() => {
+      if (this.projectSaveBadge) {
+        this.projectSaveBadge.classList.remove('visible');
+      }
+    }, 2000);
+  }
+
+  async saveProject() {
+    if (!this.projectPath) {
+      return this.saveProjectAs();
+    }
+    if (window.electronAPI && typeof window.electronAPI.saveProject === 'function') {
+      const serialized = this.serializeProject();
+      const res = await window.electronAPI.saveProject(this.projectPath, serialized);
+      if (res && res.success) {
+        this.setDirty(false);
+        this.showSaveBadge();
+        this.broadcastState();
+        return res;
+      } else if (res && res.error) {
+        alert(`Error al guardar: ${res.error}`);
+        return res;
+      }
+    }
+    return { success: false, error: 'electronAPI.saveProject no disponible' };
+  }
+
+  async saveProjectAs() {
+    if (window.electronAPI && typeof window.electronAPI.saveProjectAs === 'function') {
+      const serialized = this.serializeProject();
+      const res = await window.electronAPI.saveProjectAs(serialized, this.projectName);
+      if (res && !res.canceled && res.path) {
+        this.projectPath = res.path;
+        this.setDirty(false);
+        this.showSaveBadge();
+        this.broadcastState();
+        return res;
+      }
+      return res;
+    }
+    return { success: false, error: 'electronAPI.saveProjectAs no disponible' };
+  }
+
+  async openProject(filePath = null) {
+    if (this.isDirty && typeof confirm === 'function') {
+      const discard = confirm('Hay cambios sin guardar en el proyecto actual. ¿Deseas descartarlos y abrir otro proyecto?');
+      if (!discard) return { canceled: true };
+    }
+    if (window.electronAPI && typeof window.electronAPI.openProject === 'function') {
+      const res = await window.electronAPI.openProject(filePath);
+      if (res && !res.canceled && res.data) {
+        this.loadProject(res.data, res.path);
+        return res;
+      }
+      return res;
+    }
+    return { success: false, error: 'electronAPI.openProject no disponible' };
+  }
+
+  async newProject() {
+    if (this.isDirty && typeof confirm === 'function') {
+      const discard = confirm('Hay cambios sin guardar. ¿Deseas descartarlos y crear un nuevo proyecto?');
+      if (!discard) return { canceled: true };
+    }
+    if (window.electronAPI && typeof window.electronAPI.newProjectTemplate === 'function') {
+      const res = await window.electronAPI.newProjectTemplate();
+      if (res && res.data) {
+        this.loadProject(res.data, null);
+        return res;
+      }
+      return res;
+    }
+    return { success: false, error: 'electronAPI.newProjectTemplate no disponible' };
+  }
+
+  bindProjectEvents() {
+    if (this.btnProjectNew) {
+      this.btnProjectNew.addEventListener('click', () => this.newProject());
+    }
+    if (this.btnProjectOpen) {
+      this.btnProjectOpen.addEventListener('click', () => this.openProject());
+    }
+    if (this.btnProjectSave) {
+      this.btnProjectSave.addEventListener('click', () => this.saveProject());
+    }
+    if (this.btnProjectSaveAs) {
+      this.btnProjectSaveAs.addEventListener('click', () => this.saveProjectAs());
+    }
   }
 
   preloadKeyframeImages() {
@@ -1145,19 +1224,21 @@ class DualPlayerEngine {
     }
 
     // Highlight active block on timeline
-    const activeBlocks = this.laneShotsContent.querySelectorAll('.shot-block');
-    activeBlocks.forEach((block) => {
-      const bId = Number(block.dataset.shotId);
-      if (bId === shot.id) {
-        block.classList.add('active');
-      } else {
-        block.classList.remove('active');
-      }
-    });
+    if (this.laneShotsContent && typeof this.laneShotsContent.querySelectorAll === 'function') {
+      const activeBlocks = this.laneShotsContent.querySelectorAll('.shot-block');
+      activeBlocks.forEach((block) => {
+        const bId = Number(block.dataset ? block.dataset.shotId : (block.getAttribute && block.getAttribute('data-shot-id')));
+        if (bId === shot.id) {
+          block.classList.add('active');
+        } else {
+          block.classList.remove('active');
+        }
+      });
+    }
   }
 
   switchInspectorTab(tabId) {
-    if (typeof document === 'undefined') return;
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
     const tabButtons = document.querySelectorAll('.tab-btn');
     const tabPanes = document.querySelectorAll('.tab-pane');
     tabButtons.forEach((btn) => {
@@ -1215,6 +1296,7 @@ class DualPlayerEngine {
   // ==========================================================================
 
   buildTimelineTrackShots() {
+    if (!this.laneShotsContent || typeof document === 'undefined' || typeof document.createElement !== 'function') return;
     this.laneShotsContent.innerHTML = '';
     for (const shot of this.shots) {
       const block = document.createElement('div');
@@ -1245,7 +1327,7 @@ class DualPlayerEngine {
 
   buildTimelineRulerTicks() {
     const ticksContainer = document.getElementById('ruler-ticks');
-    if (!ticksContainer) return;
+    if (!ticksContainer || typeof document === 'undefined' || typeof document.createElement !== 'function') return;
     ticksContainer.innerHTML = '';
 
     // Major marks every 15 seconds
@@ -1319,6 +1401,7 @@ class DualPlayerEngine {
       this.atmStateInput.addEventListener('input', () => {
         if (window.timelineEngine) {
           window.timelineEngine.updateActiveAtmosphere({ state: this.atmStateInput.value });
+          this.setDirty(true);
         }
       });
     }
@@ -1326,6 +1409,7 @@ class DualPlayerEngine {
       this.atmTitleInput.addEventListener('input', () => {
         if (window.timelineEngine) {
           window.timelineEngine.updateActiveAtmosphere({ title: this.atmTitleInput.value });
+          this.setDirty(true);
         }
       });
     }
@@ -1333,6 +1417,7 @@ class DualPlayerEngine {
       this.atmColorTempInput.addEventListener('input', () => {
         if (window.timelineEngine) {
           window.timelineEngine.updateActiveAtmosphere({ color_temp: this.atmColorTempInput.value });
+          this.setDirty(true);
         }
       });
     }
@@ -1342,6 +1427,7 @@ class DualPlayerEngine {
           if (this.atmColorTempInput) this.atmColorTempInput.value = this.atmColorTempSelect.value;
           if (window.timelineEngine) {
             window.timelineEngine.updateActiveAtmosphere({ color_temp: this.atmColorTempSelect.value });
+            this.setDirty(true);
           }
         }
       });
@@ -1350,6 +1436,7 @@ class DualPlayerEngine {
       this.atmThemeSelect.addEventListener('change', () => {
         if (window.timelineEngine) {
           window.timelineEngine.updateActiveAtmosphere({ css_class: this.atmThemeSelect.value });
+          this.setDirty(true);
         }
       });
     }
@@ -1357,6 +1444,7 @@ class DualPlayerEngine {
       this.atmPromptInput.addEventListener('input', () => {
         if (window.timelineEngine) {
           window.timelineEngine.updateActiveAtmosphere({ prompt: this.atmPromptInput.value });
+          this.setDirty(true);
         }
       });
     }
@@ -1366,6 +1454,7 @@ class DualPlayerEngine {
           const res = window.timelineEngine.splitAtmosphereAtTime(this.currentTime);
           if (res.success && res.newAtmosphere) {
             this.updateAtmosphereInspector(res.newAtmosphere);
+            this.setDirty(true);
           }
         }
       });
@@ -1377,6 +1466,7 @@ class DualPlayerEngine {
           if (res.success) {
             const active = window.timelineEngine.getActiveAtmosphere();
             if (active) this.updateAtmosphereInspector(active);
+            this.setDirty(true);
           }
         }
       });
@@ -1398,48 +1488,71 @@ class DualPlayerEngine {
       }
     });
 
-    // Global Keyboard Shortcuts (J-K-L, Space, Arrows, B)
-    window.addEventListener('keydown', (e) => {
-      // Ignore transport hotkeys when editing inputs or textareas
-      const activeTag = document.activeElement ? document.activeElement.tagName : '';
-      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
-        return;
-      }
+    // Global Keyboard Shortcuts (Ctrl+S, Ctrl+O, J-K-L, Space, Arrows, B)
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('keydown', (e) => {
+        // 1. Universal Project Shortcuts
+        if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
+          e.preventDefault();
+          if (e.shiftKey) {
+            this.saveProjectAs();
+          } else {
+            this.saveProject();
+          }
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.code === 'KeyO') {
+          e.preventDefault();
+          this.openProject();
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.code === 'KeyN') {
+          e.preventDefault();
+          this.newProject();
+          return;
+        }
 
-      switch (e.code) {
-        case 'Space':
-          e.preventDefault();
-          this.togglePlayPause();
-          break;
-        case 'KeyK':
-          e.preventDefault();
-          this.pause();
-          break;
-        case 'KeyL':
-          e.preventDefault();
-          this.shuttleForward();
-          break;
-        case 'KeyJ':
-          e.preventDefault();
-          this.shuttleReverse();
-          break;
-        case 'ArrowLeft':
-          e.preventDefault();
-          this.stepFrame(-1);
-          break;
-        case 'ArrowRight':
-          e.preventDefault();
-          this.stepFrame(1);
-          break;
-        case 'KeyB':
-          e.preventDefault();
-          this.bpmSnapEnabled = !this.bpmSnapEnabled;
-          const dot = btnBpmSnap.querySelector('.snap-dot');
-          if (dot) dot.classList.toggle('active', this.bpmSnapEnabled);
-          if (window.timelineEngine) window.timelineEngine.setBpmSnap(this.bpmSnapEnabled);
-          break;
-      }
-    });
+        // Ignore transport hotkeys when editing inputs or textareas
+        const activeTag = document.activeElement ? document.activeElement.tagName : '';
+        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
+          return;
+        }
+
+        switch (e.code) {
+          case 'Space':
+            e.preventDefault();
+            this.togglePlayPause();
+            break;
+          case 'KeyK':
+            e.preventDefault();
+            this.pause();
+            break;
+          case 'KeyL':
+            e.preventDefault();
+            this.shuttleForward();
+            break;
+          case 'KeyJ':
+            e.preventDefault();
+            this.shuttleReverse();
+            break;
+          case 'ArrowLeft':
+            e.preventDefault();
+            this.stepFrame(-1);
+            break;
+          case 'ArrowRight':
+            e.preventDefault();
+            this.stepFrame(1);
+            break;
+          case 'KeyB':
+            e.preventDefault();
+            this.bpmSnapEnabled = !this.bpmSnapEnabled;
+            const dot = btnBpmSnap.querySelector('.snap-dot');
+            if (dot) dot.classList.toggle('active', this.bpmSnapEnabled);
+            if (window.timelineEngine) window.timelineEngine.setBpmSnap(this.bpmSnapEnabled);
+            break;
+        }
+      });
+    }
 
     // Two-Way Binding for Shot Title Input
     if (this.shotTitleInput) {
@@ -1457,6 +1570,7 @@ class DualPlayerEngine {
               window.timelineEngine.renderTrackShots();
             }
           }
+          this.setDirty(true);
         }
       });
     }
@@ -1471,6 +1585,7 @@ class DualPlayerEngine {
             const s = window.timelineEngine.shots.find(sh => sh.id === activeShot.id);
             if (s) s.prompt = this.shotPromptInput.value;
           }
+          this.setDirty(true);
         }
       });
     }
@@ -1486,6 +1601,7 @@ class DualPlayerEngine {
             if (s) s.has_singing = activeShot.has_singing;
           }
           this.updateActiveShot(activeShot);
+          this.setDirty(true);
           this.broadcastState();
         }
       });
@@ -1794,6 +1910,7 @@ class DualPlayerEngine {
             if (delRes && delRes.success) {
               const active = window.timelineEngine.getActiveAtmosphere();
               if (active) this.updateAtmosphereInspector(active);
+              this.setDirty(true);
               result.data = { status: 'ok', atmosphere: delRes.atmosphere };
             } else {
               result = { status: 'error', error: (delRes && delRes.error) || 'Failed to delete atmosphere segment', requestId };
@@ -1803,6 +1920,53 @@ class DualPlayerEngine {
           result = { status: 'error', error: 'Missing atmosphere_id', requestId };
         }
         break;
+
+      case 'director_open_project':
+        if (params && params.path) {
+          this.openProject(params.path).then((res) => {
+            if (res && res.error) {
+              result = { status: 'error', error: res.error, requestId };
+            } else {
+              result.data = this.getFullState();
+            }
+            if (window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
+              window.electronAPI.sendMCPResponse(result);
+            }
+          });
+          return;
+        } else {
+          result = { status: 'error', error: 'Missing project path', requestId };
+        }
+        break;
+
+      case 'director_save_project':
+        if (params && params.path) {
+          this.projectPath = params.path;
+        }
+        this.saveProject().then((res) => {
+          if (res && res.error) {
+            result = { status: 'error', error: res.error, requestId };
+          } else {
+            result.data = { status: 'ok', path: this.projectPath, state: this.getFullState() };
+          }
+          if (window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
+            window.electronAPI.sendMCPResponse(result);
+          }
+        });
+        return;
+
+      case 'director_new_project':
+        this.newProject().then((res) => {
+          if (params && params.project_name) {
+            this.projectName = params.project_name;
+            this.updateProjectHeaderUI();
+          }
+          result.data = this.getFullState();
+          if (window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
+            window.electronAPI.sendMCPResponse(result);
+          }
+        });
+        return;
 
       default:
         result = { status: 'error', error: `Unknown action: ${action}`, requestId };
@@ -1827,10 +1991,12 @@ class DualPlayerEngine {
       : [];
 
     return {
-      project_name: "Awaken The Lyre",
+      project_name: this.projectName || "Sin Título",
+      project_path: this.projectPath || null,
+      is_dirty: Boolean(this.isDirty),
       version: "1.0.0",
       currentTime: this.currentTime,
-      smpte: secondsToSMPTE(this.currentTime),
+      smpte: secondsToSMPTE(this.currentTime, this.fps),
       frame: Math.floor(this.currentTime * this.fps + 0.0001),
       duration: this.totalDuration,
       fps: this.fps,
@@ -1844,11 +2010,12 @@ class DualPlayerEngine {
       activeAtmosphere: activeAtmosphere || null,
       atmosphere,
       shots: this.shots,
+      cast: (typeof window !== 'undefined' && window.castManager && window.castManager.cast) ? window.castManager.cast : {},
       media: {
-        audio_master: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/audio/Nova_and_Vega_-_Awaken_the_Lyre_toma1.wav',
-        video_preview: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/preview/Awaken_The_Lyre_Master_Preview_Animatic_1080p.mp4',
-        score_abc: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/audio/Take_1_partitura.abc',
-        subtitles_ass: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/subtitles_awaken_the_lyre.ass',
+        audio_master: (this.media && (this.media.audio_master || this.media.audioMaster)) || '',
+        video_preview: (this.media && (this.media.video_preview || this.media.videoPreview)) || '',
+        score_abc: (this.media && (this.media.score_abc || this.media.scoreAbc)) || '',
+        subtitles_ass: (this.media && (this.media.subtitles_ass || this.media.subtitlesAss)) || '',
         duration_seconds: this.totalDuration,
         fps: this.fps,
         bpm: this.bpm
@@ -1977,12 +2144,15 @@ class DualPlayerEngine {
   }
 
   startTickLoop() {
+    if (typeof requestAnimationFrame !== 'function') return;
     const loop = () => {
       // In Mode B forward play, ensure canvas updates
       if (this.mode === 'MODE_B' && this.state === 'FORWARD') {
-        this.renderCanvasFrame(this.audio.currentTime);
+        this.renderCanvasFrame(this.audio ? this.audio.currentTime : this.currentTime);
       }
-      requestAnimationFrame(loop);
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(loop);
+      }
     };
     requestAnimationFrame(loop);
   }

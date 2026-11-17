@@ -118,6 +118,13 @@ assert(preloadSource.includes('toggleFullscreen'), 'Preload must expose toggleFu
 assert(preloadSource.includes('getSystemInfo'), 'Preload must expose getSystemInfo');
 assert(preloadSource.includes('toMediaUrl'), 'Preload must expose toMediaUrl');
 console.log('✓ Preload bridge contains all required electronAPI methods.');
+assert(preloadSource.includes('openProject'), 'Preload must expose openProject');
+assert(preloadSource.includes('saveProject'), 'Preload must expose saveProject');
+assert(preloadSource.includes('saveProjectAs'), 'Preload must expose saveProjectAs');
+assert(preloadSource.includes('getRecentProjects'), 'Preload must expose getRecentProjects');
+assert(preloadSource.includes('getInitialProject'), 'Preload must expose getInitialProject');
+assert(preloadSource.includes('newProjectTemplate'), 'Preload must expose newProjectTemplate');
+console.log('✓ Preload bridge contains all required project save & load electronAPI methods.');
 
 // Test 6: HTML / CSS DOM Structure
 console.log('\n--- Test 6: HTML & CSS Structure Verification ---');
@@ -134,6 +141,12 @@ assert(htmlSource.includes('id="bottom-timeline"'), 'HTML must have bottom-timel
 assert(htmlSource.includes('track-score'), 'HTML must have track-score lane');
 assert(htmlSource.includes('track-shots'), 'HTML must have track-shots lane');
 
+assert(htmlSource.includes('id="project-name-display"'), 'HTML must have project-name-display element');
+assert(htmlSource.includes('id="btn-project-save"'), 'HTML must have btn-project-save button');
+assert(htmlSource.includes('id="btn-project-open"'), 'HTML must have btn-project-open button');
+assert(htmlSource.includes('id="btn-project-new"'), 'HTML must have btn-project-new button');
+assert(cssSource.includes('.project-header-panel'), 'CSS must define .project-header-panel');
+assert(cssSource.includes('.save-toast-badge'), 'CSS must define .save-toast-badge');
 assert(cssSource.includes('--bg-base: #0a0b10;'), 'CSS must define gothic dark background #0a0b10');
 assert(cssSource.includes('--accent-purple: #8a5cf6;'), 'CSS must define accent purple #8a5cf6');
 assert(cssSource.includes('--accent-cyan: #38bdf8;'), 'CSS must define accent cyan #38bdf8');
@@ -179,9 +192,100 @@ assert.strictEqual(rangeInvalid.status, 416);
 assert.strictEqual(parseRangeHeader(null, mockFileSize), null);
 console.log('✓ HTTP 206 Byte Range parser correctly calculates chunks, bounds, and handles 416 errors.');
 
+// Test 8: Project Serialization & Save/Open Lifecycle
+console.log('\n--- Test 8: Project Serialization & Save/Open Lifecycle ---');
+const canonicalProjPath = '/home/twinber/Nova/iaLabs/timeline_projects/05-Awaken-The-Lyre/project.json';
+assert(fs.existsSync(canonicalProjPath), `Canonical project must exist at ${canonicalProjPath}`);
+const rawProj = JSON.parse(fs.readFileSync(canonicalProjPath, 'utf8'));
+assert.strictEqual(rawProj.project_name, 'Awaken The Lyre');
+assert.strictEqual(rawProj.shots.length, 14);
+assert.ok(Array.isArray(rawProj.atmosphere) && rawProj.atmosphere.length >= 3);
+assert.ok(rawProj.media && rawProj.media.bpm === 93);
+
+// Mock DOM for DualPlayerEngine testing
+global.document = {
+  getElementById: (id) => ({
+    id,
+    classList: { add: () => {}, remove: () => {}, toggle: () => {} },
+    addEventListener: () => {},
+    style: {},
+    setAttribute: () => {},
+    removeAttribute: () => {},
+    getBoundingClientRect: () => ({ left: 0, width: 1000 }),
+    getContext: () => ({ clearRect: () => {}, drawImage: () => {} }),
+    querySelectorAll: () => [],
+    appendChild: () => {},
+    load: () => {}
+  }),
+  querySelectorAll: () => [],
+  createElement: () => ({
+    classList: { add: () => {}, remove: () => {} },
+    style: {},
+    appendChild: () => {},
+    addEventListener: () => {}
+  }),
+  activeElement: null,
+  title: ''
+};
+global.window = {
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  electronAPI: {
+    sendMCPState: () => {},
+    toMediaUrl: (p) => `media-file://${p}`
+  }
+};
+global.Image = class { constructor() { this.src = ''; } };
+
+const { DualPlayerEngine } = require('./src/renderer/player.js');
+const testPlayer = new DualPlayerEngine();
+
+// 8.1 Initial state loaded from canonical project
+assert.strictEqual(testPlayer.projectName, 'Awaken The Lyre');
+assert.strictEqual(testPlayer.shots.length, 14);
+assert.strictEqual(testPlayer.isDirty, false);
+
+// 8.2 Dirty state tracking
+testPlayer.setDirty(true);
+assert.strictEqual(testPlayer.isDirty, true);
+testPlayer.setDirty(false);
+assert.strictEqual(testPlayer.isDirty, false);
+
+// 8.3 Serialization
+const serialized = testPlayer.serializeProject();
+assert.strictEqual(serialized.project_name, 'Awaken The Lyre');
+assert.strictEqual(serialized.shots.length, 14);
+assert.strictEqual(serialized.fps, 30.0);
+assert.strictEqual(serialized.bpm, 93.0);
+
+// 8.4 Load new project data
+const customProject = {
+  project_name: 'Proyecto Desacoplado 01',
+  duration: 120.0,
+  fps: 24.0,
+  bpm: 100.0,
+  shots: [
+    { id: 1, name: 'P1', title: 'Plano 1', start_time: 0, end_time: 120, duration: 120, has_singing: false }
+  ],
+  atmosphere: [
+    { id: 'atm_1', start_time: 0, end_time: 120, state: 'ESTADO_01', color_temp: '5500K' }
+  ],
+  media: { duration_seconds: 120.0, fps: 24.0, bpm: 100.0 }
+};
+
+testPlayer.loadProject(customProject, '/test/path/project.json');
+assert.strictEqual(testPlayer.projectName, 'Proyecto Desacoplado 01');
+assert.strictEqual(testPlayer.projectPath, '/test/path/project.json');
+assert.strictEqual(testPlayer.shots.length, 1);
+assert.strictEqual(testPlayer.fps, 24.0);
+assert.strictEqual(testPlayer.bpm, 100.0);
+assert.strictEqual(testPlayer.isDirty, false);
+
+console.log('✓ Project loading, serialization, dirty-tracking, and dynamic decoupling verified.');
+
 testWebSocket().then(() => {
   console.log('\n====================================================');
-  console.log('ALL 7 VERIFICATION TEST SUITES PASSED PERFECTLY!');
+  console.log('ALL 8 VERIFICATION TEST SUITES PASSED PERFECTLY!');
   console.log('====================================================');
   process.exit(0);
 }).catch((err) => {

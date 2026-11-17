@@ -845,11 +845,14 @@ describe('Tier 1: Feature Coverage (90 Tests)', () => {
           'director_get_atmosphere',
           'director_update_atmosphere',
           'director_split_atmosphere',
-          'director_delete_atmosphere'
+          'director_delete_atmosphere',
+          'director_open_project',
+          'director_save_project',
+          'director_new_project'
         ];
 
         const exposedNames = res.result.tools.map((t) => t.name);
-        assert.strictEqual(exposedNames.length, 14, 'Must expose exactly 14 MCP tools');
+        assert.strictEqual(exposedNames.length, 17, 'Must expose exactly 17 MCP tools');
         for (const tool of requiredTools) {
           assert.ok(exposedNames.includes(tool), `Missing required MCP tool: ${tool}`);
         }
