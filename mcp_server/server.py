@@ -1087,6 +1087,19 @@ class ProjectStateManager:
         except Exception:
             pass
 
+    def _remove_from_cast_library(self, name):
+        lib_path = os.path.expanduser("~/.config/timeline-director/cast_library.json")
+        try:
+            lib = self._get_cast_library()
+            target_key = next((k for k in lib if k.lower() == name.lower()), None)
+            if target_key:
+                del lib[target_key]
+                os.makedirs(os.path.dirname(lib_path), exist_ok=True)
+                with open(lib_path, "w", encoding="utf-8") as f:
+                    json.dump(lib, f, indent=2, ensure_ascii=False)
+        except Exception:
+            pass
+
     def get_cast(self, include_library=False):
         cast = self.state.get("cast", {})
         if not isinstance(cast, dict):
@@ -1099,7 +1112,7 @@ class ProjectStateManager:
             res["library"] = self._get_cast_library()
         return res
 
-    def add_character(self, name, role=None, tag=None, color=None, character_sheet=None, avatar=None):
+    def add_character(self, name, role=None, tag=None, color=None, character_sheet=None, avatar=None, save_to_library=False):
         if not name:
             raise ValueError("Character name is required")
         if "cast" not in self.state or not isinstance(self.state["cast"], dict):
@@ -1118,10 +1131,11 @@ class ProjectStateManager:
         }
         self.state["cast"][name] = char_obj
         self._atomic_save()
-        self._save_to_cast_library(char_obj)
+        if save_to_library:
+            self._save_to_cast_library(char_obj)
         return {"status": "ok", "character": char_obj, "cast": self.state["cast"]}
 
-    def update_character(self, name, **kwargs):
+    def update_character(self, name, save_to_library=False, **kwargs):
         if not name or "cast" not in self.state or name not in self.state["cast"]:
             raise KeyError(f"Character '{name}' not found in project cast")
         char = self.state["cast"][name]
@@ -1134,10 +1148,11 @@ class ProjectStateManager:
             del self.state["cast"][name]
             self.state["cast"][new_n] = char
         self._atomic_save()
-        self._save_to_cast_library(char)
+        if save_to_library:
+            self._save_to_cast_library(char)
         return {"status": "ok", "character": char, "cast": self.state["cast"]}
 
-    def delete_character(self, name):
+    def delete_character(self, name, delete_from_library=False):
         if not name or "cast" not in self.state or name not in self.state["cast"]:
             raise KeyError(f"Character '{name}' not found in project cast")
         del self.state["cast"][name]
@@ -1145,6 +1160,8 @@ class ProjectStateManager:
             if "cast" in shot and isinstance(shot["cast"], list):
                 shot["cast"] = [c for c in shot["cast"] if c != name and c.lower() != name.lower()]
         self._atomic_save()
+        if delete_from_library:
+            self._remove_from_cast_library(name)
         return {"status": "ok", "deleted": name, "cast": self.state["cast"]}
 
 # ============================================================================
@@ -1353,7 +1370,8 @@ MCP_TOOLS = [
                 "tag": {"type": "string", "description": "Etiqueta o badge (ej: SOPRANO, CONTRALTO, CREADOR)"},
                 "color": {"type": "string", "description": "Color hexadecimal identificativo (ej: #00f0ff)"},
                 "character_sheet": {"type": "string", "description": "Ruta o nombre de la hoja de personaje (13-vistas / model sheet)"},
-                "avatar": {"type": "string", "description": "Ruta o nombre de la imagen de avatar o retrato"}
+                "avatar": {"type": "string", "description": "Ruta o nombre de la imagen de avatar o retrato"},
+                "save_to_library": {"type": "boolean", "description": "Guardar también en la galería global compartida (default: false)"}
             }
         }
     },
@@ -1370,7 +1388,8 @@ MCP_TOOLS = [
                 "tag": {"type": "string", "description": "Etiqueta o badge"},
                 "color": {"type": "string", "description": "Color hexadecimal identificativo"},
                 "character_sheet": {"type": "string", "description": "Ruta o nombre de la hoja de personaje"},
-                "avatar": {"type": "string", "description": "Ruta o nombre de la imagen de avatar"}
+                "avatar": {"type": "string", "description": "Ruta o nombre de la imagen de avatar"},
+                "save_to_library": {"type": "boolean", "description": "Actualizar también en la galería global compartida (default: false)"}
             }
         }
     },
@@ -1381,7 +1400,8 @@ MCP_TOOLS = [
             "type": "object",
             "required": ["name"],
             "properties": {
-                "name": {"type": "string", "description": "Nombre del personaje a eliminar"}
+                "name": {"type": "string", "description": "Nombre del personaje a eliminar"},
+                "delete_from_library": {"type": "boolean", "description": "Eliminar también de la galería global compartida (default: false)"}
             }
         }
     },
@@ -1593,19 +1613,22 @@ class MCPServer:
                     tag=args.get("tag"),
                     color=args.get("color"),
                     character_sheet=args.get("character_sheet"),
-                    avatar=args.get("avatar")
+                    avatar=args.get("avatar"),
+                    save_to_library=args.get("save_to_library", False)
                 )
                 return json.dumps(res, ensure_ascii=False), False
 
             elif tool_name == "director_update_character":
                 args_copy = dict(args)
                 name = args_copy.pop("name", None)
-                res = self.disk.update_character(name=name, **args_copy)
+                save_to_lib = args_copy.pop("save_to_library", False)
+                res = self.disk.update_character(name=name, save_to_library=save_to_lib, **args_copy)
                 return json.dumps(res, ensure_ascii=False), False
 
             elif tool_name == "director_delete_character":
                 name = args.get("name")
-                res = self.disk.delete_character(name=name)
+                del_lib = args.get("delete_from_library", False)
+                res = self.disk.delete_character(name=name, delete_from_library=del_lib)
                 return json.dumps(res, ensure_ascii=False), False
 
             elif tool_name == "director_get_keyframe_queue":
