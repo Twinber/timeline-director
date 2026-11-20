@@ -418,7 +418,8 @@
             e.target.classList.contains('track-content') ||
             e.target.classList.contains('track-lane') ||
             e.target.classList.contains('track-lane-content') ||
-            e.target.classList.contains('vox-lane-guide')
+            e.target.classList.contains('vox-lane-guide') ||
+            e.target.classList.contains('timeline-scrubber-line')
           )) {
             this.handleRulerScrubStart(e);
           }
@@ -611,6 +612,10 @@
 
     showSnapIndicator(timeSeconds, typeClass = 'snap-bar') {
       if (!this.snapIndicator) return;
+      if (!this.isDragging) {
+        this.hideSnapIndicator();
+        return;
+      }
       const percent = Math.min(100, Math.max(0, (timeSeconds / this.totalDuration) * 100));
 
       this.snapIndicator.style.left = `${percent}%`;
@@ -627,6 +632,9 @@
     setPlayhead(timeSeconds, source = 'external') {
       if (source === 'external' && this.isDragging && this.dragType === 'scrub') {
         return;
+      }
+      if (!this.isDragging) {
+        this.hideSnapIndicator();
       }
       const t = Math.max(0.0, Math.min(this.totalDuration, Number(timeSeconds) || 0.0));
       this.currentTime = t;
