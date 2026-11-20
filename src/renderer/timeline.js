@@ -1364,13 +1364,14 @@
       this.isDragging = true;
       this.dragType = 'scrub';
       this.dragMoved = false;
+      this.hideSnapIndicator();
       this.updateScrubFromEvent(e);
     }
 
     updateScrubFromEvent(e) {
       const rawTime = this.getTimeFromEvent(e);
-      const targetTime = this.snapTime(rawTime, { shiftKey: e.shiftKey });
-      this.seekTo(targetTime);
+      this.hideSnapIndicator();
+      this.seekTo(rawTime);
     }
 
     startDrag(e, type, shotId, extra = {}) {
