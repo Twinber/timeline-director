@@ -67,6 +67,12 @@
                 <span class="item-icon">⚙️</span>
                 <span class="item-label">Gestionar Versiones y Render Local...</span>
               </button>
+              <div class="dropdown-divider"></div>
+              <button type="button" id="btn-project-shortcuts" class="dropdown-item" title="Ver todos los atajos de teclado y controles (?)">
+                <span class="item-icon">⌨️</span>
+                <span class="item-label">Atajos de Teclado...</span>
+                <span class="item-shortcut">?</span>
+              </button>
               <div class="dropdown-divider" id="recent-divider" style="display:none;"></div>
               <div class="dropdown-header" id="recent-header" style="display:none;">Proyectos Recientes</div>
               <div id="recent-projects-list" class="recent-projects-list"></div>
@@ -142,6 +148,11 @@
           <span id="mode-badge" class="mode-badge mode-a">MODO A (VÍDEO)</span>
         </button>
         <select id="select-preview-version" class="select-preview-version" style="display:none;" aria-hidden="true"></select>
+
+        <!-- Shortcuts Reference Button -->
+        <button id="btn-shortcuts-header" class="btn-header btn-icon" title="Atajos de Teclado y Controles (Tecla ?)">
+          <span class="shortcuts-icon">⌨️</span>
+        </button>
 
         <!-- Fullscreen Button -->
         <button id="btn-fullscreen" class="btn-header btn-icon" title="Pantalla Completa (F11)">
@@ -439,7 +450,7 @@
     <!-- Bottom Timeline Multitrack Container (Placeholder for M2) -->
     <footer id="bottom-timeline">
       <div class="timeline-toolbar">
-        <div class="toolbar-left" style="display: flex; gap: 8px;">
+        <div class="toolbar-left" style="display: none;">
           <button id="btn-add-shot" class="btn-subtle">+ Nuevo Plano (Shift+N)</button>
           <button id="btn-add-voice" class="btn-subtle" title="Añadir tramo de voz o locución en el cabezal (Tecla V)">🎤 + Añadir Voz (V)</button>
         </div>
@@ -473,7 +484,9 @@
             <div class="ruler-header-bottom"><span class="track-icon">🎼</span> 93 BPM</div>
           </div>
           <div class="track-header track-shots" id="header-shots">
-            <span class="track-icon">🎞</span> Planos
+            <span class="track-icon">🎞</span>
+            <span class="track-name">Planos</span>
+            <button type="button" id="btn-add-shot-mini" class="vox-lane-add-mini-btn" title="Añadir nuevo plano en el cabezal (Shift+N)">+</button>
           </div>
           <div class="track-header track-subtitles" id="track-header-subtitles">
             <span class="track-icon">🎤</span> Voces
@@ -988,6 +1001,164 @@
 
       <div class="image-modal-footer project-modal-footer">
         <button type="button" id="btn-cancel-preview-modal" class="btn-subtle">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Atajos de Teclado y Controles (?) -->
+  <div id="modal-shortcuts" class="image-modal-backdrop" style="display: none;">
+    <div class="project-modal-dialog shortcuts-modal-dialog">
+      <div class="image-modal-header">
+        <div class="modal-title-group">
+          <span class="modal-title-badge" style="background: rgba(0, 240, 255, 0.15); color: var(--accent-cyan); border-color: rgba(0, 240, 255, 0.3);">REFERENCIA RÁPIDA</span>
+          <span class="modal-title">⌨️ Atajos de Teclado y Controles</span>
+        </div>
+        <button type="button" id="btn-close-shortcuts-modal" class="btn-modal-close" title="Cerrar (Esc)">×</button>
+      </div>
+
+      <div class="project-modal-body shortcuts-modal-body">
+        <div class="shortcuts-grid">
+          <!-- Categoría 1: Transporte y Reproducción -->
+          <div class="shortcuts-category">
+            <div class="shortcuts-category-title">
+              <span>🎬</span> Transporte y Reproducción
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Reproducir / Pausa</span>
+              <span class="shortcut-keys"><kbd>Espacio</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Paso atrás / adelante (1 frame)</span>
+              <span class="shortcut-keys"><kbd>←</kbd> <kbd>→</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Saltar 1 segundo atrás / adelante</span>
+              <span class="shortcut-keys"><kbd>Shift</kbd>+<kbd>←</kbd> / <kbd>→</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Shuttle rebobinar (-1x, -2x, -4x...)</span>
+              <span class="shortcut-keys"><kbd>J</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Detener reproducción / Pausa</span>
+              <span class="shortcut-keys"><kbd>K</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Shuttle avance (1x, 2x, 4x...)</span>
+              <span class="shortcut-keys"><kbd>L</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Ir al inicio / fin del timeline</span>
+              <span class="shortcut-keys"><kbd>Inicio</kbd> / <kbd>Fin</kbd></span>
+            </div>
+          </div>
+
+          <!-- Categoría 2: Edición de Planos y Voces -->
+          <div class="shortcuts-category">
+            <div class="shortcuts-category-title">
+              <span>✂️</span> Edición de Planos y Voces
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Añadir nuevo plano en cabezal</span>
+              <span class="shortcut-keys"><kbd>Shift</kbd>+<kbd>N</kbd> o <kbd>+</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Añadir tramo de voz en cabezal</span>
+              <span class="shortcut-keys"><kbd>V</kbd> o <kbd>+</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Partir voz en cabezal (Cuchilla)</span>
+              <span class="shortcut-keys"><kbd>C</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Eliminar plano o tramo de voz</span>
+              <span class="shortcut-keys"><kbd>Supr</kbd> / <kbd>⌫</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Añadir frase a cantante específico</span>
+              <span class="shortcut-keys">Doble clic en carril</span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Recorte libre IN / OUT</span>
+              <span class="shortcut-keys">Arrastrar bordes</span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Mover plano / voz en el tiempo</span>
+              <span class="shortcut-keys">Arrastrar centro</span>
+            </div>
+          </div>
+
+          <!-- Categoría 3: Timeline y Navegación -->
+          <div class="shortcuts-category">
+            <div class="shortcuts-category-title">
+              <span>🎛️</span> Timeline y Navegación
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Arrastre libre del cabezal (Scrub)</span>
+              <span class="shortcut-keys">Arrastrar cabezal</span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Imantado magnético (BPM Snap)</span>
+              <span class="shortcut-keys"><kbd>B</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Bypass temporal de imantado</span>
+              <span class="shortcut-keys"><kbd>Shift</kbd> + Arrastre</span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Zoom horizontal (1x a 10x)</span>
+              <span class="shortcut-keys"><kbd>Ctrl</kbd> + Rueda / Slider</span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Scroll horizontal continuo</span>
+              <span class="shortcut-keys">Barra scroll inferior</span>
+            </div>
+          </div>
+
+          <!-- Categoría 4: Proyecto y Sistema -->
+          <div class="shortcuts-category">
+            <div class="shortcuts-category-title">
+              <span>📁</span> Proyecto y Sistema
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Guardar proyecto</span>
+              <span class="shortcut-keys"><kbd>Ctrl</kbd>+<kbd>S</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Guardar como...</span>
+              <span class="shortcut-keys"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Abrir proyecto...</span>
+              <span class="shortcut-keys"><kbd>Ctrl</kbd>+<kbd>O</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Nuevo proyecto...</span>
+              <span class="shortcut-keys"><kbd>Ctrl</kbd>+<kbd>N</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Deshacer / Rehacer</span>
+              <span class="shortcut-keys"><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Modo Pantalla Completa</span>
+              <span class="shortcut-keys"><kbd>F11</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Cerrar modales o menús</span>
+              <span class="shortcut-keys"><kbd>Esc</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Abrir esta ventana de ayuda</span>
+              <span class="shortcut-keys"><kbd>?</kbd></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="image-modal-footer project-modal-footer" style="justify-content: space-between;">
+        <span style="font-size: 11px; color: var(--text-muted);">💡 Los atajos están activos siempre que no haya un campo de texto con el foco.</span>
+        <button type="button" id="btn-cancel-shortcuts-modal" class="btn-subtle">Cerrar</button>
       </div>
     </div>
   </div>

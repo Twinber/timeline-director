@@ -2540,6 +2540,12 @@ class DualPlayerEngine {
           return;
         }
 
+        if (e.key === '?' || (e.shiftKey && e.code === 'Slash') || e.key === 'F1' || ((e.ctrlKey || e.metaKey) && e.code === 'Slash')) {
+          e.preventDefault();
+          this.openShortcutsModal();
+          return;
+        }
+
         switch (e.code) {
           case 'Space':
             e.preventDefault();
@@ -2846,10 +2852,17 @@ class DualPlayerEngine {
       }, { passive: false });
     }
 
-    // Add Blank Shot Button (+ Nuevo Plano)
+    // Add Blank Shot Buttons (+ Nuevo Plano)
     const btnAddShot = document.getElementById('btn-add-shot');
     if (btnAddShot) {
       btnAddShot.addEventListener('click', () => {
+        this.addBlankShot();
+      });
+    }
+    const btnAddShotMini = document.getElementById('btn-add-shot-mini');
+    if (btnAddShotMini) {
+      btnAddShotMini.addEventListener('click', (e) => {
+        e.stopPropagation();
         this.addBlankShot();
       });
     }
@@ -3104,6 +3117,7 @@ class DualPlayerEngine {
           this.closeNewProjectModal();
           this.closeMediaSettingsModal();
           this.closePreviewVersionsModal();
+          this.closeShortcutsModal();
         }
       });
     }
@@ -4035,6 +4049,36 @@ class DualPlayerEngine {
       });
     }
 
+    // --- Shortcuts Reference Modal Event Listeners ---
+    this.modalShortcuts = document.getElementById('modal-shortcuts');
+    this.btnProjectShortcuts = document.getElementById('btn-project-shortcuts');
+    this.btnShortcutsHeader = document.getElementById('btn-shortcuts-header');
+    this.btnCloseShortcutsModal = document.getElementById('btn-close-shortcuts-modal');
+    this.btnCancelShortcutsModal = document.getElementById('btn-cancel-shortcuts-modal');
+
+    if (this.btnProjectShortcuts) {
+      this.btnProjectShortcuts.addEventListener('click', () => {
+        this.closeProjectMenu();
+        this.openShortcutsModal();
+      });
+    }
+    if (this.btnShortcutsHeader) {
+      this.btnShortcutsHeader.addEventListener('click', () => {
+        this.openShortcutsModal();
+      });
+    }
+    if (this.btnCloseShortcutsModal) {
+      this.btnCloseShortcutsModal.addEventListener('click', () => this.closeShortcutsModal());
+    }
+    if (this.btnCancelShortcutsModal) {
+      this.btnCancelShortcutsModal.addEventListener('click', () => this.closeShortcutsModal());
+    }
+    if (this.modalShortcuts) {
+      this.modalShortcuts.addEventListener('click', (e) => {
+        if (e.target === this.modalShortcuts) this.closeShortcutsModal();
+      });
+    }
+
     if (this.btnBrowseCurAudio) {
       this.btnBrowseCurAudio.addEventListener('click', () => {
         this.pickAudioFile(this.curMediaAudio, this.curAudioStatus, this.curMediaDuration);
@@ -4129,6 +4173,18 @@ class DualPlayerEngine {
 
   closeMediaSettingsModal() {
     if (this.modalProjectMedia) this.modalProjectMedia.style.display = 'none';
+  }
+
+  openShortcutsModal() {
+    if (this.modalShortcuts) {
+      this.modalShortcuts.style.display = 'flex';
+    }
+  }
+
+  closeShortcutsModal() {
+    if (this.modalShortcuts) {
+      this.modalShortcuts.style.display = 'none';
+    }
   }
 
   async pickAudioFile(targetInput, statusEl, durationInput) {
@@ -5769,6 +5825,11 @@ class DualPlayerEngine {
         }
         break;
 
+      case 'director_open_shortcuts':
+        this.openShortcutsModal();
+        result.data = { status: 'ok' };
+        break;
+
       case 'director_close_modals':
         this.closeNewProjectModal();
         this.closeMediaSettingsModal();
@@ -5776,6 +5837,7 @@ class DualPlayerEngine {
         this.closeCharacterModal();
         this.closeImagePreviewModal();
         this.closeKeyframeReviewModal();
+        this.closeShortcutsModal();
         this.closeMonitorMenu();
         this.closeProjectMenu();
         result.data = { status: 'ok' };
