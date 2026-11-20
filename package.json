@@ -12,7 +12,8 @@
     "test:m3": "node test_m3.js",
     "test:m4": "node test_m4.js",
     "test:voice": "node test_voice_track.js",
-    "test": "node test_m1.js && node test_m2.js && node test_m3.js && node test_m4.js && node test_voice_track.js"
+    "test:shortcuts": "node test_shortcuts.js",
+    "test": "node test_m1.js && node test_m2.js && node test_m3.js && node test_m4.js && node test_voice_track.js && node test_shortcuts.js"
   },
   "dependencies": {
     "ws": "^8.18.0"

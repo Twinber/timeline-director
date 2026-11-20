@@ -921,7 +921,10 @@
         block.dataset.shotId = String(shot.id);
 
         const leftPercent = (shot.start_time / this.totalDuration) * 100;
-        const widthPercent = (shot.duration / this.totalDuration) * 100;
+        const dur = (typeof shot.duration === 'number' && !isNaN(shot.duration))
+          ? shot.duration
+          : Math.max(0, (shot.end_time || 0) - (shot.start_time || 0));
+        const widthPercent = (dur / this.totalDuration) * 100;
         block.style.left = `${leftPercent}%`;
         block.style.width = `${Math.max(1.2, widthPercent)}%`;
 
@@ -991,7 +994,7 @@
         info.className = 'shot-block-info';
         info.innerHTML = `
           <span class="shot-block-title">#${String(shot.id).padStart(2, '0')} ${escapeHtml(cleanTitle || `Plano ${shot.id}`)}</span>
-          <span class="shot-block-time">${formatSMPTE(shot.start_time, this.fps)} (${shot.duration.toFixed(1)}s)</span>
+          <span class="shot-block-time">${formatSMPTE(shot.start_time, this.fps)} (${dur.toFixed(1)}s)</span>
         `;
         block.appendChild(info);
 

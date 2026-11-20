@@ -2162,6 +2162,82 @@ class DualPlayerEngine {
     return false;
   }
 
+  toggleBpmSnap(enable = null) {
+    this.bpmSnapEnabled = (enable !== null) ? Boolean(enable) : !this.bpmSnapEnabled;
+    const btnBpmSnap = document.getElementById('btn-bpm-snap');
+    if (btnBpmSnap) {
+      btnBpmSnap.classList.toggle('active', this.bpmSnapEnabled);
+      const dot = btnBpmSnap.querySelector('.snap-dot');
+      if (dot) dot.classList.toggle('active', this.bpmSnapEnabled);
+      const bpm = this.bpm || 93;
+      btnBpmSnap.innerHTML = `<span class="snap-dot ${this.bpmSnapEnabled ? 'active' : ''}"></span> SNAP: ${bpm} BPM · 4/4 (${this.bpmSnapEnabled ? 'Activo' : 'Inactivo'})`;
+    }
+    if (window.timelineEngine && typeof window.timelineEngine.setBpmSnap === 'function') {
+      window.timelineEngine.setBpmSnap(this.bpmSnapEnabled);
+    }
+  }
+
+  handleDeleteSelected() {
+    // 1. Voice segment takes priority if selected
+    if (window.timelineEngine && window.timelineEngine.selectedVoiceIndex >= 0) {
+      const idx = window.timelineEngine.selectedVoiceIndex;
+      this.pushHistory(`Eliminar tramo vocal #${idx}`);
+      const deleted = window.timelineEngine.deleteVoiceSegment(idx);
+      if (deleted) {
+        this.setDirty(true);
+        this.updateVoiceInspector(null, -1);
+        this.updateLyricsOverlay(this.currentTime);
+        this.showHistoryToast('🗑️ Tramo vocal eliminado');
+        this.broadcastState();
+        return true;
+      }
+    }
+
+    // 2. Atmosphere segment if selected
+    if (window.timelineEngine && window.timelineEngine.selectedAtmosphereId && Array.isArray(window.timelineEngine.atmosphere) && window.timelineEngine.atmosphere.length > 1) {
+      const atmId = window.timelineEngine.selectedAtmosphereId;
+      this.pushHistory(`Eliminar atmósfera ${atmId}`);
+      window.timelineEngine.deleteAtmosphere(atmId);
+      this.setDirty(true);
+      this.showHistoryToast('🗑️ Bloque de atmósfera eliminado');
+      this.broadcastState();
+      return true;
+    }
+
+    // 3. Selected shot
+    const selectedShotId = (window.timelineEngine && window.timelineEngine.selectedShotId) || (this.currentShot ? this.currentShot.id : null);
+    if (selectedShotId) {
+      if (this.shots.length <= 1) {
+        this.showHistoryToast('⚠️ No se puede eliminar el único plano del proyecto');
+        return false;
+      }
+      this.pushHistory(`Eliminar Plano #${selectedShotId}`);
+      if (window.timelineEngine && typeof window.timelineEngine.rippleDelete === 'function') {
+        window.timelineEngine.rippleDelete(selectedShotId);
+        this.shots = JSON.parse(JSON.stringify(window.timelineEngine.shots));
+      } else {
+        const sIdx = this.shots.findIndex(s => s.id === selectedShotId);
+        if (sIdx !== -1) {
+          const removed = this.shots.splice(sIdx, 1)[0];
+          for (let i = sIdx; i < this.shots.length; i++) {
+            this.shots[i].start_time = Number((this.shots[i].start_time - removed.duration).toFixed(6));
+            this.shots[i].end_time = Number((this.shots[i].end_time - removed.duration).toFixed(6));
+          }
+        }
+      }
+      this.setDirty(true);
+      this.buildTimelineTrackShots();
+      const newActive = this.getShotAtTime(this.currentTime) || this.shots[0];
+      this.currentShot = newActive;
+      this.updateInspectorForShot(newActive);
+      this.showHistoryToast(`🗑️ Plano #${selectedShotId} eliminado`);
+      this.broadcastState();
+      return true;
+    }
+
+    return false;
+  }
+
   updateShuttleBadge() {
     this.shuttleBadge.className = 'shuttle-badge';
     if (this.state === 'PAUSED') {
@@ -2271,11 +2347,11 @@ class DualPlayerEngine {
 
     // BPM Snap Button
     const btnBpmSnap = document.getElementById('btn-bpm-snap');
-    btnBpmSnap.addEventListener('click', () => {
-      this.bpmSnapEnabled = !this.bpmSnapEnabled;
-      const dot = btnBpmSnap.querySelector('.snap-dot');
-      if (dot) dot.classList.toggle('active', this.bpmSnapEnabled);
-    });
+    if (btnBpmSnap) {
+      btnBpmSnap.addEventListener('click', () => {
+        this.toggleBpmSnap();
+      });
+    }
 
     // Fullscreen Button
     const btnFullscreen = document.getElementById('btn-fullscreen');
@@ -2565,18 +2641,42 @@ class DualPlayerEngine {
             break;
           case 'ArrowLeft':
             e.preventDefault();
-            this.stepFrame(-1);
+            if (e.shiftKey) {
+              const target = Math.max(0.0, this.currentTime - 1.0);
+              this.seek(target);
+              if (window.timelineEngine) window.timelineEngine.setPlayhead(target, 'user');
+            } else {
+              this.stepFrame(-1);
+            }
             break;
           case 'ArrowRight':
             e.preventDefault();
-            this.stepFrame(1);
+            if (e.shiftKey) {
+              const target = Math.min(this.totalDuration, this.currentTime + 1.0);
+              this.seek(target);
+              if (window.timelineEngine) window.timelineEngine.setPlayhead(target, 'user');
+            } else {
+              this.stepFrame(1);
+            }
+            break;
+          case 'Home':
+            e.preventDefault();
+            this.seek(0.0);
+            if (window.timelineEngine) window.timelineEngine.setPlayhead(0.0, 'user');
+            break;
+          case 'End':
+            e.preventDefault();
+            this.seek(this.totalDuration);
+            if (window.timelineEngine) window.timelineEngine.setPlayhead(this.totalDuration, 'user');
+            break;
+          case 'Delete':
+          case 'Backspace':
+            e.preventDefault();
+            this.handleDeleteSelected();
             break;
           case 'KeyB':
             e.preventDefault();
-            this.bpmSnapEnabled = !this.bpmSnapEnabled;
-            const dot = btnBpmSnap.querySelector('.snap-dot');
-            if (dot) dot.classList.toggle('active', this.bpmSnapEnabled);
-            if (window.timelineEngine) window.timelineEngine.setBpmSnap(this.bpmSnapEnabled);
+            this.toggleBpmSnap();
             break;
           case 'KeyC':
             e.preventDefault();
@@ -2585,6 +2685,24 @@ class DualPlayerEngine {
           case 'KeyV':
             e.preventDefault();
             this.addVoiceSegment();
+            break;
+          case 'F11':
+            e.preventDefault();
+            if (window.electronAPI && typeof window.electronAPI.toggleFullscreen === 'function') {
+              window.electronAPI.toggleFullscreen();
+            }
+            break;
+          case 'Escape':
+            e.preventDefault();
+            this.closeImagePreviewModal();
+            this.closeKeyframeReviewModal();
+            this.closeCharacterModal();
+            this.closeNewProjectModal();
+            this.closeMediaSettingsModal();
+            this.closePreviewVersionsModal();
+            this.closeShortcutsModal();
+            this.closeMonitorMenu();
+            this.closeProjectMenu();
             break;
         }
       });
