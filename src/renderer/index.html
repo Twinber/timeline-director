@@ -11,16 +11,13 @@
     <!-- Top Header Bar -->
     <header id="header-bar">
       <div class="header-left">
-        <div class="app-logo">
+        <div class="app-logo" title="Timeline Director Suite">
           <span class="logo-icon">🎬</span>
-          <div class="logo-text">
-            <span class="logo-title">LA MESA DE DIRECCIÓN</span>
-            <span class="logo-subtitle">TIMELINE DIRECTOR SUITE</span>
-          </div>
+          <span class="logo-title">Mesa de Dirección</span>
         </div>
-        <div id="ws-status" class="status-badge" title="Puente WebSocket MCP en puerto 49152">
+        <div id="ws-status" class="status-badge status-badge-compact" title="Puente WebSocket MCP activo en puerto 49152">
           <span class="status-dot"></span>
-          <span class="status-text">WS: 49152</span>
+          <span class="status-text">49152</span>
         </div>
         
         <!-- Project Selector & Dropdown Menu -->
@@ -28,7 +25,6 @@
           <div class="project-dropdown-container">
             <button id="btn-project-menu" class="btn-project-dropdown" type="button" title="Menú de Proyecto (Ctrl+N, Ctrl+O, Ctrl+S)">
               <span class="project-folder-icon">📁</span>
-              <span class="project-label">PROYECTO:</span>
               <span id="project-name-display" class="project-name">Awaken The Lyre</span>
               <span id="project-dirty-indicator" class="dirty-indicator" title="Cambios sin guardar" style="display:none">•</span>
               <span class="dropdown-caret">▾</span>
@@ -57,11 +53,39 @@
                 <span class="item-label">Guardar como...</span>
                 <span class="item-shortcut">Ctrl+Shift+S</span>
               </button>
+              <div class="dropdown-divider"></div>
+              <button type="button" id="btn-project-revert" class="dropdown-item" title="Descartar cambios no guardados y restaurar versión de disco">
+                <span class="item-icon">↺</span>
+                <span class="item-label">Descartar Cambios...</span>
+              </button>
+              <div class="dropdown-divider"></div>
+              <button type="button" id="btn-project-media-settings" class="dropdown-item" title="Ajustes de Medios (Audio Maestro, Partitura ABC, Animatic)">
+                <span class="item-icon">🎵</span>
+                <span class="item-label">Ajustes de Medios...</span>
+              </button>
+              <button type="button" id="btn-project-preview-versions" class="dropdown-item" title="Historial de versiones y renderizado local de animatics con FFmpeg">
+                <span class="item-icon">⚙️</span>
+                <span class="item-label">Gestionar Versiones y Render Local...</span>
+              </button>
               <div class="dropdown-divider" id="recent-divider" style="display:none;"></div>
               <div class="dropdown-header" id="recent-header" style="display:none;">Proyectos Recientes</div>
               <div id="recent-projects-list" class="recent-projects-list"></div>
             </div>
           </div>
+        </div>
+
+        <!-- History (Undo/Redo) & Discard Actions -->
+        <div class="history-actions-group">
+          <button type="button" id="btn-undo" class="btn-history" title="Deshacer (Ctrl+Z)" disabled>
+            <span class="history-icon">↩</span>
+          </button>
+          <button type="button" id="btn-redo" class="btn-history" title="Rehacer (Ctrl+Y / Ctrl+Shift+Z)" disabled>
+            <span class="history-icon">↪</span>
+          </button>
+          <button type="button" id="btn-discard-changes" class="btn-discard" title="Descartar cambios no guardados y restaurar última versión de disco" style="display:none;">
+            <span class="discard-icon">↺</span>
+            <span class="discard-label">Descartar</span>
+          </button>
         </div>
       </div>
       
@@ -69,15 +93,17 @@
         <!-- Timecode & Transport HUD -->
         <div class="transport-hud">
           <div id="timecode-display" class="timecode-box">00:00:00:00</div>
-          <div id="frame-display" class="frame-box">F: 0000 / 8115</div>
-          <div id="shuttle-badge" class="shuttle-badge">PAUSED</div>
+          <div class="hud-meta">
+            <span id="frame-display" class="frame-box">F: 0000 / 8115</span>
+            <span id="shuttle-badge" class="shuttle-badge">PAUSED</span>
+          </div>
         </div>
         
-        <!-- Transport Controls -->
+        <!-- Transport Controls (5 Active Buttons) -->
         <div class="transport-controls">
           <button id="btn-step-prev" class="btn-transport" title="Paso Atrás 1 Frame (ArrowLeft)">|◀</button>
           <button id="btn-shuttle-rev" class="btn-transport" title="Shuttle Reversa (J)">◀◀</button>
-          <button id="btn-stop" class="btn-transport" title="Detener / Pausa (K)">■</button>
+          <button id="btn-stop" class="btn-transport" title="Detener (K)" style="display:none;">■</button>
           <button id="btn-play-pause" class="btn-transport btn-primary-transport" title="Reproducir / Pausa (Space)">▶</button>
           <button id="btn-shuttle-fwd" class="btn-transport" title="Shuttle Adelante (L)">▶▶</button>
           <button id="btn-step-next" class="btn-transport" title="Paso Adelante 1 Frame (ArrowRight)">▶|</button>
@@ -85,13 +111,39 @@
       </div>
       
       <div class="header-right">
-        <button id="btn-mode-toggle" class="btn-toggle-mode" title="Conmutar entre Modo A (Vídeo Animatic) y Modo B (Audio + Storyboard Dinámico)">
-          <span class="mode-label">MODO:</span>
+        <!-- Unified Monitor Source Selector (Modo A Vídeo / Versiones + Modo B Storyboard) -->
+        <div class="monitor-source-group">
+          <div class="monitor-dropdown-container">
+            <button id="btn-monitor-menu" type="button" class="btn-monitor-dropdown" title="Fuente del Monitor (Vídeo Preview o Storyboard Dinámico)">
+              <span id="monitor-icon" class="monitor-icon">📺</span>
+              <span class="monitor-label">MONITOR:</span>
+              <span id="monitor-current-display" class="monitor-current-display">Master Original</span>
+              <span class="dropdown-caret">▾</span>
+            </button>
+            <div id="monitor-dropdown-menu" class="monitor-dropdown-menu" style="display: none;">
+              <div class="dropdown-header">VÍDEO PREVIEW (MODO A)</div>
+              <div id="monitor-preview-versions-list" class="monitor-versions-list">
+                <!-- Se puebla dinámicamente -->
+              </div>
+              <div class="dropdown-divider"></div>
+              <div class="dropdown-header">STORYBOARD DINÁMICO (MODO B)</div>
+              <button type="button" id="btn-monitor-select-mode-b" class="dropdown-item">
+                <span class="item-icon">🖼️</span>
+                <span class="item-label">Audio + Keyframes Dinámicos</span>
+                <span id="monitor-mode-b-radio" class="item-radio"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hidden proxy elements for backward compatibility -->
+        <button id="btn-open-preview-manager" style="display:none;" aria-hidden="true"></button>
+        <button id="btn-mode-toggle" class="btn-toggle-mode" style="display:none;" aria-hidden="true">
           <span id="mode-badge" class="mode-badge mode-a">MODO A (VÍDEO)</span>
         </button>
-        <button id="btn-bpm-snap" class="btn-header" title="Imantado Magnético a 93 BPM (Tecla B)">
-          <span class="snap-dot active"></span> BPM SNAP [B]
-        </button>
+        <select id="select-preview-version" class="select-preview-version" style="display:none;" aria-hidden="true"></select>
+
+        <!-- Fullscreen Button -->
         <button id="btn-fullscreen" class="btn-header btn-icon" title="Pantalla Completa (F11)">
           <span id="fullscreen-icon">⛶</span>
         </button>
@@ -113,11 +165,15 @@
           <!-- Live Shot Banner Overlay (HUD) -->
           <div id="shot-overlay" class="shot-overlay-banner">
             <div class="overlay-row">
-              <span id="overlay-shot-id" class="shot-overlay-id">SHOT 01</span>
+              <span id="overlay-shot-id" class="shot-overlay-id">#01</span>
               <span id="overlay-section" class="shot-overlay-section">[INTRO]</span>
-              <span id="overlay-singer" class="shot-overlay-singer singer-instrumental">INSTRUMENTAL</span>
             </div>
-            <div id="overlay-shot-title" class="shot-overlay-title">Plano 01 — El Vacío y el Piano</div>
+            <div id="overlay-shot-title" class="shot-overlay-title">El Vacío y el Piano</div>
+          </div>
+
+          <!-- Live Lyrics / Voice HUD Overlay -->
+          <div id="lyrics-overlay" class="lyrics-overlay" style="display: none;">
+            <div id="lyrics-container" class="lyrics-container"></div>
           </div>
 
           <!-- Mode indicator watermark in viewer -->
@@ -129,7 +185,8 @@
       <aside id="side-inspector">
         <nav class="inspector-tabs">
           <button id="tab-btn-shot" class="tab-btn active" data-tab="tab-shot">Plano</button>
-          <button id="tab-btn-atmosphere" class="tab-btn" data-tab="tab-atmosphere">Atmósfera</button>
+          <button id="tab-btn-voice" class="tab-btn" data-tab="tab-voice">🎤 Voces</button>
+          <button id="tab-btn-atmosphere" class="tab-btn" data-tab="tab-atmosphere" style="display:none;">Atmósfera</button>
           <button id="tab-btn-runpod" class="tab-btn" data-tab="tab-runpod">RunPod / Latent</button>
           <button id="tab-btn-cast" class="tab-btn" data-tab="tab-cast">Reparto</button>
         </nav>
@@ -139,17 +196,20 @@
           <div id="tab-shot" class="tab-pane active">
             <div class="form-group">
               <label for="shot-title-input">Identificador & Título del Plano</label>
-              <input id="shot-title-input" type="text" class="input-dark" value="Plano 01 - El Vacío y el Piano">
+              <div class="shot-title-group">
+                <span id="shot-id-badge" class="shot-id-badge" title="Número de plano automático">#01</span>
+                <input id="shot-title-input" type="text" class="input-dark shot-title-input" placeholder="Nombre o descripción del plano..." value="El Vacío y el Piano">
+              </div>
             </div>
             
             <div class="form-row">
               <div class="form-group half">
-                <label>Punto In</label>
-                <div id="shot-in-display" class="mono-display">00:00:00:00</div>
+                <label for="shot-in-display">Punto In</label>
+                <input id="shot-in-display" type="text" class="input-dark mono-input" value="00:00:00:00" placeholder="00:00:00:00" title="Editar Punto In (Enter para aplicar, ↑/↓ para ajustar fotogramas)">
               </div>
               <div class="form-group half">
-                <label>Punto Out</label>
-                <div id="shot-out-display" class="mono-display">00:00:07:22</div>
+                <label for="shot-out-display">Punto Out</label>
+                <input id="shot-out-display" type="text" class="input-dark mono-input" value="00:00:07:22" placeholder="00:00:07:22" title="Editar Punto Out (Enter para aplicar, ↑/↓ para ajustar fotogramas)">
               </div>
             </div>
             
@@ -252,65 +312,23 @@
             
             <button id="btn-request-keyframe" style="display:none;"></button>
           </div>
-          
-          <!-- Tab: Atmosphere / Lighting Details -->
-          <div id="tab-atmosphere" class="tab-pane">
-            <div class="form-group">
-              <label for="atm-state-input">Identificador del Estado Lumínico</label>
-              <input id="atm-state-input" type="text" class="input-dark" value="ESTADO_01_NOCHE_PENUMBRA">
-            </div>
 
-            <div class="form-group">
-              <label for="atm-title-input">Nombre / Etiqueta Descriptiva</label>
-              <input id="atm-title-input" type="text" class="input-dark" value="Noche Penumbra (4200K)">
-            </div>
-
-            <div class="form-row">
-              <div class="form-group half">
-                <label>Punto In</label>
-                <div id="atm-in-display" class="mono-display">00:00:00:00</div>
-              </div>
-              <div class="form-group half">
-                <label>Punto Out</label>
-                <div id="atm-out-display" class="mono-display">00:01:01:28</div>
-              </div>
-            </div>
-
-            <div class="form-row">
-              <div class="form-group half">
-                <label for="atm-colortemp-select">Preset Temperatura</label>
-                <select id="atm-colortemp-select" class="select-dark">
-                  <option value="4200K">4200K · Noche Fría</option>
-                  <option value="6500K / 2800K">6500K / 2800K · Drop-D</option>
-                  <option value="5500K">5500K · Alba Dorada</option>
-                  <option value="3200K">3200K · Válvulas Cálidas</option>
-                  <option value="custom">Personalizado...</option>
-                </select>
-              </div>
-              <div class="form-group half">
-                <label for="atm-colortemp-input">Kelvin / Tono</label>
-                <input id="atm-colortemp-input" type="text" class="input-dark" value="4200K">
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label for="atm-theme-select">Estilo Visual de Pista</label>
-              <select id="atm-theme-select" class="select-dark">
-                <option value="atm-noche">Noche Penumbra (Violeta / Obsidiana)</option>
-                <option value="atm-ruptura">Ruptura Drop-D (Ámbar / Titanio)</option>
-                <option value="atm-alba">Alba Resonancia (Cian / Oro)</option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label for="atm-prompt-input">Prompt de Iluminación Wan 2.1 (Inyección Automática)</label>
-              <textarea id="atm-prompt-input" class="textarea-dark" rows="3" placeholder="Instrucción de iluminación ambiental para Wan 2.1..."></textarea>
-            </div>
-
-            <div class="form-row" style="margin-top: 14px; gap: 8px;">
-              <button id="btn-add-atmosphere" class="btn-subtle half" title="Dividir en Playhead o Añadir Nuevo Tramo">+ Nuevo Tramo</button>
-              <button id="btn-delete-atmosphere" class="btn-subtle-danger half" title="Eliminar y fusionar con tramo anterior">Eliminar Tramo</button>
-            </div>
+          <!-- Hidden Atmosphere Inspector Contract for backward compatibility -->
+          <div id="tab-atmosphere" class="tab-pane" style="display:none;">
+            <input id="atm-state-input" type="hidden" value="ESTADO_01_NOCHE_PENUMBRA">
+            <input id="atm-title-input" type="hidden" value="Noche Penumbra (4200K)">
+            <div id="atm-in-display" style="display:none;">00:00:00:00</div>
+            <div id="atm-out-display" style="display:none;">00:01:01:28</div>
+            <select id="atm-colortemp-select" style="display:none;">
+              <option value="4200K">4200K</option>
+            </select>
+            <input id="atm-colortemp-input" type="hidden" value="4200K">
+            <select id="atm-theme-select" style="display:none;">
+              <option value="atm-noche">Noche Penumbra</option>
+            </select>
+            <textarea id="atm-prompt-input" style="display:none;"></textarea>
+            <button id="btn-add-atmosphere" style="display:none;"></button>
+            <button id="btn-delete-atmosphere" style="display:none;"></button>
           </div>
           
           <!-- Tab 2: RunPod / LatentSync Settings -->
@@ -358,6 +376,59 @@
             <!-- Dynamic Cast Roster Container -->
             <div id="cast-roster" class="cast-roster"></div>
           </div>
+
+          <!-- Tab 5: Voice Segment Inspector -->
+          <div id="tab-voice" class="tab-pane">
+            <div class="voice-tab-header">
+              <div class="voice-tab-title-group">
+                <span id="vox-badge" class="badge highlight-magenta">Tramo Vocal</span>
+                <span id="vox-time-range" class="mono-display text-cyan">--:--:--:--</span>
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-top: 12px;">
+              <label for="voice-singer-select">Voz / Intérprete (Personaje)</label>
+              <div class="singer-select-row">
+                <span id="vox-color-dot" class="chip-color-dot" style="background-color: #fc84c0; width: 14px; height: 14px; border-radius: 50%; display: inline-block; margin-right: 8px;"></span>
+                <select id="voice-singer-select" class="select-dark" style="flex: 1;">
+                  <!-- Se puebla dinámicamente con las pistas de voz activas del reparto -->
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="voice-text-input">Texto / Letra del Tramo Vocal</label>
+              <textarea id="voice-text-input" class="textarea-dark" rows="3" placeholder="Texto, fonemas o diálogo en este tramo..."></textarea>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group half">
+                <label for="vox-in-display">Punto IN (SMPTE)</label>
+                <input id="vox-in-display" type="text" class="input-dark mono-input" title="Punto de inicio en código SMPTE o segundos (editable)">
+              </div>
+              <div class="form-group half">
+                <label for="vox-out-display">Punto OUT (SMPTE)</label>
+                <input id="vox-out-display" type="text" class="input-dark mono-input" title="Punto de fin en código SMPTE o segundos (editable)">
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-top: 14px;">
+              <label>Herramientas de Edición Vocal</label>
+              <div class="vox-action-buttons">
+                <button type="button" id="btn-vox-split" class="btn-subtle btn-vox-action" title="Partir este tramo en la posición del cabezal (Tecla C)">
+                  <span>✂️</span> Partir en Cabezal (C)
+                </button>
+                <button type="button" id="btn-vox-delete" class="btn-danger btn-vox-action" title="Eliminar este tramo de voz">
+                  <span>🗑️</span> Eliminar
+                </button>
+              </div>
+            </div>
+
+            <div class="voice-tab-footer-hint" style="margin-top: 16px; padding: 10px; background: rgba(0, 240, 255, 0.05); border: 1px dashed rgba(0, 240, 255, 0.2); border-radius: 6px; font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 8px;">
+              <span class="hint-icon">💡</span>
+              <span>Puedes pulsar <strong>C</strong> en cualquier momento para cortar en el cabezal, y cambiar la voz o intérprete al vuelo.</span>
+            </div>
+          </div>
         </div>
       </aside>
     </main>
@@ -366,98 +437,72 @@
     <footer id="bottom-timeline">
       <div class="timeline-toolbar">
         <div class="toolbar-left">
-          <div class="tool-group">
-            <button id="tool-select" class="btn-tool active" data-mode="select" title="Puntero de Selección (V)">V</button>
-            <button id="tool-rolling" class="btn-tool" data-mode="rolling" title="Rolling Edit (N)">N</button>
-            <button id="tool-ripple" class="btn-tool" data-mode="ripple" title="Ripple Edit (R)">R</button>
-          </div>
           <button id="btn-add-shot" class="btn-subtle">+ Nuevo Plano (Shift+N)</button>
         </div>
         
         <div class="toolbar-center">
-          <span class="snap-badge active">SNAP: 93 BPM · 4/4 (Activo)</span>
+          <button id="btn-bpm-snap" type="button" class="snap-badge active btn-snap-toggle" title="Imantado Magnético BPM (Tecla B)">
+            <span class="snap-dot active"></span> SNAP: 93 BPM · 4/4 (Activo)
+          </button>
           <span id="current-bar-display" class="bar-badge">COMPÁS 1 / 105</span>
         </div>
         
         <div class="toolbar-right">
-          <label for="timeline-zoom-slider" class="zoom-label">Zoom</label>
-          <input id="timeline-zoom-slider" type="range" min="1" max="10" value="3">
+          <!-- Timeline Zoom Controls -->
+          <div class="timeline-zoom-controls">
+            <button type="button" id="btn-zoom-out" class="btn-zoom-step" title="Alejar Zoom (−)">−</button>
+            <input id="timeline-zoom-slider" type="range" min="1" max="10" step="0.25" value="1" title="Nivel de Zoom del Timeline (1x - 10x)">
+            <button type="button" id="btn-zoom-in" class="btn-zoom-step" title="Acercar Zoom (+)">+</button>
+            <span id="zoom-level-badge" class="zoom-level-badge">1.0x</span>
+            <button type="button" id="btn-zoom-fit" class="btn-zoom-fit" title="Ajustar canción completa a la pantalla (1x)">Ajustar</button>
+          </div>
           <span id="audio-duration-display" class="mono-display">04:30:15 / 270.52s</span>
         </div>
       </div>
       
-      <!-- Time Ruler -->
-      <div id="time-ruler" class="timeline-ruler">
-        <div class="ruler-ticks" id="ruler-ticks"></div>
-        <div id="ruler-playhead" class="ruler-playhead-cursor"></div>
-      </div>
-      
-      <!-- Track Lanes Container (5 Multitrack Lanes) -->
-      <div id="track-lanes" class="timeline-lanes">
-        <!-- Track 1: Musical Structure & Score -->
-        <div class="track-lane track-score">
-          <div class="track-header">
-            <span class="track-icon">🎼</span> Partitura (93 BPM)
+      <!-- Unified Multitrack Timeline Structure with Fixed Left Headers & Scrollable Content Viewport -->
+      <div id="timeline-body" class="timeline-body">
+        <!-- Left Fixed Headers Sidebar (120px) -->
+        <div class="timeline-headers-sidebar" id="timeline-headers-sidebar">
+          <div class="ruler-header" id="ruler-header">
+            <div class="ruler-header-top">⏱ TIEMPO</div>
+            <div class="ruler-header-bottom"><span class="track-icon">🎼</span> 93 BPM</div>
           </div>
-          <div class="track-content" id="lane-score-content">
-            <div class="score-section-block section-intro" style="left:0%; width:22.8%;">[INTRO] Compases 1–24</div>
-            <div class="score-section-block section-verse" style="left:22.8%; width:23.0%;">[VERSE 1] Compases 25–48</div>
-            <div class="score-section-block section-chorus" style="left:45.8%; width:26.7%;">[CHORUS] Compases 49–76</div>
-            <div class="score-section-block section-bridge" style="left:72.5%; width:15.3%;">[BRIDGE] Compases 77–92</div>
-            <div class="score-section-block section-outro" style="left:87.8%; width:12.2%;">[OUTRO] Compases 93–105</div>
-          </div>
-        </div>
-        
-        <!-- Track 2: Atmosphere & Lighting -->
-        <div class="track-lane track-atmosphere">
-          <div class="track-header">
-            <span class="track-icon">💡</span> Atmósfera
-          </div>
-          <div class="track-content" id="lane-atmosphere-content">
-            <div class="atmosphere-block atm-noche" style="left:0%; width:22.8%;">NOCHE PENUMBRA (4200K)</div>
-            <div class="atmosphere-block atm-ruptura" style="left:22.8%; width:49.7%;">RUPTURA DROP-D (6500K / 2800K)</div>
-            <div class="atmosphere-block atm-alba" style="left:72.5%; width:27.5%;">ALBA RESONANCIA</div>
-          </div>
-        </div>
-        
-        <!-- Track 3: Shots / Storyboard -->
-        <div class="track-lane track-shots">
-          <div class="track-header">
+          <div class="track-header track-shots" id="header-shots">
             <span class="track-icon">🎞</span> Planos
           </div>
-          <div class="track-content" id="lane-shots-content">
-            <!-- Will be populated dynamically by player.js -->
-          </div>
-        </div>
-        
-        <!-- Track 4: Subtitles & Vocals -->
-        <div class="track-lane track-subtitles">
-          <div class="track-header">
+          <div class="track-header track-subtitles" id="track-header-subtitles">
             <span class="track-icon">🎤</span> Voces
           </div>
-          <div class="track-content" id="lane-subtitles-content">
-            <div class="subtitle-block singer-instrumental" style="left:0%; width:22.8%;">[Instrumental: Piano & Cello]</div>
-            <div class="subtitle-block singer-vega" style="left:22.8%; width:11.5%;">Vega: «En el silencio del cristal...»</div>
-            <div class="subtitle-block singer-nova" style="left:34.3%; width:11.5%;">Nova: «La lira despierta en la penumbra...»</div>
-            <div class="subtitle-block singer-duo" style="left:45.8%; width:26.7%;">Dúo: «¡Que cante el metal y el alma!»</div>
+        </div>
+
+        <!-- Right Scrolling Viewport: Unified Horizontal Scrollbar at bottom -->
+        <div class="timeline-scroll-viewport" id="timeline-scroll-viewport">
+          <div class="timeline-scroll-content" id="timeline-scroll-content">
+            <!-- 1. Time Ruler Strip (34px) -->
+            <div id="time-ruler" class="timeline-ruler-track">
+              <div class="ruler-ticks-layer" id="ruler-ticks"></div>
+              <div class="ruler-score-layer track-score" id="lane-score-content"></div>
+              <div id="ruler-playhead" class="ruler-playhead-cursor">
+                <div id="ruler-playhead-badge" class="ruler-playhead-badge">00:00.0</div>
+              </div>
+            </div>
+
+            <!-- 2. Multitrack Lanes -->
+            <div id="track-lanes" class="timeline-lanes">
+              <!-- Shots Track Content (88px) -->
+              <div class="track-lane-content track-shots" id="lane-shots-content"></div>
+
+              <!-- Subtitles Track Content (88px) -->
+              <div class="track-lane-content track-subtitles" id="lane-subtitles-content"></div>
+
+              <!-- Visual Scrubber Playhead Line across all tracks -->
+              <div id="timeline-scrubber-line" class="timeline-scrubber-line"></div>
+              <!-- Magnetic BPM Snap Indicator Guideline -->
+              <div id="timeline-snap-indicator" class="timeline-snap-indicator" style="display: none;"></div>
+            </div>
           </div>
         </div>
-        
-        <!-- Track 5: RunPod Direction Pins -->
-        <div class="track-lane track-pins">
-          <div class="track-header">
-            <span class="track-icon">📌</span> RunPod Pins
-          </div>
-          <div class="track-content" id="lane-pins-content">
-            <div class="pin-marker" style="left:22.8%;" title="LatentSync Start Vega">+5 frames margin</div>
-            <div class="pin-marker" style="left:45.8%;" title="Wan 2.1 Spatial Anchor Duo">Anchor: Center</div>
-          </div>
-        </div>
-        
-        <!-- Visual Scrubber Playhead Line across all tracks -->
-        <div id="timeline-scrubber-line" class="timeline-scrubber-line"></div>
-        <!-- Magnetic BPM Snap Indicator Guideline -->
-        <div id="timeline-snap-indicator" class="timeline-snap-indicator" style="display: none;"></div>
       </div>
     </footer>
   </div>
@@ -527,6 +572,14 @@
           </div>
         </div>
 
+        <!-- Singer Checkbox -->
+        <div class="form-group" style="margin: 10px 0; padding: 8px 12px; background: rgba(0, 240, 255, 0.05); border: 1px dashed rgba(0, 240, 255, 0.25); border-radius: 6px;">
+          <label class="checkbox-label" style="display: flex; align-items: center; gap: 10px; color: #ffffff; cursor: pointer; user-select: none;">
+            <input type="checkbox" id="char-singer-input" style="accent-color: var(--accent-cyan); width: 17px; height: 17px; cursor: pointer;">
+            <span>🎤 <strong>Pista de voz</strong> (genera carril en la pista de voces)</span>
+          </label>
+        </div>
+
         <!-- Character Sheet Asset Row -->
         <div class="form-group char-asset-group">
           <label>Hoja de Personaje (Character Sheet / Model Sheet)</label>
@@ -571,12 +624,6 @@
         <div class="form-group">
           <label for="char-descriptor-input">Descriptor WAN 2.1 / Prompt Visual (Rasgos físicos, vestuario, estética)</label>
           <textarea id="char-descriptor-input" class="textarea-dark" rows="3" placeholder="Ej: Cyberpunk lyre singer, magenta hair, neon glow, intricate cybernetics..."></textarea>
-        </div>
-
-        <!-- Voice Stem (Optional) -->
-        <div class="form-group">
-          <label for="char-stem-input">Pista de Voz / Stem de Audio (Opcional para LatentSync)</label>
-          <input type="text" id="char-stem-input" class="input-dark" placeholder="Ej: audio/shots/vega_stem.wav">
         </div>
       </div>
 
@@ -642,6 +689,301 @@
             ✓ Aceptar y Aplicar Mejora
           </button>
         </div>
+      </div>
+    </div>
+  </div>
+  <!-- Modal: Crear Nuevo Proyecto (Asistente de Medios y Partitura) -->
+  <div id="modal-new-project" class="image-modal-backdrop" style="display: none;">
+    <div class="project-modal-dialog">
+      <div class="image-modal-header">
+        <div class="modal-title-group">
+          <span class="modal-title-badge">ASISTENTE DE PROYECTO</span>
+          <span id="new-project-modal-title" class="modal-title">Nuevo Proyecto Cinematográfico</span>
+        </div>
+        <button type="button" id="btn-close-new-proj-modal" class="btn-modal-close" title="Cerrar (Esc)">×</button>
+      </div>
+
+      <div class="project-modal-body">
+        <p class="project-modal-intro">
+          Configura la pista maestra de audio, la partitura musical ABC (YuE2 / Cadentrail) y los parámetros del timeline para inicializar tu nuevo proyecto.
+        </p>
+
+        <!-- Nombre del Proyecto -->
+        <div class="form-group mb-12">
+          <label for="new-proj-name" class="form-label">Nombre del Proyecto</label>
+          <input type="text" id="new-proj-name" class="input-dark" placeholder="Ej: Awaken The Lyre — Toma 2" value="Nuevo Proyecto Musical">
+        </div>
+
+        <!-- Pista de Audio Maestro -->
+        <div class="form-group mb-12">
+          <label class="form-label">
+            Pista de Audio Maestro (WAV / MP3 / FLAC) <span class="required-star">*</span>
+          </label>
+          <div class="file-picker-row">
+            <input type="text" id="new-proj-audio" class="input-dark file-path-input mono-input" placeholder="Ruta al archivo maestro de audio (.wav, .mp3, .flac)...">
+            <button type="button" id="btn-browse-new-audio" class="btn-file-browse">
+              <span class="btn-icon">📁</span> Examinar...
+            </button>
+          </div>
+          <div class="media-hint-row">
+            <span id="new-audio-status" class="media-hint-badge hint-idle">Selecciona un audio para calibrar la duración total automáticamente.</span>
+          </div>
+        </div>
+
+        <!-- Partitura Musical ABC -->
+        <div class="form-group mb-12">
+          <label class="form-label">
+            Partitura Musical ABC (YuE2 / Cadentrail) <span class="optional-tag">(Recomendado)</span>
+          </label>
+          <div class="file-picker-row">
+            <input type="text" id="new-proj-score" class="input-dark file-path-input mono-input" placeholder="Ruta a la partitura generada (.abc, .txt)...">
+            <button type="button" id="btn-browse-new-score" class="btn-file-browse">
+              <span class="btn-icon">🎼</span> Examinar...
+            </button>
+          </div>
+          <div class="media-hint-row">
+            <span id="new-score-status" class="media-hint-badge hint-idle">Detecta tempo (BPM), compases y secciones musicales directamente del ABC.</span>
+          </div>
+        </div>
+
+        <!-- Vídeo Animatic / Previsualización -->
+        <div class="form-group mb-12">
+          <label class="form-label">
+            Vídeo Animatic / Previsualización <span class="optional-tag">(Opcional)</span>
+          </label>
+          <div class="file-picker-row">
+            <input type="text" id="new-proj-video" class="input-dark file-path-input mono-input" placeholder="Ruta al vídeo animatic de referencia (.mp4, .mov)...">
+            <button type="button" id="btn-browse-new-video" class="btn-file-browse">
+              <span class="btn-icon">🎬</span> Examinar...
+            </button>
+          </div>
+          <div class="media-hint-row">
+            <span id="new-video-status" class="media-hint-badge hint-idle">Opcional: Si dispones de un animatic borrador para sincronía visual.</span>
+          </div>
+        </div>
+
+        <!-- Parámetros Técnicos del Timeline -->
+        <div class="form-row-grid-3 mb-12">
+          <div class="form-group">
+            <label for="new-proj-bpm" class="form-label">Tempo (BPM)</label>
+            <input type="number" id="new-proj-bpm" class="input-dark mono-input" value="93" step="0.1" min="30" max="300">
+          </div>
+          <div class="form-group">
+            <label for="new-proj-fps" class="form-label">FPS (Fotogramas)</label>
+            <select id="new-proj-fps" class="input-dark">
+              <option value="24">24 fps (Cine)</option>
+              <option value="25">25 fps (PAL)</option>
+              <option value="30" selected>30 fps (Web / Video)</option>
+              <option value="60">60 fps (Fluido)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="new-proj-duration" class="form-label">Duración Total (s)</label>
+            <input type="number" id="new-proj-duration" class="input-dark mono-input" value="60.0" step="0.01" min="1">
+          </div>
+        </div>
+
+        <!-- Opciones de Auto-Generación -->
+        <div class="form-group auto-shots-box mb-8">
+          <label class="checkbox-label" for="new-proj-auto-shots">
+            <input type="checkbox" id="new-proj-auto-shots" checked>
+            <span class="checkbox-text">Generar planos automáticamente alineados con las secciones de la partitura ABC</span>
+          </label>
+          <div class="auto-shots-note">Si no hay partitura, se creará un plano inicial que abarcará la duración completa.</div>
+        </div>
+      </div>
+
+      <div class="image-modal-footer project-modal-footer">
+        <button type="button" id="btn-cancel-new-proj" class="btn-subtle">Cancelar</button>
+        <button type="button" id="btn-confirm-new-proj" class="btn-cta-purple">✨ Crear Proyecto</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Ajustes de Medios del Proyecto Actual -->
+  <div id="modal-project-media" class="image-modal-backdrop" style="display: none;">
+    <div class="project-modal-dialog">
+      <div class="image-modal-header">
+        <div class="modal-title-group">
+          <span class="modal-title-badge">CONFIGURACIÓN DE MEDIOS</span>
+          <span class="modal-title">Ajustes de Medios del Proyecto</span>
+        </div>
+        <button type="button" id="btn-close-media-modal" class="btn-modal-close" title="Cerrar (Esc)">×</button>
+      </div>
+
+      <div class="project-modal-body">
+        <p class="project-modal-intro">
+          Actualiza o intercambia las fuentes de audio maestro, partitura ABC o previsualización sin alterar los planos, prompts ni keyframes existentes.
+        </p>
+
+        <!-- Pista de Audio Maestro Actual -->
+        <div class="form-group mb-12">
+          <label class="form-label">Audio Maestro (WAV / MP3 / FLAC)</label>
+          <div class="file-picker-row">
+            <input type="text" id="cur-media-audio" class="input-dark file-path-input mono-input" placeholder="Ruta al archivo maestro de audio...">
+            <button type="button" id="btn-browse-cur-audio" class="btn-file-browse">
+              <span class="btn-icon">📁</span> Cambiar...
+            </button>
+          </div>
+          <div class="media-hint-row">
+            <span id="cur-audio-status" class="media-hint-badge hint-idle">Pista maestra actual.</span>
+          </div>
+        </div>
+
+        <!-- Partitura Musical ABC Actual -->
+        <div class="form-group mb-12">
+          <label class="form-label">Partitura Musical ABC (YuE2 / Cadentrail)</label>
+          <div class="file-picker-row">
+            <input type="text" id="cur-media-score" class="input-dark file-path-input mono-input" placeholder="Ruta a la partitura ABC...">
+            <button type="button" id="btn-browse-cur-score" class="btn-file-browse">
+              <span class="btn-icon">🎼</span> Cambiar...
+            </button>
+          </div>
+          <div class="media-hint-row">
+            <span id="cur-score-status" class="media-hint-badge hint-idle">Partitura ABC cargada.</span>
+          </div>
+        </div>
+
+        <!-- Vídeo Animatic Actual -->
+        <div class="form-group mb-12">
+          <label class="form-label">Vídeo Animatic / Previsualización MP4</label>
+          <div class="file-picker-row">
+            <input type="text" id="cur-media-video" class="input-dark file-path-input mono-input" placeholder="Ruta al vídeo animatic...">
+            <button type="button" id="btn-browse-cur-video" class="btn-file-browse">
+              <span class="btn-icon">🎬</span> Cambiar...
+            </button>
+          </div>
+        </div>
+
+        <!-- Parámetros Técnicos -->
+        <div class="form-row-grid-3 mb-12">
+          <div class="form-group">
+            <label for="cur-media-bpm" class="form-label">Tempo (BPM)</label>
+            <input type="number" id="cur-media-bpm" class="input-dark mono-input" step="0.1" min="30" max="300">
+          </div>
+          <div class="form-group">
+            <label for="cur-media-fps" class="form-label">FPS</label>
+            <input type="number" id="cur-media-fps" class="input-dark mono-input" step="1" min="1" max="120">
+          </div>
+          <div class="form-group">
+            <label for="cur-media-duration" class="form-label">Duración Total (s)</label>
+            <input type="number" id="cur-media-duration" class="input-dark mono-input" step="0.01" min="1">
+          </div>
+        </div>
+      </div>
+
+      <div class="image-modal-footer project-modal-footer">
+        <button type="button" id="btn-cancel-media-modal" class="btn-subtle">Cancelar</button>
+        <button type="button" id="btn-apply-media-modal" class="btn-cta-purple">💾 Aplicar Ajustes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Historial y Generación de Versiones de Vídeo Preview -->
+  <div id="modal-preview-versions" class="image-modal-backdrop" style="display: none;">
+    <div class="project-modal-dialog preview-versions-modal-dialog">
+      <div class="image-modal-header">
+        <div class="modal-title-group">
+          <span class="modal-title-badge">PREVIEW & ANIMATIC</span>
+          <span class="modal-title">Versiones de Vídeo Previsualización</span>
+        </div>
+        <button type="button" id="btn-close-preview-modal" class="btn-modal-close" title="Cerrar (Esc)">×</button>
+      </div>
+
+      <div class="project-modal-body">
+        <!-- Banner de Inmutabilidad y Protección -->
+        <div class="preview-safety-banner">
+          <div class="safety-icon">🛡️</div>
+          <div class="safety-text">
+            <strong>Protección Absoluta de Versiones Previas:</strong> Los vídeos generados nunca se sobrescriben. Cada render crea una nueva versión inmutable con sellado de tiempo, permitiendo alternar o volver a cualquier versión anterior al instante.
+          </div>
+        </div>
+
+        <!-- Versión Activa Actual -->
+        <div class="preview-active-box mb-12">
+          <div class="active-box-header">
+            <span class="active-dot"></span>
+            <span class="active-label">VERSIÓN EN REPRODUCCIÓN:</span>
+            <span id="preview-active-name" class="active-filename">Awaken_The_Lyre_Master_Preview_Animatic_1080p.mp4</span>
+          </div>
+          <div id="preview-active-details" class="active-details">
+            Cargando detalles de la versión activa...
+          </div>
+        </div>
+
+        <!-- Bloques: Historial de Versiones vs Generar Nueva -->
+        <div class="preview-sections-grid">
+          <!-- Columna Izquierda: Historial y Selector de Versiones -->
+          <div class="preview-history-pane">
+            <div class="pane-header">
+              <span class="pane-title">🎞️ Versiones Guardadas (<span id="preview-versions-count">0</span>)</span>
+              <button type="button" id="btn-refresh-preview-list" class="btn-mini-refresh" title="Refrescar lista desde disco">↻</button>
+            </div>
+            <div id="preview-versions-list" class="preview-versions-list">
+              <!-- Las tarjetas de versión se insertan dinámicamente aquí -->
+            </div>
+          </div>
+
+          <!-- Columna Derecha: Generador de Animatic Local (FFmpeg) -->
+          <div class="preview-generator-pane">
+            <div class="pane-header">
+              <span class="pane-title">⚡ Generar Nueva Versión Local</span>
+              <span class="badge-cost-zero">$0 · FFmpeg Local</span>
+            </div>
+            <div class="generator-intro">
+              Cose los keyframes asignados a los planos con la duración exacta de cada corte, sincronizados con el audio maestro.
+            </div>
+
+            <div class="form-group mb-8">
+              <label for="preview-gen-label" class="form-label">Etiqueta / Nombre Descriptivo (opcional)</label>
+              <input type="text" id="preview-gen-label" class="input-dark mono-input" placeholder="ej. nuevo_corte_planos, animatic_v2...">
+            </div>
+
+            <div class="form-row-grid-2 mb-8">
+              <div class="form-group">
+                <label for="preview-gen-res" class="form-label">Resolución</label>
+                <select id="preview-gen-res" class="input-dark">
+                  <option value="1920x1080" selected>1080p Full HD (1920x1080)</option>
+                  <option value="1280x720">720p HD (1280x720) - Rápido</option>
+                  <option value="854x480">480p SD (854x480) - Ligero</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="preview-gen-fps" class="form-label">Velocidad (FPS)</label>
+                <input type="number" id="preview-gen-fps" class="input-dark mono-input" value="30" min="15" max="60">
+              </div>
+            </div>
+
+            <div class="form-group mb-12">
+              <label class="checkbox-label" for="preview-gen-burn-subs">
+                <input type="checkbox" id="preview-gen-burn-subs" checked>
+                <span class="checkbox-text">Incrustar subtítulos líricos ASS (código de color por voz)</span>
+              </label>
+            </div>
+
+            <!-- Progreso de Renderizado Local -->
+            <div id="preview-gen-progress-box" class="preview-progress-box" style="display: none;">
+              <div class="progress-header">
+                <span id="preview-progress-status" class="progress-status-text">Codificando con FFmpeg...</span>
+                <span id="preview-progress-percent" class="progress-percent">0%</span>
+              </div>
+              <div class="progress-track">
+                <div id="preview-progress-bar" class="progress-fill" style="width: 0%;"></div>
+              </div>
+              <div id="preview-progress-info" class="progress-info-subtext">Fotograma: 0 | Tiempo: 00:00:00</div>
+            </div>
+
+            <div class="generator-actions">
+              <button type="button" id="btn-start-generate-preview" class="btn-cta-purple btn-full-width">
+                <span class="btn-icon">⚡</span> Iniciar Renderizado Local
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="image-modal-footer project-modal-footer">
+        <button type="button" id="btn-cancel-preview-modal" class="btn-subtle">Cerrar</button>
       </div>
     </div>
   </div>

@@ -1,6 +1,8 @@
 const { app, BrowserWindow, ipcMain, protocol, net, Menu, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
+const { spawn, execSync, exec } = require('child_process');
 const { Readable } = require('stream');
 const { pathToFileURL } = require('url');
 const { WebSocketServer } = require('ws');
@@ -268,18 +270,6 @@ function registerMediaProtocol() {
       // Handle host if present (e.g., media-file://path/to/file)
       if (urlObj.host && urlObj.host !== 'localhost' && !filePath.startsWith('/' + urlObj.host)) {
         filePath = '/' + urlObj.host + filePath;
-      }
-
-      if (!fs.existsSync(filePath)) {
-        // Fallback check for legacy turnaround names
-        const canonicalBase = '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets';
-        if (/turnaround_vega/i.test(filePath)) {
-          filePath = path.join(canonicalBase, 'Vega_Character_Sheet_13views.png');
-        } else if (/turnaround_nova/i.test(filePath)) {
-          filePath = path.join(canonicalBase, 'Nova_Character_Sheet_13views.png');
-        } else if (/turnaround_twinber/i.test(filePath)) {
-          filePath = path.join(canonicalBase, 'Twinber_Character_Sheet_13views.png');
-        }
       }
 
       if (!fs.existsSync(filePath)) {
@@ -602,8 +592,7 @@ function setupIPC() {
 
   ipcMain.handle('dialog:openImage', async (_event, options = {}) => {
     if (!mainWindow) return { canceled: true };
-    const defaultSheetsDir = '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets';
-    const initialDir = (options && options.defaultPath) || (fs.existsSync(defaultSheetsDir) ? defaultSheetsDir : DEFAULT_PROJECTS_DIR);
+    const initialDir = (options && options.defaultPath) || DEFAULT_PROJECTS_DIR;
     const dialogTitle = (options && options.title) || 'Seleccionar Imagen';
     const res = await dialog.showOpenDialog(mainWindow, {
       title: dialogTitle,
@@ -618,6 +607,352 @@ function setupIPC() {
       return { canceled: true };
     }
     return { canceled: false, filePath: res.filePaths[0] };
+  });
+
+  ipcMain.handle('dialog:openAudio', async (_event, options = {}) => {
+    if (!mainWindow) return { canceled: true };
+    const defaultAudioDir = '/home/twinber/Nova/iaLabs/proyectos';
+    const initialDir = (options && options.defaultPath) || (fs.existsSync(defaultAudioDir) ? defaultAudioDir : DEFAULT_PROJECTS_DIR);
+    const dialogTitle = (options && options.title) || 'Seleccionar Pista de Audio Maestro';
+    const res = await dialog.showOpenDialog(mainWindow, {
+      title: dialogTitle,
+      defaultPath: initialDir,
+      properties: ['openFile'],
+      filters: [
+        { name: 'Audio (*.wav, *.mp3, *.flac, *.ogg, *.m4a, *.aac)', extensions: ['wav', 'mp3', 'flac', 'ogg', 'm4a', 'aac'] },
+        { name: 'Todos los archivos', extensions: ['*'] }
+      ]
+    });
+    if (res.canceled || !res.filePaths || res.filePaths.length === 0) {
+      return { canceled: true };
+    }
+    return { canceled: false, filePath: res.filePaths[0] };
+  });
+
+  ipcMain.handle('dialog:openScore', async (_event, options = {}) => {
+    if (!mainWindow) return { canceled: true };
+    const defaultScoreDir = '/home/twinber/Nova/iaLabs/proyectos';
+    const initialDir = (options && options.defaultPath) || (fs.existsSync(defaultScoreDir) ? defaultScoreDir : DEFAULT_PROJECTS_DIR);
+    const dialogTitle = (options && options.title) || 'Seleccionar Partitura Musical ABC';
+    const res = await dialog.showOpenDialog(mainWindow, {
+      title: dialogTitle,
+      defaultPath: initialDir,
+      properties: ['openFile'],
+      filters: [
+        { name: 'Partitura ABC (*.abc, *.txt)', extensions: ['abc', 'txt'] },
+        { name: 'Todos los archivos', extensions: ['*'] }
+      ]
+    });
+    if (res.canceled || !res.filePaths || res.filePaths.length === 0) {
+      return { canceled: true };
+    }
+    return { canceled: false, filePath: res.filePaths[0] };
+  });
+
+  ipcMain.handle('dialog:openVideo', async (_event, options = {}) => {
+    if (!mainWindow) return { canceled: true };
+    const defaultVideoDir = '/home/twinber/Nova/iaLabs/proyectos';
+    const initialDir = (options && options.defaultPath) || (fs.existsSync(defaultVideoDir) ? defaultVideoDir : DEFAULT_PROJECTS_DIR);
+    const dialogTitle = (options && options.title) || 'Seleccionar Vídeo Animatic / Previsualización';
+    const res = await dialog.showOpenDialog(mainWindow, {
+      title: dialogTitle,
+      defaultPath: initialDir,
+      properties: ['openFile'],
+      filters: [
+        { name: 'Vídeo (*.mp4, *.mov, *.webm, *.mkv)', extensions: ['mp4', 'mov', 'webm', 'mkv'] },
+        { name: 'Todos los archivos', extensions: ['*'] }
+      ]
+    });
+    if (res.canceled || !res.filePaths || res.filePaths.length === 0) {
+      return { canceled: true };
+    }
+    return { canceled: false, filePath: res.filePaths[0] };
+  });
+
+  ipcMain.handle('fs:readFileText', async (_event, filePath) => {
+    if (!filePath || typeof filePath !== 'string') {
+      return { error: 'Ruta no válida' };
+    }
+    try {
+      if (!fs.existsSync(filePath)) {
+        return { error: 'El archivo no existe' };
+      }
+      const content = fs.readFileSync(filePath, 'utf8');
+      return { success: true, content };
+    } catch (err) {
+      return { error: err.message };
+    }
+  });
+
+  // ==========================================================================
+  // Video Preview Versions & Local Animatic Generator (FFmpeg without RunPod)
+  // ==========================================================================
+
+  ipcMain.handle('preview:listVersions', async (_event, options = {}) => {
+    try {
+      let previewDir = null;
+      const currentPath = options.currentPreviewPath;
+      const projectPath = options.projectPath;
+
+      if (currentPath && typeof currentPath === 'string') {
+        const dir = path.dirname(currentPath);
+        if (fs.existsSync(dir)) {
+          previewDir = dir;
+        }
+      }
+
+      if (!previewDir && projectPath && typeof projectPath === 'string') {
+        const cand1 = path.join(path.dirname(projectPath), 'video', 'preview');
+        const cand2 = path.join(path.dirname(projectPath), 'preview');
+        const cand3 = path.join(path.dirname(projectPath), 'previews');
+        if (fs.existsSync(cand1)) previewDir = cand1;
+        else if (fs.existsSync(cand2)) previewDir = cand2;
+        else if (fs.existsSync(cand3)) previewDir = cand3;
+      }
+
+      if (!previewDir || !fs.existsSync(previewDir)) {
+        return { success: false, versions: [], directory: previewDir || '' };
+      }
+
+      const files = fs.readdirSync(previewDir);
+      const videoExts = ['.mp4', '.mov', '.mkv', '.webm'];
+      const versions = [];
+
+      for (const f of files) {
+        const ext = path.extname(f).toLowerCase();
+        if (!videoExts.includes(ext)) continue;
+        const fullPath = path.join(previewDir, f);
+        try {
+          const stat = fs.statSync(fullPath);
+          const sizeMB = (stat.size / (1024 * 1024)).toFixed(1);
+          const isActive = Boolean(currentPath && path.resolve(currentPath) === path.resolve(fullPath));
+          
+          let label = f;
+          if (f.toLowerCase().includes('master')) {
+            label = `Master Original (${f})`;
+          } else {
+            const verMatch = f.match(/v(\d+)/i);
+            if (verMatch) {
+              label = `Versión ${verMatch[1]} (${f})`;
+            }
+          }
+
+          versions.push({
+            name: f,
+            label: label,
+            path: fullPath,
+            sizeBytes: stat.size,
+            sizeFormatted: `${sizeMB} MB`,
+            mtime: stat.mtime.toISOString(),
+            isActive: isActive
+          });
+        } catch (_) {}
+      }
+
+      // Sort: active first, then newest first
+      versions.sort((a, b) => new Date(b.mtime) - new Date(a.mtime));
+
+      return {
+        success: true,
+        directory: previewDir,
+        currentPath: currentPath || '',
+        versions
+      };
+    } catch (err) {
+      console.error('[Preview] listVersions error:', err);
+      return { success: false, error: err.message, versions: [] };
+    }
+  });
+
+  ipcMain.handle('preview:generateLocal', async (_event, params = {}) => {
+    if (!mainWindow) return { success: false, error: 'Ventana no disponible' };
+
+    try {
+      const projectData = params.projectData;
+      if (!projectData || !Array.isArray(projectData.shots) || projectData.shots.length === 0) {
+        return { success: false, error: 'No hay planos en el proyecto para generar el preview' };
+      }
+
+      // 1. Determine output directory
+      let outDir = null;
+      if (projectData.media && projectData.media.video_preview && typeof projectData.media.video_preview === 'string') {
+        const dir = path.dirname(projectData.media.video_preview);
+        if (fs.existsSync(dir)) outDir = dir;
+      }
+      if (!outDir && params.projectPath && typeof params.projectPath === 'string') {
+        outDir = path.join(path.dirname(params.projectPath), 'video', 'preview');
+      }
+      if (!outDir) {
+        outDir = path.join(DEFAULT_PROJECTS_DIR, 'preview');
+      }
+      fs.mkdirSync(outDir, { recursive: true });
+
+      // 2. Determine unique version filename to GUARANTEE NO OVERWRITE
+      const existingFiles = fs.readdirSync(outDir);
+      let highestVer = 1;
+      for (const f of existingFiles) {
+        const m = f.match(/v(\d+)/i);
+        if (m) {
+          const num = parseInt(m[1], 10);
+          if (num >= highestVer) highestVer = num;
+        }
+      }
+      const nextVer = highestVer + 1;
+      const now = new Date();
+      const ts = now.toISOString().replace(/[-:]/g, '').replace('T', '_').split('.')[0];
+      
+      let baseName = (params.customName && params.customName.trim())
+        ? params.customName.trim().replace(/[^a-zA-Z0-9_-]/g, '_')
+        : `preview_v${String(nextVer).padStart(2, '0')}_${ts}`;
+      
+      if (!baseName.endsWith('.mp4')) {
+        baseName += '.mp4';
+      }
+
+      let outFilePath = path.join(outDir, baseName);
+      if (fs.existsSync(outFilePath)) {
+        outFilePath = path.join(outDir, `preview_v${String(nextVer).padStart(2, '0')}_${ts}_${Date.now().toString(36)}.mp4`);
+      }
+
+      // 3. Prepare shots & fallback frames
+      const shots = [...projectData.shots].sort((a, b) => (a.start_time || 0) - (b.start_time || 0));
+      const concatLines = ['ffconcat version 1.0'];
+      const tempFiles = [];
+
+      for (let i = 0; i < shots.length; i++) {
+        const sh = shots[i];
+        const dur = Math.max(0.04, Number((sh.end_time - sh.start_time).toFixed(4)));
+        let imgPath = sh.image_path;
+
+        if (!imgPath || !fs.existsSync(imgPath)) {
+          const placeholderPath = path.join(os.tmpdir(), `shot_ph_${sh.id}_${Date.now()}.png`);
+          tempFiles.push(placeholderPath);
+          const titleEsc = (sh.title || sh.name || `Plano ${sh.id}`).replace(/['"\\]/g, ' ');
+          try {
+            execSync(`ffmpeg -y -f lavfi -i color=c=0x141622:s=1920x1080:d=1 -vf "drawtext=text='Plano ${sh.id} — ${titleEsc}':fontcolor=0x38bdf8:fontsize=48:x=(w-text_w)/2:y=(h-text_h)/2" -frames:v 1 "${placeholderPath}"`, { stdio: 'ignore' });
+            imgPath = placeholderPath;
+          } catch (_) {
+            imgPath = sh.image_path;
+          }
+        }
+
+        if (imgPath && fs.existsSync(imgPath)) {
+          concatLines.push(`file '${imgPath.replace(/'/g, "'\\''")}'`);
+          concatLines.push(`duration ${dur}`);
+        }
+      }
+
+      // In ffconcat, the last file needs to be repeated once without duration so the last duration is respected
+      if (shots.length > 0 && concatLines.length > 2) {
+        const lastLine = concatLines[concatLines.length - 2];
+        concatLines.push(lastLine);
+      }
+
+      const concatFilePath = path.join(os.tmpdir(), `animatic_concat_${Date.now()}.txt`);
+      fs.writeFileSync(concatFilePath, concatLines.join('\n'), 'utf8');
+      tempFiles.push(concatFilePath);
+
+      // 4. Audio source
+      const audioMaster = projectData.media && (projectData.media.audio_master || projectData.media.audioMaster);
+      const hasAudio = audioMaster && fs.existsSync(audioMaster);
+
+      // 5. Build FFmpeg command
+      const ffmpegArgs = [
+        '-y',
+        '-f', 'concat',
+        '-safe', '0',
+        '-i', concatFilePath
+      ];
+
+      if (hasAudio) {
+        ffmpegArgs.push('-i', audioMaster);
+      } else {
+        ffmpegArgs.push('-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=48000');
+      }
+
+      const resolution = params.resolution === '720p' ? { w: 1280, h: 720 } : { w: 1920, h: 1080 };
+      let vf = `scale=${resolution.w}:${resolution.h}:force_original_aspect_ratio=decrease,pad=${resolution.w}:${resolution.h}:(ow-iw)/2:(oh-ih)/2,format=yuv420p`;
+
+      const subFile = projectData.media && (projectData.media.subtitles_ass || projectData.media.subtitlesAss);
+      if (params.burnSubtitles !== false && subFile && fs.existsSync(subFile)) {
+        const escapedSub = subFile.replace(/\\/g, '/').replace(/:/g, '\\:');
+        vf += `,ass='${escapedSub}'`;
+      }
+
+      const fps = Number(params.fps) || Number(projectData.fps) || 30;
+
+      ffmpegArgs.push(
+        '-vf', vf,
+        '-c:v', 'libx264',
+        '-preset', 'veryfast',
+        '-crf', '20',
+        '-pix_fmt', 'yuv420p',
+        '-r', String(fps),
+        '-c:a', 'aac',
+        '-b:a', '192k',
+        '-shortest',
+        outFilePath
+      );
+
+      console.log('[Preview] Running FFmpeg:', 'ffmpeg', ffmpegArgs.join(' '));
+
+      // 6. Execute FFmpeg with progress tracking
+      return new Promise((resolve) => {
+        const proc = spawn('ffmpeg', ffmpegArgs);
+        let stderrData = '';
+
+        proc.stderr.on('data', (chunk) => {
+          const str = chunk.toString();
+          stderrData += str;
+          const timeMatch = str.match(/time=(\d+:\d+:\d+\.\d+)/);
+          const frameMatch = str.match(/frame=\s*(\d+)/);
+          if (timeMatch || frameMatch) {
+            mainWindow.webContents.send('preview:progress', {
+              time: timeMatch ? timeMatch[1] : null,
+              frame: frameMatch ? parseInt(frameMatch[1], 10) : null
+            });
+          }
+        });
+
+        proc.on('close', (code) => {
+          for (const tmp of tempFiles) {
+            try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch (_) {}
+          }
+
+          if (code === 0 && fs.existsSync(outFilePath)) {
+            const stat = fs.statSync(outFilePath);
+            const sizeMB = (stat.size / (1024 * 1024)).toFixed(1);
+            console.log(`[Preview] Generated preview successfully: ${outFilePath} (${sizeMB} MB)`);
+            resolve({
+              success: true,
+              filePath: outFilePath,
+              fileName: path.basename(outFilePath),
+              sizeBytes: stat.size,
+              sizeFormatted: `${sizeMB} MB`,
+              directory: outDir,
+              versionNum: nextVer
+            });
+          } else {
+            console.error('[Preview] FFmpeg failed with code:', code, stderrData.slice(-500));
+            resolve({
+              success: false,
+              error: `FFmpeg failed with exit code ${code}`,
+              details: stderrData.slice(-1000)
+            });
+          }
+        });
+
+        proc.on('error', (err) => {
+          for (const tmp of tempFiles) {
+            try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch (_) {}
+          }
+          resolve({ success: false, error: err.message });
+        });
+      });
+    } catch (err) {
+      console.error('[Preview] generateLocal error:', err);
+      return { success: false, error: err.message };
+    }
   });
 
   // Keyframe Requests Queue Management (Nova Co-Creation)

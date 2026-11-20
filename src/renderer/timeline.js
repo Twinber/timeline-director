@@ -44,6 +44,24 @@
       .replace(/'/g, '&#39;');
   }
 
+  function hexToRgba(hex, alpha = 0.25) {
+    if (!hex || typeof hex !== 'string') return `rgba(0, 240, 255, ${alpha})`;
+    const clean = hex.replace('#', '').trim();
+    if (clean.length === 3) {
+      const r = parseInt(clean[0] + clean[0], 16) || 0;
+      const g = parseInt(clean[1] + clean[1], 16) || 0;
+      const b = parseInt(clean[2] + clean[2], 16) || 0;
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+    if (clean.length >= 6) {
+      const r = parseInt(clean.substring(0, 2), 16) || 0;
+      const g = parseInt(clean.substring(2, 4), 16) || 0;
+      const b = parseInt(clean.substring(4, 6), 16) || 0;
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+    return `rgba(0, 240, 255, ${alpha})`;
+  }
+
   /**
    * Calculates LatentSync phonetic pre-roll (+5 frames) and post-roll (+8 frames)
    * with strict clamping at 0.0s and total audio duration.
@@ -197,7 +215,7 @@
       this.bpm = options.bpm || 93.0;
       this.minDuration = 1.0 / this.fps; // 0.033333s (1 frame)
 
-      this.zoomLevel = options.zoomLevel || 3;
+      this.zoomLevel = options.zoomLevel !== undefined ? options.zoomLevel : 1.0;
       this.pixelsPerSecond = this.calculatePixelsPerSecond(this.zoomLevel);
       this.editMode = options.editMode || 'select'; // 'select' | 'rolling' | 'ripple'
       this.bpmSnapEnabled = options.bpmSnapEnabled !== undefined ? options.bpmSnapEnabled : true;
@@ -220,15 +238,23 @@
       this.onSeekCallbacks = [];
       this.onShotSelectCallbacks = [];
       this.onAtmosphereSelectCallbacks = [];
+      this.onVoiceSelectCallbacks = [];
+      this.onVoiceChangeCallbacks = [];
       this.onProjectChangeCallbacks = [];
+      this.onBeforeEditCallbacks = [];
       this.onEditModeChangeCallbacks = [];
       this.onSnapToggleCallbacks = [];
 
+      this.selectedVoiceIndex = -1;
+
       // DOM Elements Cache
       this.container = options.container || (typeof document !== 'undefined' ? document.getElementById('bottom-timeline') : null);
+      this.scrollViewport = typeof document !== 'undefined' ? document.getElementById('timeline-scroll-viewport') : null;
+      this.scrollContent = typeof document !== 'undefined' ? document.getElementById('timeline-scroll-content') : null;
       this.rulerContainer = typeof document !== 'undefined' ? document.getElementById('time-ruler') : null;
       this.rulerTicks = typeof document !== 'undefined' ? document.getElementById('ruler-ticks') : null;
       this.rulerPlayhead = typeof document !== 'undefined' ? document.getElementById('ruler-playhead') : null;
+      this.rulerPlayheadBadge = typeof document !== 'undefined' ? document.getElementById('ruler-playhead-badge') : null;
       this.trackLanes = typeof document !== 'undefined' ? document.getElementById('track-lanes') : null;
       this.laneScore = typeof document !== 'undefined' ? document.getElementById('lane-score-content') : null;
       this.laneAtmosphere = typeof document !== 'undefined' ? document.getElementById('lane-atmosphere-content') : null;
@@ -239,6 +265,10 @@
       this.snapIndicator = typeof document !== 'undefined' ? document.getElementById('timeline-snap-indicator') : null;
       this.currentBarDisplay = typeof document !== 'undefined' ? document.getElementById('current-bar-display') : null;
       this.zoomSlider = typeof document !== 'undefined' ? document.getElementById('timeline-zoom-slider') : null;
+      this.btnZoomIn = typeof document !== 'undefined' ? document.getElementById('btn-zoom-in') : null;
+      this.btnZoomOut = typeof document !== 'undefined' ? document.getElementById('btn-zoom-out') : null;
+      this.btnZoomFit = typeof document !== 'undefined' ? document.getElementById('btn-zoom-fit') : null;
+      this.zoomBadge = typeof document !== 'undefined' ? document.getElementById('zoom-level-badge') : null;
       this.snapBadge = typeof document !== 'undefined' ? document.querySelector('.snap-badge') : null;
 
       // Tool buttons
@@ -257,6 +287,20 @@
       this.activeDragShotId = null;
       this.dragStartX = 0;
       this.dragStartTime = 0;
+    }
+
+    getTimeFromEvent(e) {
+      const contentEl = this.scrollContent || this.trackLanes || this.rulerContainer;
+      if (!contentEl || typeof contentEl.getBoundingClientRect !== 'function') return 0.0;
+      const rect = contentEl.getBoundingClientRect();
+      const clientX = (e && typeof e.clientX === 'number')
+        ? e.clientX
+        : (e && e.touches && e.touches[0] && typeof e.touches[0].clientX === 'number' ? e.touches[0].clientX : 0);
+      const offsetX = clientX - rect.left;
+      const totalWidth = rect.width;
+      if (totalWidth <= 0) return 0.0;
+      const ratio = Math.max(0.0, Math.min(1.0, offsetX / totalWidth));
+      return Number((ratio * this.totalDuration).toFixed(3));
     }
 
     calculatePixelsPerSecond(zoom) {
@@ -297,6 +341,7 @@
       }
 
       this.bindDOMEvents();
+      this.setZoom(this.zoomLevel);
       this.render();
       return this;
     }
@@ -326,11 +371,37 @@
         this.btnBpmSnap.addEventListener('click', () => this.toggleBpmSnap());
       }
 
-      // Zoom slider
+      // Zoom slider & buttons
       if (this.zoomSlider) {
         this.zoomSlider.addEventListener('input', (e) => {
           this.setZoom(parseFloat(e.target.value));
         });
+      }
+      if (this.btnZoomIn) {
+        this.btnZoomIn.addEventListener('click', () => {
+          this.setZoom(this.zoomLevel + 0.5);
+        });
+      }
+      if (this.btnZoomOut) {
+        this.btnZoomOut.addEventListener('click', () => {
+          this.setZoom(this.zoomLevel - 0.5);
+        });
+      }
+      if (this.btnZoomFit) {
+        this.btnZoomFit.addEventListener('click', () => {
+          this.setZoom(1.0);
+        });
+      }
+
+      // Mouse wheel zoom on timeline viewport with Ctrl key
+      if (this.scrollViewport) {
+        this.scrollViewport.addEventListener('wheel', (e) => {
+          if (e.ctrlKey) {
+            e.preventDefault();
+            const delta = e.deltaY < 0 ? 0.25 : -0.25;
+            this.setZoom(this.zoomLevel + delta);
+          }
+        }, { passive: false });
       }
 
       // Ruler and Lane click/scrub seek
@@ -345,17 +416,12 @@
           if (e.target.classList && (
             e.target.classList.contains('timeline-lanes') ||
             e.target.classList.contains('track-content') ||
-            e.target.classList.contains('track-lane')
+            e.target.classList.contains('track-lane') ||
+            e.target.classList.contains('track-lane-content') ||
+            e.target.classList.contains('vox-lane-guide')
           )) {
             this.handleRulerScrubStart(e);
           }
-        });
-      }
-
-      // Synchronized horizontal scroll between ruler and track lanes
-      if (this.trackLanes && this.rulerContainer) {
-        this.trackLanes.addEventListener('scroll', () => {
-          this.rulerContainer.scrollLeft = this.trackLanes.scrollLeft;
         });
       }
 
@@ -423,7 +489,7 @@
     setAtmosphere(atmosphere) {
       if (Array.isArray(atmosphere)) {
         this.atmosphere = JSON.parse(JSON.stringify(atmosphere));
-        this.renderTrackAtmosphere();
+        if (this.laneAtmosphere) this.renderTrackAtmosphere();
       }
     }
 
@@ -435,13 +501,30 @@
     }
 
     setZoom(zoomLevel) {
-      this.zoomLevel = Math.max(1, Math.min(10, zoomLevel));
+      const oldZoom = this.zoomLevel !== undefined ? this.zoomLevel : 1.0;
+      this.zoomLevel = Math.max(1.0, Math.min(10.0, Number(zoomLevel) || 1.0));
       this.pixelsPerSecond = this.calculatePixelsPerSecond(this.zoomLevel);
+
       if (this.zoomSlider) {
         this.zoomSlider.value = this.zoomLevel;
       }
+      if (this.zoomBadge) {
+        this.zoomBadge.textContent = `${this.zoomLevel.toFixed(1)}x`;
+      }
+
+      if (this.scrollContent) {
+        this.scrollContent.style.width = `${(this.zoomLevel * 100).toFixed(1)}%`;
+      }
+
+      // Center playhead in viewport if zoom changed
+      if (this.scrollViewport && this.scrollContent && Math.abs(this.zoomLevel - oldZoom) > 0.01) {
+        const contentW = this.scrollContent.scrollWidth;
+        const viewportW = this.scrollViewport.clientWidth;
+        const playheadPx = (this.currentTime / this.totalDuration) * contentW;
+        this.scrollViewport.scrollLeft = Math.max(0, playheadPx - (viewportW / 2));
+      }
+
       this.renderRuler();
-      this.render();
     }
 
     setEditMode(mode) {
@@ -527,13 +610,10 @@
     }
 
     showSnapIndicator(timeSeconds, typeClass = 'snap-bar') {
-      if (!this.snapIndicator || !this.trackLanes) return;
-      const headerOffsetPx = 120;
-      const contentWidth = Math.max(1, this.trackLanes.clientWidth - headerOffsetPx);
+      if (!this.snapIndicator) return;
       const percent = Math.min(100, Math.max(0, (timeSeconds / this.totalDuration) * 100));
-      const leftPx = headerOffsetPx + (percent / 100) * contentWidth;
 
-      this.snapIndicator.style.left = `${leftPx}px`;
+      this.snapIndicator.style.left = `${percent}%`;
       this.snapIndicator.className = `timeline-snap-indicator ${typeClass}`;
       this.snapIndicator.style.display = 'block';
     }
@@ -551,16 +631,27 @@
       const t = Math.max(0.0, Math.min(this.totalDuration, Number(timeSeconds) || 0.0));
       this.currentTime = t;
 
-      const headerOffsetPx = 120;
-      const rulerWidth = this.rulerContainer ? Math.max(1, this.rulerContainer.clientWidth - headerOffsetPx) : 1000;
       const percent = Math.min(100, Math.max(0, (t / this.totalDuration) * 100));
-      const leftPx = headerOffsetPx + (percent / 100) * rulerWidth;
 
       if (this.rulerPlayhead) {
-        this.rulerPlayhead.style.left = `${leftPx}px`;
+        this.rulerPlayhead.style.left = `${percent}%`;
+      }
+      if (this.rulerPlayheadBadge) {
+        this.rulerPlayheadBadge.textContent = this.formatPlayheadBadge(t);
       }
       if (this.scrubberLine) {
-        this.scrubberLine.style.left = `${leftPx}px`;
+        this.scrubberLine.style.left = `${percent}%`;
+      }
+
+      // Auto-scroll viewport if playhead moves out of visible bounds during playback
+      if (source === 'external' && this.scrollViewport && this.scrollContent && this.zoomLevel > 1.0) {
+        const contentW = this.scrollContent.scrollWidth;
+        const viewportW = this.scrollViewport.clientWidth;
+        const playheadPx = (percent / 100) * contentW;
+        const currentScroll = this.scrollViewport.scrollLeft;
+        if (playheadPx > currentScroll + viewportW - 40 || playheadPx < currentScroll) {
+          this.scrollViewport.scrollLeft = Math.max(0, playheadPx - 60);
+        }
       }
 
       // Update current bar counter
@@ -588,13 +679,27 @@
       }
     }
 
+    formatPlayheadBadge(timeSeconds) {
+      const t = Math.max(0, Number(timeSeconds) || 0);
+      const totalSec = Math.floor(t);
+      const tenths = Math.floor((t - totalSec) * 10);
+      const mm = Math.floor(totalSec / 60);
+      const ss = totalSec % 60;
+      const mmStr = String(mm).padStart(2, '0');
+      const ssStr = String(ss).padStart(2, '0');
+      if (totalSec >= 60) {
+        return `${mmStr}:${ssStr}.${tenths} (${t.toFixed(1)}s)`;
+      }
+      return `${mmStr}:${ssStr}.${tenths}`;
+    }
+
     render() {
       this.renderRuler();
       this.renderTrackScore();
-      this.renderTrackAtmosphere();
+      if (this.laneAtmosphere) this.renderTrackAtmosphere();
       this.renderTrackShots();
       this.renderTrackSubtitles();
-      this.renderTrackPins();
+      if (this.lanePins) this.renderTrackPins();
       this.setPlayhead(this.currentTime);
     }
 
@@ -602,24 +707,43 @@
       if (!this.rulerTicks) return;
       this.rulerTicks.innerHTML = '';
 
-      // Interval scaled according to zoom
-      let interval = 15.0;
-      if (this.zoomLevel >= 7) interval = 2.5;
-      else if (this.zoomLevel >= 5) interval = 5.0;
-      else if (this.zoomLevel >= 3) interval = 10.0;
+      let minorInterval = 5.0;
+      let majorInterval = 10.0;
+      if (this.zoomLevel >= 8.0) {
+        minorInterval = 0.5;
+        majorInterval = 1.0;
+      } else if (this.zoomLevel >= 4.0) {
+        minorInterval = 1.0;
+        majorInterval = 2.0;
+      } else if (this.zoomLevel >= 2.0) {
+        minorInterval = 2.5;
+        majorInterval = 5.0;
+      }
 
-      const numTicks = Math.floor(this.totalDuration / interval);
+      const numTicks = Math.floor(this.totalDuration / minorInterval);
       for (let i = 0; i <= numTicks; i++) {
-        const sec = i * interval;
+        const sec = Number((i * minorInterval).toFixed(2));
+        if (sec > this.totalDuration) break;
         const percent = (sec / this.totalDuration) * 100;
+        const isMajor = Math.abs(sec % majorInterval) < 0.001 || Math.abs((sec % majorInterval) - majorInterval) < 0.001;
+
         const tick = document.createElement('div');
-        tick.className = 'ruler-tick major';
+        tick.className = isMajor ? 'ruler-tick major' : 'ruler-tick minor';
         tick.style.left = `${percent}%`;
 
-        const label = document.createElement('span');
-        label.className = 'ruler-tick-label';
-        label.textContent = formatSMPTE(sec, this.fps);
-        tick.appendChild(label);
+        if (isMajor) {
+          const label = document.createElement('span');
+          label.className = 'ruler-tick-label';
+          const m = Math.floor(sec / 60);
+          const s = Math.floor(sec % 60);
+          const tenths = Math.floor((sec - Math.floor(sec)) * 10);
+          if (minorInterval < 1.0 && tenths > 0) {
+            label.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${tenths}`;
+          } else {
+            label.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+          }
+          tick.appendChild(label);
+        }
 
         this.rulerTicks.appendChild(tick);
       }
@@ -669,6 +793,7 @@
         if (sec.color) {
           block.style.borderColor = sec.color;
           block.style.color = sec.color;
+          block.style.backgroundColor = `${sec.color}2e`;
         }
         block.textContent = `[${sec.name.toUpperCase()}] c${sec.start_bar || 1}..c${sec.end_bar || 105}`;
         block.title = `${sec.name}: Compases ${sec.start_bar}..${sec.end_bar} (${sTime.toFixed(1)}s - ${eTime.toFixed(1)}s)`;
@@ -792,35 +917,43 @@
         block.style.left = `${leftPercent}%`;
         block.style.width = `${Math.max(1.2, widthPercent)}%`;
 
-        // Left trim handle
-        const handleLeft = document.createElement('div');
-        handleLeft.className = 'trim-handle trim-left';
-        handleLeft.title = 'Recortar inicio (In-Point)';
-        handleLeft.addEventListener('mousedown', (e) => {
-          e.stopPropagation();
-          this.startDrag(e, 'trim-left', shot.id);
-        });
-        block.appendChild(handleLeft);
+        // Project Start Trim Handle (Only on first shot)
+        if (i === 0) {
+          const handleLeft = document.createElement('div');
+          handleLeft.className = 'trim-handle trim-left';
+          handleLeft.title = 'Inicio del videoclip (00:00:00:00)';
+          handleLeft.addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+            this.startDrag(e, 'trim-left', shot.id);
+          });
+          handleLeft.addEventListener('click', (e) => e.stopPropagation());
+          block.appendChild(handleLeft);
+        }
 
-        // Right trim handle
-        const handleRight = document.createElement('div');
-        handleRight.className = 'trim-handle trim-right';
-        handleRight.title = 'Recortar final (Out-Point)';
-        handleRight.addEventListener('mousedown', (e) => {
-          e.stopPropagation();
-          this.startDrag(e, 'trim-right', shot.id);
-        });
-        block.appendChild(handleRight);
+        // Project End Trim Handle (Only on last shot)
+        if (i === this.shots.length - 1) {
+          const handleRight = document.createElement('div');
+          handleRight.className = 'trim-handle trim-right';
+          handleRight.title = 'Final del videoclip';
+          handleRight.addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+            this.startDrag(e, 'trim-right', shot.id);
+          });
+          handleRight.addEventListener('click', (e) => e.stopPropagation());
+          block.appendChild(handleRight);
+        }
 
-        // Rolling seam handle (between shot i and shot i+1)
+        // Unified Seam Handle between shot i and shot i+1 (Mover corte: alarga uno y acorta el otro)
         if (i < this.shots.length - 1) {
+          const nextShot = this.shots[i + 1];
           const seam = document.createElement('div');
           seam.className = 'seam-handle';
-          seam.title = 'Rolling Edit Seam';
+          seam.title = `Mover corte entre Plano ${shot.id} y Plano ${nextShot.id} (alarga uno y acorta el otro)`;
           seam.addEventListener('mousedown', (e) => {
             e.stopPropagation();
             this.startDrag(e, 'seam', shot.id);
           });
+          seam.addEventListener('click', (e) => e.stopPropagation());
           block.appendChild(seam);
         }
 
@@ -828,7 +961,8 @@
         if (shot.image_path) {
           const img = document.createElement('img');
           img.className = 'shot-block-thumb';
-          img.src = shot.image_path;
+          const toMed = (typeof window !== 'undefined' && typeof window.toMedia === 'function') ? window.toMedia : (p) => p;
+          img.src = toMed(shot.image_path) + '?t=' + Date.now();
           img.alt = `Plano ${shot.id}`;
           block.appendChild(img);
         } else {
@@ -840,10 +974,15 @@
         }
 
         // Metadata block
+        const rawTitle = (shot.title && shot.title.trim().length > 0) ? shot.title : (shot.name || `Plano ${shot.id}`);
+        const cleanTitle = (typeof window !== 'undefined' && typeof window.extractCleanShotTitle === 'function')
+          ? window.extractCleanShotTitle(rawTitle, shot.id)
+          : rawTitle.replace(/^Plano\s+\d+\s*[-—:]\s*/i, '').replace(/^#\d+\s*[-—:]?\s*/, '').trim();
+
         const info = document.createElement('div');
         info.className = 'shot-block-info';
         info.innerHTML = `
-          <span class="shot-block-title">#${String(shot.id).padStart(2, '0')} ${escapeHtml(shot.name || shot.title || `Plano ${shot.id}`)}</span>
+          <span class="shot-block-title">#${String(shot.id).padStart(2, '0')} ${escapeHtml(cleanTitle || `Plano ${shot.id}`)}</span>
           <span class="shot-block-time">${formatSMPTE(shot.start_time, this.fps)} (${shot.duration.toFixed(1)}s)</span>
         `;
         block.appendChild(info);
@@ -859,23 +998,307 @@
       }
     }
 
+    getVoiceLanes() {
+      const lanes = [];
+
+      // 1. Prioritize Cast members explicitly marked as is_singer: true
+      if (typeof window !== 'undefined' && window.castManager) {
+        const castChars = (typeof window.castManager.getCast === 'function')
+          ? window.castManager.getCast()
+          : (Array.isArray(window.castManager.cast) ? window.castManager.cast : Object.values(window.castManager.cast || {}));
+        for (const char of castChars) {
+          if (char && char.is_singer === true && char.name && !lanes.includes(char.name)) {
+            lanes.push(char.name);
+          }
+        }
+      }
+
+      // 2. If no cast members marked as singers (e.g. before configuring or in standalone tests),
+      // look for characters that sing in subtitles (excluding Instrumental and Duo)
+      if (lanes.length === 0) {
+        const subs = Array.isArray(this.subtitles) ? this.subtitles : [];
+        for (const s of subs) {
+          const name = s.singer || s.style || '';
+          const nameLower = name.toLowerCase();
+          if (name && !nameLower.includes('instrumental') && !nameLower.includes('dúo') && !nameLower.includes('duo')) {
+            if (!lanes.includes(name)) {
+              lanes.push(name);
+            }
+          }
+        }
+      }
+
+      // 3. Fallback if still empty: cast characters (excluding any non-singers)
+      if (lanes.length === 0 && typeof window !== 'undefined' && window.castManager) {
+        const castChars = (typeof window.castManager.getCast === 'function')
+          ? window.castManager.getCast()
+          : (Array.isArray(window.castManager.cast) ? window.castManager.cast : Object.values(window.castManager.cast || {}));
+        for (const char of castChars) {
+          if (char && char.name && char.is_singer !== false && !lanes.includes(char.name)) {
+            lanes.push(char.name);
+          }
+        }
+      }
+
+      // 4. Default safe fallback
+      if (lanes.length === 0) {
+        lanes.push('Voz');
+      }
+
+      return lanes;
+    }
+
+    getSingerColor(singerName) {
+      if (typeof window !== 'undefined' && window.castManager && typeof window.castManager.getCharacter === 'function') {
+        const char = window.castManager.getCharacter(singerName);
+        if (char && char.color) {
+          return char.color;
+        }
+      }
+      const sLower = String(singerName || '').toLowerCase();
+      if (sLower.includes('vega')) return '#f43f5e';
+      if (sLower.includes('nova')) return '#38bdf8';
+      if (sLower.includes('twinber')) return '#a855f7';
+      if (sLower.includes('duo') || sLower.includes('dúo')) return '#eab308';
+      if (sLower.includes('instrumental')) return '#94a3b8';
+      return '#818cf8';
+    }
+
     renderTrackSubtitles() {
       if (!this.laneSubtitles) return;
       this.laneSubtitles.innerHTML = '';
 
-      for (const sub of this.subtitles) {
-        const leftPercent = (sub.start_time / this.totalDuration) * 100;
-        const widthPercent = ((sub.end_time - sub.start_time) / this.totalDuration) * 100;
+      if (!Array.isArray(this.subtitles) || this.subtitles.length === 0) return;
 
-        const block = document.createElement('div');
-        const singerClass = sub.style ? `singer-${sub.style.toLowerCase()}` : (sub.singer ? `singer-${sub.singer.toLowerCase()}` : 'singer-instrumental');
-        block.className = `subtitle-block ${singerClass}`;
-        block.style.left = `${leftPercent}%`;
-        block.style.width = `${Math.max(1.0, widthPercent)}%`;
-        block.innerHTML = escapeHtml(sub.text || '');
-        block.title = `${sub.singer || sub.style || 'Subtítulo'}: ${sub.text}`;
+      // 1. Identify distinct vocal lanes (GANTT multi-track)
+      const lanes = this.getVoiceLanes();
+      const numLanes = Math.max(1, lanes.length);
+      const totalTrackHeight = 88; // matches CSS height
+      const laneHeight = totalTrackHeight / numLanes;
+      const barHeight = Math.min(22, Math.max(16, laneHeight - 6));
+      const barMarginTop = (laneHeight - barHeight) / 2;
 
-        this.laneSubtitles.appendChild(block);
+      // 2. Render subtle horizontal lane guide lines in track-content
+      for (let l = 0; l < numLanes; l++) {
+        const laneGuide = document.createElement('div');
+        laneGuide.className = 'vox-lane-guide';
+        laneGuide.style.top = `${l * laneHeight}px`;
+        laneGuide.style.height = `${laneHeight}px`;
+        laneGuide.dataset.laneIndex = String(l);
+        laneGuide.dataset.singer = lanes[l];
+        this.laneSubtitles.appendChild(laneGuide);
+      }
+
+      // 3. Render track header singer indicators if header element exists
+      const headerEl = (typeof document !== 'undefined')
+        ? (document.getElementById('track-header-subtitles') || (this.laneSubtitles.parentElement ? this.laneSubtitles.parentElement.querySelector('.track-header') : null))
+        : null;
+      if (headerEl) {
+        headerEl.innerHTML = `
+          <div class="vox-header-multitrack">
+            ${lanes.map((singer) => {
+              const color = this.getSingerColor(singer);
+              return `
+                <div class="vox-header-lane" style="height:${laneHeight}px; color:${color};" title="${escapeHtml(singer)}">
+                  <span class="vox-lane-dot" style="background:${color};"></span>
+                  <span class="vox-lane-name">${escapeHtml(singer)}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      // 4. Render Voice Segment Blocks
+      this.subtitles.forEach((sub, idx) => {
+        const singerName = sub.singer || sub.style || 'Voz';
+        const sLower = String(singerName).toLowerCase();
+        const textVal = String(sub.text || '').trim();
+
+        // Completely omit Instrumental from the Voces track
+        if (sLower.includes('instrumental') || textVal.toLowerCase().startsWith('[intro')) {
+          return;
+        }
+
+        const startTime = typeof sub.start_time === 'number' ? sub.start_time : (typeof sub.start === 'number' ? sub.start : 0.0);
+        const endTime = typeof sub.end_time === 'number' ? sub.end_time : (typeof sub.end === 'number' ? sub.end : startTime + 5.0);
+        const leftPercent = (startTime / this.totalDuration) * 100;
+        const widthPercent = ((endTime - startTime) / this.totalDuration) * 100;
+
+        const isDuet = sLower.includes('dúo') || sLower.includes('duo');
+
+        // Duet renders across all active singer lanes so both singers show active simultaneously
+        const targetLaneIndices = isDuet
+          ? lanes.map((_, i) => i)
+          : [Math.max(0, lanes.indexOf(singerName))];
+
+        targetLaneIndices.forEach((laneIndex) => {
+          const charColor = isDuet ? '#eab308' : this.getSingerColor(singerName);
+          const topPx = (laneIndex * laneHeight) + barMarginTop;
+
+          const block = document.createElement('div');
+          block.className = `subtitle-block vox-gantt-block${this.selectedVoiceIndex === idx ? ' selected' : ''}${isDuet ? ' is-duet' : ''}`;
+          block.dataset.voiceIndex = String(idx);
+          block.dataset.laneIndex = String(laneIndex);
+          block.style.left = `${leftPercent}%`;
+          block.style.width = `${Math.max(0.6, widthPercent)}%`;
+          block.style.top = `${topPx}px`;
+          block.style.height = `${barHeight}px`;
+          block.style.borderColor = charColor;
+          block.style.backgroundColor = hexToRgba(charColor, 0.28);
+          block.style.boxShadow = `inset 0 0 8px ${hexToRgba(charColor, 0.25)}`;
+
+          // Left trim handle (In point)
+          const handleLeft = document.createElement('div');
+          handleLeft.className = 'vox-handle vox-handle-left';
+          handleLeft.title = `Ajustar inicio de frase (In) [${formatSMPTE(startTime, this.fps)}]`;
+          handleLeft.addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+            this.selectVoice(idx);
+            this.startDrag(e, 'trim-vox-left', idx);
+          });
+          handleLeft.addEventListener('click', (e) => e.stopPropagation());
+          block.appendChild(handleLeft);
+
+          // Center content: lyric text
+          const content = document.createElement('div');
+          content.className = 'vox-content';
+          content.innerHTML = `<span class="vox-text">${escapeHtml(sub.text || '')}</span>`;
+          block.appendChild(content);
+
+          // Right trim handle (Out point)
+          const handleRight = document.createElement('div');
+          handleRight.className = 'vox-handle vox-handle-right';
+          handleRight.title = `Ajustar fin de frase (Out) [${formatSMPTE(endTime, this.fps)}]`;
+          handleRight.addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+            this.selectVoice(idx);
+            this.startDrag(e, 'trim-vox-right', idx);
+          });
+          handleRight.addEventListener('click', (e) => e.stopPropagation());
+          block.appendChild(handleRight);
+
+          block.title = `[${singerName}] ${formatSMPTE(startTime, this.fps)} - ${formatSMPTE(endTime, this.fps)}: "${sub.text || ''}"`;
+
+          // Mouse down on block body allows moving the whole phrase horizontally
+          block.addEventListener('mousedown', (e) => {
+            if (e.target && e.target.classList && e.target.classList.contains && e.target.classList.contains('vox-handle')) return;
+            e.stopPropagation();
+
+            const clickTime = this.getTimeFromEvent(e);
+            const offsetTime = clickTime - startTime;
+
+            this.selectVoice(idx);
+            this.startDrag(e, 'move-vox', idx, { offsetTime });
+          });
+
+          // Click to select & seek playhead to start of voice segment
+          block.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (this.lastDragWasMoved) {
+              this.lastDragWasMoved = false;
+              return;
+            }
+            this.selectVoice(idx);
+            const currentSub = this.subtitles[idx];
+            const targetStart = (currentSub && typeof currentSub.start_time === 'number') ? currentSub.start_time : startTime;
+            this.seekTo(targetStart);
+          });
+
+          block.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            this.selectVoice(idx);
+            const currentSub = this.subtitles[idx];
+            const targetStart = (currentSub && typeof currentSub.start_time === 'number') ? currentSub.start_time : startTime;
+            this.seekTo(targetStart);
+          });
+
+          this.laneSubtitles.appendChild(block);
+        });
+      });
+    }
+
+    selectVoice(index, seekToStart = false) {
+      this.selectedVoiceIndex = index;
+      if (this.laneSubtitles) {
+        const blocks = this.laneSubtitles.querySelectorAll('.subtitle-block');
+        blocks.forEach((b) => {
+          b.classList.toggle('selected', Number(b.dataset.voiceIndex) === index);
+        });
+      }
+      const seg = (index >= 0 && index < this.subtitles.length) ? this.subtitles[index] : null;
+      if (seekToStart && seg && typeof seg.start_time === 'number') {
+        this.seekTo(seg.start_time);
+      }
+      for (const cb of this.onVoiceSelectCallbacks) {
+        cb(seg, index);
+      }
+    }
+
+    updateVoiceSinger(index, singer) {
+      if (index >= 0 && index < this.subtitles.length) {
+        this.subtitles[index].singer = singer;
+        this.renderTrackSubtitles();
+        this._emitVoiceChange();
+        this.selectVoice(index);
+      }
+    }
+
+    updateVoiceText(index, text) {
+      if (index >= 0 && index < this.subtitles.length) {
+        this.subtitles[index].text = text;
+        this.renderTrackSubtitles();
+        this._emitVoiceChange();
+      }
+    }
+
+    splitVoiceSegment(time) {
+      const splitTime = (typeof time === 'number' && !isNaN(time)) ? time : this.currentTime;
+      const idx = this.subtitles.findIndex(s => {
+        const st = typeof s.start_time === 'number' ? s.start_time : 0;
+        const et = typeof s.end_time === 'number' ? s.end_time : st + 5;
+        return splitTime >= (st + 0.15) && splitTime <= (et - 0.15);
+      });
+      if (idx === -1) return false;
+
+      const original = this.subtitles[idx];
+      const originalEndTime = typeof original.end_time === 'number' ? original.end_time : 0;
+
+      const secondHalf = {
+        ...JSON.parse(JSON.stringify(original)),
+        start_time: Math.round(splitTime * 100) / 100,
+        end_time: originalEndTime
+      };
+
+      original.end_time = Math.round(splitTime * 100) / 100;
+      this.subtitles.splice(idx + 1, 0, secondHalf);
+
+      this.renderTrackSubtitles();
+      this._emitVoiceChange();
+      this.selectVoice(idx + 1);
+      return true;
+    }
+
+    deleteVoiceSegment(index) {
+      if (index >= 0 && index < this.subtitles.length) {
+        this.subtitles.splice(index, 1);
+        this.selectedVoiceIndex = -1;
+        this.renderTrackSubtitles();
+        this._emitVoiceChange();
+        for (const cb of this.onVoiceSelectCallbacks) {
+          cb(null, -1);
+        }
+        return true;
+      }
+      return false;
+    }
+
+    _emitVoiceChange() {
+      for (const cb of this.onVoiceChangeCallbacks) {
+        cb(this.subtitles);
+      }
+      for (const cb of this.onProjectChangeCallbacks) {
+        cb(this.shots);
       }
     }
 
@@ -932,27 +1355,25 @@
     handleRulerScrubStart(e) {
       this.isDragging = true;
       this.dragType = 'scrub';
+      this.dragMoved = false;
       this.updateScrubFromEvent(e);
     }
 
     updateScrubFromEvent(e) {
-      if (!this.rulerContainer) return;
-      const rect = this.rulerContainer.getBoundingClientRect();
-      const headerOffsetPx = 120;
-      const clickX = e.clientX - rect.left - headerOffsetPx;
-      const rulerWidth = Math.max(1, rect.width - headerOffsetPx);
-      const ratio = Math.max(0.0, Math.min(1.0, clickX / rulerWidth));
-      const rawTime = ratio * this.totalDuration;
+      const rawTime = this.getTimeFromEvent(e);
       const targetTime = this.snapTime(rawTime, { shiftKey: e.shiftKey });
       this.seekTo(targetTime);
     }
 
-    startDrag(e, type, shotId) {
+    startDrag(e, type, shotId, extra = {}) {
       this.isDragging = true;
       this.dragType = type;
       this.activeDragShotId = shotId;
+      this.activeDragVoiceIdx = (typeof shotId === 'number' && type.includes('vox')) ? shotId : null;
       this.dragStartX = e.clientX;
       this.dragStartTime = this.currentTime;
+      this.dragMoved = false;
+      this.dragExtra = extra;
     }
 
     handleDragMove(e) {
@@ -961,18 +1382,28 @@
         return;
       }
 
-      if (!this.trackLanes) return;
-      const headerOffsetPx = 120;
-      const rect = this.trackLanes.getBoundingClientRect();
-      const currentX = e.clientX - rect.left - headerOffsetPx;
-      const contentWidth = Math.max(1, rect.width - headerOffsetPx);
-      const ratio = Math.max(0.0, Math.min(1.0, currentX / contentWidth));
-      const candidateTime = ratio * this.totalDuration;
+      const candidateTime = this.getTimeFromEvent(e);
+
+      if (!this.dragMoved) {
+        if (Math.abs(e.clientX - this.dragStartX) < 2) return;
+        this.dragMoved = true;
+        for (const cb of this.onBeforeEditCallbacks) {
+          cb(this.dragType, this.activeDragShotId);
+        }
+      }
 
       if (this.dragType === 'trim-left') {
-        this.trimStandard(this.activeDragShotId, 'left', candidateTime, { shiftKey: e.shiftKey });
+        const idx = this.shots.findIndex(s => s.id === this.activeDragShotId);
+        if (idx > 0 && Math.abs(this.shots[idx - 1].end_time - this.shots[idx].start_time) < 0.05) {
+          this.trimRolling(this.shots[idx - 1].id, candidateTime, { shiftKey: e.shiftKey });
+        } else {
+          this.trimStandard(this.activeDragShotId, 'left', candidateTime, { shiftKey: e.shiftKey });
+        }
       } else if (this.dragType === 'trim-right') {
-        if (this.editMode === 'ripple') {
+        const idx = this.shots.findIndex(s => s.id === this.activeDragShotId);
+        if (idx < this.shots.length - 1 && Math.abs(this.shots[idx + 1].start_time - this.shots[idx].end_time) < 0.05) {
+          this.trimRolling(this.activeDragShotId, candidateTime, { shiftKey: e.shiftKey });
+        } else if (this.editMode === 'ripple') {
           this.trimRipple(this.activeDragShotId, candidateTime, { shiftKey: e.shiftKey });
         } else {
           this.trimStandard(this.activeDragShotId, 'right', candidateTime, { shiftKey: e.shiftKey });
@@ -985,15 +1416,84 @@
         this.trimAtmosphereStandard(this.activeDragShotId, 'right', candidateTime, { shiftKey: e.shiftKey });
       } else if (this.dragType === 'seam-atm') {
         this.trimAtmosphereRolling(this.activeDragShotId, candidateTime, { shiftKey: e.shiftKey });
+      } else if (this.dragType === 'trim-vox-left') {
+        const vIdx = this.activeDragVoiceIdx !== null ? this.activeDragVoiceIdx : this.activeDragShotId;
+        this.trimVoice(vIdx, 'left', candidateTime, { shiftKey: e.shiftKey });
+      } else if (this.dragType === 'trim-vox-right') {
+        const vIdx = this.activeDragVoiceIdx !== null ? this.activeDragVoiceIdx : this.activeDragShotId;
+        this.trimVoice(vIdx, 'right', candidateTime, { shiftKey: e.shiftKey });
+      } else if (this.dragType === 'move-vox') {
+        const vIdx = this.activeDragVoiceIdx !== null ? this.activeDragVoiceIdx : this.activeDragShotId;
+        this.moveVoice(vIdx, candidateTime, { shiftKey: e.shiftKey });
       }
     }
 
     handleDragEnd(e) {
+      const type = this.dragType;
+      const wasMoved = this.dragMoved;
+      this.lastDragWasMoved = wasMoved;
       this.isDragging = false;
       this.dragType = null;
       this.activeDragShotId = null;
+      this.activeDragVoiceIdx = null;
+      this.dragMoved = false;
+      this.dragExtra = null;
       this.hideSnapIndicator();
-      this.notifyProjectChange();
+
+      if (wasMoved && type && type !== 'scrub') {
+        if (type.includes('vox')) {
+          this._emitVoiceChange();
+        }
+        this.notifyProjectChange();
+      }
+    }
+
+    trimVoice(voiceIndex, handle, candidateTime, options = {}) {
+      const idx = Number(voiceIndex);
+      if (isNaN(idx) || idx < 0 || idx >= this.subtitles.length) return false;
+      const sub = this.subtitles[idx];
+
+      // Vocal boundaries are free by default so the director can trim by ear
+      const snapped = (options.forceSnap)
+        ? this.snapTime(candidateTime, options)
+        : candidateTime;
+
+      if (handle === 'left') {
+        const upperLimit = (typeof sub.end_time === 'number' ? sub.end_time : (sub.start_time + 1)) - 0.1;
+        const clampedStart = Math.max(0.0, Math.min(upperLimit, snapped));
+        sub.start_time = Number(clampedStart.toFixed(2));
+      } else if (handle === 'right') {
+        const lowerLimit = (typeof sub.start_time === 'number' ? sub.start_time : 0.0) + 0.1;
+        const clampedEnd = Math.max(lowerLimit, Math.min(this.totalDuration, snapped));
+        sub.end_time = Number(clampedEnd.toFixed(2));
+      }
+
+      this.renderTrackSubtitles();
+      this._emitVoiceChange();
+      this.selectVoice(idx);
+      return true;
+    }
+
+    moveVoice(voiceIndex, candidateTime, options = {}) {
+      const idx = Number(voiceIndex);
+      if (isNaN(idx) || idx < 0 || idx >= this.subtitles.length) return false;
+      const sub = this.subtitles[idx];
+
+      const dur = (typeof sub.end_time === 'number' ? sub.end_time : sub.start_time + 1) - (typeof sub.start_time === 'number' ? sub.start_time : 0);
+      const offset = (this.dragExtra && typeof this.dragExtra.offsetTime === 'number') ? this.dragExtra.offsetTime : 0;
+      const rawStart = candidateTime - offset;
+      const snapped = (options.forceSnap)
+        ? this.snapTime(rawStart, options)
+        : rawStart;
+
+      const clampedStart = Math.max(0.0, Math.min(this.totalDuration - dur, snapped));
+      sub.start_time = Number(clampedStart.toFixed(2));
+      sub.end_time = Number((clampedStart + dur).toFixed(2));
+
+      this.renderTrackSubtitles();
+      this._emitVoiceChange();
+      this.selectVoice(idx);
+      return true;
     }
 
     // =========================================================================
@@ -1212,7 +1712,7 @@
       if (fields.color_temp !== undefined) atm.color_temp = String(fields.color_temp);
       if (fields.css_class !== undefined) atm.css_class = String(fields.css_class);
       if (fields.prompt !== undefined) atm.prompt = String(fields.prompt);
-      this.renderTrackAtmosphere();
+      if (this.laneAtmosphere) this.renderTrackAtmosphere();
       this.notifyProjectChange();
       return atm;
     }
@@ -1244,7 +1744,7 @@
       atmA.end_time = Number(targetSeam.toFixed(6));
       atmB.start_time = Number(targetSeam.toFixed(6));
 
-      this.renderTrackAtmosphere();
+      if (this.laneAtmosphere) this.renderTrackAtmosphere();
       const active = this.getActiveAtmosphere();
       if (active) {
         for (const cb of this.onAtmosphereSelectCallbacks) {
@@ -1280,7 +1780,7 @@
         }
       }
 
-      this.renderTrackAtmosphere();
+      if (this.laneAtmosphere) this.renderTrackAtmosphere();
       const active = this.getActiveAtmosphere();
       if (active) {
         for (const cb of this.onAtmosphereSelectCallbacks) {
@@ -1327,7 +1827,7 @@
 
       this.atmosphere.splice(idx + 1, 0, newAtm);
       this.selectAtmosphere(newId);
-      this.renderTrackAtmosphere();
+      if (this.laneAtmosphere) this.renderTrackAtmosphere();
       this.notifyProjectChange();
       return { success: true, newAtmosphere: newAtm, atmosphere: this.atmosphere };
     }
@@ -1351,7 +1851,7 @@
       }
 
       this.atmosphere.splice(idx, 1);
-      this.renderTrackAtmosphere();
+      if (this.laneAtmosphere) this.renderTrackAtmosphere();
       const active = this.getActiveAtmosphere();
       if (active) {
         for (const cb of this.onAtmosphereSelectCallbacks) {
@@ -1381,12 +1881,24 @@
       this.onProjectChangeCallbacks.push(fn);
     }
 
+    onBeforeEdit(fn) {
+      this.onBeforeEditCallbacks.push(fn);
+    }
+
     onEditModeChange(fn) {
       this.onEditModeChangeCallbacks.push(fn);
     }
 
     onSnapToggle(fn) {
       this.onSnapToggleCallbacks.push(fn);
+    }
+
+    onVoiceSelect(fn) {
+      this.onVoiceSelectCallbacks.push(fn);
+    }
+
+    onVoiceChange(fn) {
+      this.onVoiceChangeCallbacks.push(fn);
     }
 
     /**

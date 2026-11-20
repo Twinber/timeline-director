@@ -35,17 +35,68 @@ function secondsToSMPTE(seconds, fps = 30.0) {
 }
 
 /**
+ * Escape HTML to prevent XSS in dynamic DOM string templates.
+ */
+function escapeHtml(str) {
+  if (typeof str !== 'string') return '';
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+/**
+ * Convert SMPTE Timecode HH:MM:SS:FF or flexible time string to seconds.
+ * Supports:
+ * - "HH:MM:SS:FF" (4 parts)
+ * - "MM:SS:FF" or "HH:MM:SS" (3 parts)
+ * - "MM:SS" (2 parts)
+ * - Plain seconds string or number (e.g. "65.5", "65s", 65)
+ * @param {string|number} timeInput
+ * @param {number} [fps=30.0]
+ * @returns {number} Time in seconds
+ */
+function parseTimeToSeconds(timeInput, fps = 30.0) {
+  if (typeof timeInput === 'number') {
+    return isNaN(timeInput) ? 0 : Math.max(0, timeInput);
+  }
+  if (typeof timeInput !== 'string') return 0;
+  const clean = timeInput.trim();
+  if (!clean) return 0;
+
+  if (clean.includes(':')) {
+    const parts = clean.split(':').map(p => parseFloat(p) || 0);
+    if (parts.length === 4) {
+      const [hh, mm, ss, ff] = parts;
+      return (((hh * 3600) + (mm * 60) + ss) * fps + ff) / fps;
+    }
+    if (parts.length === 3) {
+      const [p1, p2, p3] = parts;
+      if (p1 >= 1 && p1 <= 60 && p2 < 60 && p3 < fps) {
+        return (((p1 * 60) + p2) * fps + p3) / fps;
+      }
+      return (p1 * 3600) + (p2 * 60) + p3;
+    }
+    if (parts.length === 2) {
+      const [mm, ss] = parts;
+      return (mm * 60) + ss;
+    }
+  }
+
+  const num = parseFloat(clean.replace(/[^\d.-]/g, ''));
+  return isNaN(num) ? 0 : Math.max(0, num);
+}
+
+/**
  * Convert SMPTE Timecode HH:MM:SS:FF string to seconds.
  * @param {string} smpte
  * @param {number} [fps=30.0]
  * @returns {number} Time in seconds
  */
 function smpteToSeconds(smpte, fps = 30.0) {
-  if (typeof smpte !== 'string') return 0;
-  const parts = smpte.trim().split(':').map(Number);
-  if (parts.length !== 4 || parts.some(isNaN)) return 0;
-  const [hh, mm, ss, ff] = parts;
-  return (((hh * 3600) + (mm * 60) + ss) * fps + ff) / fps;
+  return parseTimeToSeconds(smpte, fps);
 }
 
 /**
@@ -177,26 +228,29 @@ const CANONICAL_SHOTS = (_canonicalFallback && Array.isArray(_canonicalFallback.
   ? _canonicalFallback.shots
   : [];
 
-const CANONICAL_SHEETS_DIR = '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets';
-
 // Helper to convert paths to media-file:// URLs
 function toMedia(filePath) {
   if (!filePath) return '';
-  let resolved = String(filePath).trim();
-  // Map legacy turnaround references to canonical 13-views sheets
-  if (/turnaround_vega/i.test(resolved)) {
-    resolved = `${CANONICAL_SHEETS_DIR}/Vega_Character_Sheet_13views.png`;
-  } else if (/turnaround_nova/i.test(resolved)) {
-    resolved = `${CANONICAL_SHEETS_DIR}/Nova_Character_Sheet_13views.png`;
-  } else if (/turnaround_twinber/i.test(resolved)) {
-    resolved = `${CANONICAL_SHEETS_DIR}/Twinber_Character_Sheet_13views.png`;
-  } else if (!resolved.startsWith('/') && !resolved.startsWith('media-file://') && !resolved.startsWith('http://') && !resolved.startsWith('https://')) {
-    resolved = `${CANONICAL_SHEETS_DIR}/${resolved}`;
-  }
+  const resolved = String(filePath).trim();
   if (window.electronAPI && typeof window.electronAPI.toMediaUrl === 'function') {
     return window.electronAPI.toMediaUrl(resolved);
   }
   return resolved;
+}
+if (typeof window !== 'undefined') {
+  window.toMedia = toMedia;
+}
+
+function extractCleanShotTitle(raw, shotId) {
+  if (raw === null || raw === undefined) return '';
+  let str = String(raw).trim();
+  str = str.replace(/^Plano\s+\d+\s*[-—:]\s*/i, '');
+  str = str.replace(/^Shot\s+\d+\s*[-—:]\s*/i, '');
+  str = str.replace(/^#\d+\s*[-—:]?\s*/, '');
+  return str.trim();
+}
+if (typeof window !== 'undefined') {
+  window.extractCleanShotTitle = extractCleanShotTitle;
 }
 
 // ============================================================================
@@ -258,14 +312,72 @@ class DualPlayerEngine {
     this.btnProjectOpen = document.getElementById('btn-project-open');
     this.btnProjectSave = document.getElementById('btn-project-save');
     this.btnProjectSaveAs = document.getElementById('btn-project-save-as');
+    this.btnProjectRevert = document.getElementById('btn-project-revert');
+    this.btnProjectMediaSettings = document.getElementById('btn-project-media-settings');
+    this.btnProjectPreviewVersions = document.getElementById('btn-project-preview-versions');
+    this.btnProjectGeneratePreview = document.getElementById('btn-project-generate-preview');
+
+    // Video Preview Version Manager & Quick Switcher
+    this.previewVersionControl = document.getElementById('preview-version-control');
+    this.selectPreviewVersion = document.getElementById('select-preview-version');
+    this.btnOpenPreviewManager = document.getElementById('btn-open-preview-manager');
+
+    // Unified Monitor Dropdown Elements
+    this.btnMonitorMenu = document.getElementById('btn-monitor-menu');
+    this.monitorDropdownMenu = document.getElementById('monitor-dropdown-menu');
+    this.monitorIcon = document.getElementById('monitor-icon');
+    this.monitorCurrentDisplay = document.getElementById('monitor-current-display');
+    this.monitorPreviewVersionsList = document.getElementById('monitor-preview-versions-list');
+    this.btnMonitorSelectModeB = document.getElementById('btn-monitor-select-mode-b');
+    this.monitorModeBRadio = document.getElementById('monitor-mode-b-radio');
+    this.btnMonitorOpenPreviewMgr = document.getElementById('btn-monitor-open-preview-mgr');
+    this.btnMonitorGeneratePreview = document.getElementById('btn-monitor-generate-preview');
+
+    this.modalPreviewVersions = document.getElementById('modal-preview-versions');
+    this.btnClosePreviewModal = document.getElementById('btn-close-preview-modal');
+    this.btnCancelPreviewModal = document.getElementById('btn-cancel-preview-modal');
+    this.previewActiveName = document.getElementById('preview-active-name');
+    this.previewActiveDetails = document.getElementById('preview-active-details');
+    this.previewVersionsCount = document.getElementById('preview-versions-count');
+    this.btnRefreshPreviewList = document.getElementById('btn-refresh-preview-list');
+    this.previewVersionsList = document.getElementById('preview-versions-list');
+
+    this.previewGenLabel = document.getElementById('preview-gen-label');
+    this.previewGenRes = document.getElementById('preview-gen-res');
+    this.previewGenFps = document.getElementById('preview-gen-fps');
+    this.previewGenBurnSubs = document.getElementById('preview-gen-burn-subs');
+    this.previewGenProgressBox = document.getElementById('preview-gen-progress-box');
+    this.previewProgressStatus = document.getElementById('preview-progress-status');
+    this.previewProgressPercent = document.getElementById('preview-progress-percent');
+    this.previewProgressBar = document.getElementById('preview-progress-bar');
+    this.previewProgressInfo = document.getElementById('preview-progress-info');
+    this.btnStartGeneratePreview = document.getElementById('btn-start-generate-preview');
+
+    this._previewVersionsData = [];
+    this._isGeneratingPreview = false;
+
+    // History & Undo / Redo Elements
+    this.btnUndo = document.getElementById('btn-undo');
+    this.btnRedo = document.getElementById('btn-redo');
+    this.btnDiscardChanges = document.getElementById('btn-discard-changes');
+    this.undoStack = [];
+    this.redoStack = [];
+    this.maxHistory = 50;
+    this._isHistoryRestoring = false;
+    this.lastSavedProjectSnapshot = null;
+    this._historyToastTimer = null;
 
     // Stage HUD Overlay
     this.shotOverlayId = document.getElementById('overlay-shot-id');
     this.shotOverlayTitle = document.getElementById('overlay-shot-title');
     this.shotOverlaySection = document.getElementById('overlay-section');
     this.shotOverlaySinger = document.getElementById('overlay-singer');
+    if (this.shotOverlaySinger && typeof this.shotOverlaySinger.remove === 'function') {
+      this.shotOverlaySinger.remove();
+    }
 
     // Inspector Elements
+    this.shotIdBadge = document.getElementById('shot-id-badge');
     this.shotTitleInput = document.getElementById('shot-title-input');
     this.shotInDisplay = document.getElementById('shot-in-display');
     this.shotOutDisplay = document.getElementById('shot-out-display');
@@ -308,8 +420,25 @@ class DualPlayerEngine {
     this.btnAddAtmosphere = document.getElementById('btn-add-atmosphere');
     this.btnDeleteAtmosphere = document.getElementById('btn-delete-atmosphere');
 
+    // Voice Inspector Elements
+    this.tabBtnVoice = document.getElementById('tab-btn-voice');
+    this.voxBadge = document.getElementById('vox-badge');
+    this.voxTimeRange = document.getElementById('vox-time-range');
+    this.voxSingerSelect = document.getElementById('voice-singer-select');
+    this.voxColorDot = document.getElementById('vox-color-dot');
+    this.voxTextInput = document.getElementById('voice-text-input');
+    this.voxInDisplay = document.getElementById('vox-in-display');
+    this.voxOutDisplay = document.getElementById('vox-out-display');
+    this.btnVoxSplit = document.getElementById('btn-vox-split');
+    this.btnVoxDelete = document.getElementById('btn-vox-delete');
+
+    // Lyrics HUD Elements
+    this.lyricsOverlay = document.getElementById('lyrics-overlay');
+    this.lyricsContainer = document.getElementById('lyrics-container');
+
     // Timeline Elements
     this.rulerPlayhead = document.getElementById('ruler-playhead');
+    this.rulerPlayheadBadge = document.getElementById('ruler-playhead-badge');
     this.timelineScrubber = document.getElementById('timeline-scrubber-line');
     this.laneShotsContent = document.getElementById('lane-shots-content');
     this.timeRuler = document.getElementById('time-ruler');
@@ -336,12 +465,16 @@ class DualPlayerEngine {
     this.bindMediaListeners();
     this.bindEvents();
     this.bindProjectEvents();
+    this.bindMediaWizardEvents();
+    this.bindPreviewVersionEvents();
+    this.bindMonitorDropdownEvents();
     this.bindCastEvents();
     this.setupMCPBridge();
     this.startTickLoop();
     this.setupTimelineEngine();
 
     await this.initProject();
+    await this.refreshPreviewVersions().catch(() => {});
   }
 
   onTimeUpdate(callback) {
@@ -407,10 +540,40 @@ class DualPlayerEngine {
         }
       });
 
-      // 5. Shot trims update player.shots, mark dirty, and broadcast state
+      // 5. Timeline voice selection updates voice inspector and lyrics HUD
+      if (typeof window.timelineEngine.onVoiceSelect === 'function') {
+        window.timelineEngine.onVoiceSelect((seg, idx) => {
+          if (seg && idx >= 0) {
+            this.updateVoiceInspector(seg, idx);
+            this.switchInspectorTab('tab-voice');
+            this.updateLyricsOverlay(this.currentTime);
+          }
+        });
+      }
+
+      if (typeof window.timelineEngine.onVoiceChange === 'function') {
+        window.timelineEngine.onVoiceChange((subs) => {
+          this.setDirty(true);
+          this.updateLyricsOverlay(this.currentTime);
+          this.broadcastState();
+        });
+      }
+
+      // 6. Before edits, record snapshot for Undo
+      if (typeof window.timelineEngine.onBeforeEdit === 'function') {
+        window.timelineEngine.onBeforeEdit((action) => {
+          this.pushHistory(action || 'Editar línea de tiempo');
+        });
+      }
+
+      // 7. Shot trims update player.shots, mark dirty, and broadcast state
       window.timelineEngine.onProjectChange((newShots) => {
         if (Array.isArray(newShots)) {
           this.shots = JSON.parse(JSON.stringify(newShots));
+          const current = this.shots[this.activeShotIndex];
+          if (current) {
+            this.updateActiveShot(current);
+          }
         }
         this.setDirty(true);
         this.broadcastState();
@@ -535,8 +698,29 @@ class DualPlayerEngine {
       if (Array.isArray(projectData.atmosphere)) {
         window.timelineEngine.atmosphere = JSON.parse(JSON.stringify(projectData.atmosphere));
       }
+      if (Array.isArray(projectData.subtitles)) {
+        window.timelineEngine.subtitles = JSON.parse(JSON.stringify(projectData.subtitles));
+      }
       if (window.ScoreParser && typeof window.ScoreParser.calculateBpmGrid === 'function') {
         window.timelineEngine.scoreData = window.ScoreParser.calculateBpmGrid(this.bpm, this.totalDuration, '4/4');
+      }
+
+      // Auto-load and parse ABC musical score if present in media
+      const scoreAbcPath = (this.media && (this.media.score_abc || this.media.scoreAbc)) || '';
+      if (scoreAbcPath && window.electronAPI && typeof window.electronAPI.readFileText === 'function') {
+        window.electronAPI.readFileText(scoreAbcPath).then((txtRes) => {
+          if (txtRes && txtRes.content && window.ScoreParser && typeof window.ScoreParser.parseABC === 'function') {
+            const parsed = window.ScoreParser.parseABC(txtRes.content, { maxDuration: this.totalDuration });
+            if (parsed && Array.isArray(parsed.sections) && parsed.sections.length > 0 && window.timelineEngine) {
+              window.timelineEngine.scoreData = parsed;
+              if (typeof window.timelineEngine.render === 'function') {
+                window.timelineEngine.render();
+              }
+            }
+          }
+        }).catch((err) => {
+          console.warn('[Player] Could not auto-load score_abc:', err);
+        });
       }
       if (typeof window.timelineEngine.render === 'function') {
         window.timelineEngine.render();
@@ -559,6 +743,9 @@ class DualPlayerEngine {
         }
       }
       this.renderCastInspector();
+      if (window.timelineEngine && typeof window.timelineEngine.renderTrackSubtitles === 'function') {
+        window.timelineEngine.renderTrackSubtitles();
+      }
     }
 
     // Update SubtitleEditor if present
@@ -570,8 +757,14 @@ class DualPlayerEngine {
     }
 
     this.seek(Number(projectData.currentTime) || 0.0);
+    this.undoStack = [];
+    this.redoStack = [];
+    this.lastSavedProjectSnapshot = this.captureStateSnapshot('Guardado');
     this.setDirty(false);
     this.updateProjectHeaderUI();
+    if (typeof this.refreshPreviewVersions === 'function') {
+      this.refreshPreviewVersions().catch(() => {});
+    }
     this.broadcastState();
     return true;
   }
@@ -598,15 +791,18 @@ class DualPlayerEngine {
         ? JSON.parse(JSON.stringify(window.castManager.cast))
         : {},
       media: JSON.parse(JSON.stringify(this.media)),
-      subtitles: (window.subtitleEditor && Array.isArray(window.subtitleEditor.subtitles))
-        ? JSON.parse(JSON.stringify(window.subtitleEditor.subtitles))
-        : []
+      subtitles: (window.timelineEngine && Array.isArray(window.timelineEngine.subtitles))
+        ? JSON.parse(JSON.stringify(window.timelineEngine.subtitles))
+        : ((window.subtitleEditor && Array.isArray(window.subtitleEditor.subtitles))
+          ? JSON.parse(JSON.stringify(window.subtitleEditor.subtitles))
+          : [])
     };
   }
 
   setDirty(isDirty) {
     this.isDirty = Boolean(isDirty);
     this.updateProjectHeaderUI();
+    this.updateHistoryButtonsUI();
   }
 
   updateProjectHeaderUI() {
@@ -619,6 +815,196 @@ class DualPlayerEngine {
     }
     const dirtyMark = this.isDirty ? ' •' : '';
     document.title = `LA MESA DE DIRECCIÓN — [${this.projectName || 'Sin Título'}${dirtyMark}]`;
+  }
+
+  // ==========================================================================
+  // Undo / Redo & Discard Changes Engine
+  // ==========================================================================
+
+  captureStateSnapshot(actionLabel = 'Cambio') {
+    return {
+      actionLabel,
+      timestamp: Date.now(),
+      currentTime: this.currentTime,
+      activeShotIndex: this.activeShotIndex,
+      shots: JSON.parse(JSON.stringify(this.shots)),
+      cast: (window.castManager && window.castManager.cast) ? JSON.parse(JSON.stringify(window.castManager.cast)) : {},
+      subtitles: (window.timelineEngine && Array.isArray(window.timelineEngine.subtitles))
+        ? JSON.parse(JSON.stringify(window.timelineEngine.subtitles))
+        : ((window.subtitleEditor && Array.isArray(window.subtitleEditor.subtitles)) ? JSON.parse(JSON.stringify(window.subtitleEditor.subtitles)) : [])
+    };
+  }
+
+  pushHistory(actionLabel = 'Cambio') {
+    if (this._isHistoryRestoring) return;
+    const snapshot = this.captureStateSnapshot(actionLabel);
+    this.undoStack.push(snapshot);
+    if (this.undoStack.length > this.maxHistory) {
+      this.undoStack.shift();
+    }
+    this.redoStack = [];
+    this.updateHistoryButtonsUI();
+  }
+
+  undo() {
+    if (this.undoStack.length === 0) {
+      this.showHistoryToast('Nada que deshacer');
+      return false;
+    }
+    const currentSnapshot = this.captureStateSnapshot('Estado actual');
+    this.redoStack.push(currentSnapshot);
+
+    const prevSnapshot = this.undoStack.pop();
+    this.applyStateSnapshot(prevSnapshot);
+    this.showHistoryToast(`↩ Deshecho: ${prevSnapshot.actionLabel || 'Acción'}`);
+    return true;
+  }
+
+  redo() {
+    if (this.redoStack.length === 0) {
+      this.showHistoryToast('Nada que rehacer');
+      return false;
+    }
+    const currentSnapshot = this.captureStateSnapshot('Estado previo a Rehacer');
+    this.undoStack.push(currentSnapshot);
+
+    const nextSnapshot = this.redoStack.pop();
+    this.applyStateSnapshot(nextSnapshot);
+    this.showHistoryToast(`↪ Rehecho: ${nextSnapshot.actionLabel || 'Acción'}`);
+    return true;
+  }
+
+  applyStateSnapshot(snapshot) {
+    if (!snapshot || !Array.isArray(snapshot.shots)) return;
+    this._isHistoryRestoring = true;
+
+    // 1. Restore shots
+    this.shots = JSON.parse(JSON.stringify(snapshot.shots));
+
+    // 2. Synchronize with timeline engine
+    if (window.timelineEngine) {
+      window.timelineEngine.shots = JSON.parse(JSON.stringify(this.shots));
+      if (typeof window.timelineEngine.renderTrackShots === 'function') {
+        window.timelineEngine.renderTrackShots();
+      }
+      if (typeof window.timelineEngine.render === 'function') {
+        window.timelineEngine.render();
+      }
+    }
+
+    // 3. Restore cast
+    if (window.castManager && snapshot.cast && typeof snapshot.cast === 'object') {
+      window.castManager.cast = JSON.parse(JSON.stringify(snapshot.cast));
+      if (typeof this.renderCastInspector === 'function') {
+        this.renderCastInspector();
+      }
+    }
+
+    // 4. Restore subtitles
+    if (window.timelineEngine && Array.isArray(snapshot.subtitles)) {
+      window.timelineEngine.subtitles = JSON.parse(JSON.stringify(snapshot.subtitles));
+      if (typeof window.timelineEngine.renderTrackSubtitles === 'function') {
+        window.timelineEngine.renderTrackSubtitles();
+      }
+    }
+    if (window.subtitleEditor && Array.isArray(snapshot.subtitles)) {
+      window.subtitleEditor.subtitles = JSON.parse(JSON.stringify(snapshot.subtitles));
+      if (typeof window.subtitleEditor.renderList === 'function') {
+        window.subtitleEditor.renderList();
+      }
+    }
+
+    // 5. Preload images & rebuild timeline thumbs
+    this.preloadKeyframeImages();
+    this.buildTimelineTrackShots();
+
+    // 6. Select active shot or re-render frame
+    const targetIdx = (typeof snapshot.activeShotIndex === 'number' && this.shots[snapshot.activeShotIndex])
+      ? snapshot.activeShotIndex
+      : Math.min(this.activeShotIndex, Math.max(0, this.shots.length - 1));
+    this.selectShot(targetIdx);
+
+    // 7. Check if we returned to last saved state
+    if (this.lastSavedProjectSnapshot && JSON.stringify(this.shots) === JSON.stringify(this.lastSavedProjectSnapshot.shots)) {
+      this.setDirty(false);
+    } else {
+      this.setDirty(true);
+    }
+
+    this.broadcastState();
+    this.updateHistoryButtonsUI();
+    this._isHistoryRestoring = false;
+  }
+
+  async discardChanges(skipConfirm = false) {
+    if (!this.isDirty) {
+      this.showHistoryToast('No hay cambios pendientes de descartar');
+      return false;
+    }
+    if (!skipConfirm) {
+      const confirmed = confirm('¿Descartar todos los cambios no guardados y restaurar la última versión guardada en disco?');
+      if (!confirmed) return false;
+    }
+
+    if (this.projectPath && window.electronAPI && typeof window.electronAPI.openProject === 'function') {
+      const res = await window.electronAPI.openProject(this.projectPath);
+      if (res && res.success && res.data) {
+        this.undoStack = [];
+        this.redoStack = [];
+        this.loadProjectData(res.data, this.projectPath);
+        this.setDirty(false);
+        this.showHistoryToast('↺ Cambios descartados. Versión de disco restaurada');
+        return true;
+      }
+    }
+
+    if (this.lastSavedProjectSnapshot) {
+      this.undoStack = [];
+      this.redoStack = [];
+      this.applyStateSnapshot(this.lastSavedProjectSnapshot);
+      this.setDirty(false);
+      this.showHistoryToast('↺ Cambios descartados');
+      return true;
+    }
+    return false;
+  }
+
+  updateHistoryButtonsUI() {
+    if (this.btnUndo) {
+      this.btnUndo.disabled = this.undoStack.length === 0;
+      this.btnUndo.title = this.undoStack.length > 0
+        ? `Deshacer: ${this.undoStack[this.undoStack.length - 1].actionLabel || 'Cambio'} (Ctrl+Z)`
+        : 'Deshacer (Ctrl+Z)';
+    }
+    if (this.btnRedo) {
+      this.btnRedo.disabled = this.redoStack.length === 0;
+      this.btnRedo.title = this.redoStack.length > 0
+        ? `Rehacer: ${this.redoStack[this.redoStack.length - 1].actionLabel || 'Cambio'} (Ctrl+Y / Ctrl+Shift+Z)`
+        : 'Rehacer (Ctrl+Y / Ctrl+Shift+Z)';
+    }
+    if (this.btnDiscardChanges) {
+      this.btnDiscardChanges.style.display = this.isDirty ? 'inline-flex' : 'none';
+    }
+    if (this.btnProjectRevert) {
+      this.btnProjectRevert.style.display = this.isDirty ? 'flex' : 'none';
+    }
+  }
+
+  showHistoryToast(message) {
+    if (typeof document === 'undefined') return;
+    let toast = document.getElementById('history-toast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'history-toast';
+      toast.className = 'history-toast';
+      document.body.appendChild(toast);
+    }
+    toast.textContent = message;
+    toast.classList.add('visible');
+    clearTimeout(this._historyToastTimer);
+    this._historyToastTimer = setTimeout(() => {
+      if (toast) toast.classList.remove('visible');
+    }, 2200);
   }
 
   showSaveBadge() {
@@ -642,6 +1028,7 @@ class DualPlayerEngine {
       const serialized = this.serializeProject();
       const res = await window.electronAPI.saveProject(this.projectPath, serialized);
       if (res && res.success) {
+        this.lastSavedProjectSnapshot = this.captureStateSnapshot('Guardado');
         this.setDirty(false);
         this.showSaveBadge();
         this.broadcastState();
@@ -660,6 +1047,7 @@ class DualPlayerEngine {
       const res = await window.electronAPI.saveProjectAs(serialized, this.projectName);
       if (res && !res.canceled && res.path) {
         this.projectPath = res.path;
+        this.lastSavedProjectSnapshot = this.captureStateSnapshot('Guardado');
         this.setDirty(false);
         this.showSaveBadge();
         this.broadcastState();
@@ -670,8 +1058,8 @@ class DualPlayerEngine {
     return { success: false, error: 'electronAPI.saveProjectAs no disponible' };
   }
 
-  async openProject(filePath = null) {
-    if (this.isDirty && typeof confirm === 'function') {
+  async openProject(filePath = null, force = false) {
+    if (!force && this.isDirty && typeof confirm === 'function') {
       const discard = confirm('Hay cambios sin guardar en el proyecto actual. ¿Deseas descartarlos y abrir otro proyecto?');
       if (!discard) return { canceled: true };
     }
@@ -691,15 +1079,8 @@ class DualPlayerEngine {
       const discard = confirm('Hay cambios sin guardar. ¿Deseas descartarlos y crear un nuevo proyecto?');
       if (!discard) return { canceled: true };
     }
-    if (window.electronAPI && typeof window.electronAPI.newProjectTemplate === 'function') {
-      const res = await window.electronAPI.newProjectTemplate();
-      if (res && res.data) {
-        this.loadProject(res.data, null);
-        return res;
-      }
-      return res;
-    }
-    return { success: false, error: 'electronAPI.newProjectTemplate no disponible' };
+    this.openNewProjectModal();
+    return { status: 'modal_opened' };
   }
 
   bindProjectEvents() {
@@ -753,9 +1134,16 @@ class DualPlayerEngine {
         this.saveProjectAs();
       });
     }
+    if (this.btnProjectMediaSettings) {
+      this.btnProjectMediaSettings.addEventListener('click', () => {
+        this.closeProjectMenu();
+        this.openMediaSettingsModal();
+      });
+    }
   }
 
   async openProjectMenu() {
+    this.closeMonitorMenu();
     if (!this.projectDropdownMenu) return;
     this.projectDropdownMenu.style.display = 'block';
     if (this.btnProjectMenu) {
@@ -1067,6 +1455,10 @@ class DualPlayerEngine {
       this.updateUI(curTime);
     }
 
+    if (typeof this.updateMonitorDropdownDisplay === 'function') {
+      this.updateMonitorDropdownDisplay();
+    }
+
     this.broadcastState();
   }
 
@@ -1239,6 +1631,18 @@ class DualPlayerEngine {
     if (this.rulerPlayhead) {
       this.rulerPlayhead.style.left = `${leftPx}px`;
     }
+    if (this.rulerPlayheadBadge) {
+      const t = Math.max(0, Number(time) || 0);
+      const totalSec = Math.floor(t);
+      const tenths = Math.floor((t - totalSec) * 10);
+      const mm = Math.floor(totalSec / 60);
+      const ss = totalSec % 60;
+      const mmStr = String(mm).padStart(2, '0');
+      const ssStr = String(ss).padStart(2, '0');
+      this.rulerPlayheadBadge.textContent = (totalSec >= 60)
+        ? `${mmStr}:${ssStr}.${tenths} (${t.toFixed(1)}s)`
+        : `${mmStr}:${ssStr}.${tenths}`;
+    }
     if (this.timelineScrubber) {
       this.timelineScrubber.style.left = `${leftPx}px`;
     }
@@ -1249,6 +1653,9 @@ class DualPlayerEngine {
     if (this.currentBarDisplay) {
       this.currentBarDisplay.textContent = `COMPÁS ${currentBar} / 105`;
     }
+
+    // Dynamic score section HUD update matching the Partitura track
+    this.updateHUDScoreSection(time);
 
     // Active shot detection & update
     const shot = this.getShotAtTime(time);
@@ -1264,6 +1671,9 @@ class DualPlayerEngine {
       }
     }
 
+    // Dynamic lyrics HUD update in viewer stage
+    this.updateLyricsOverlay(time);
+
     // Notify registered onTimeUpdate listeners
     for (const fn of this.timeUpdateListeners) {
       try {
@@ -1274,22 +1684,65 @@ class DualPlayerEngine {
     }
   }
 
+  getScoreSectionAtTime(time) {
+    const t = typeof time === 'number' ? time : this.currentTime;
+    if (window.timelineEngine && typeof window.timelineEngine.getScoreSectionIndexAtTime === 'function') {
+      const idx = window.timelineEngine.getScoreSectionIndexAtTime(t);
+      if (idx !== -1 && window.timelineEngine.scoreSections && window.timelineEngine.scoreSections[idx]) {
+        return window.timelineEngine.scoreSections[idx];
+      }
+    }
+    return null;
+  }
+
+  updateHUDScoreSection(time) {
+    if (!this.shotOverlaySection) return;
+    const sec = this.getScoreSectionAtTime(time !== undefined ? time : this.currentTime);
+    if (sec && sec.name) {
+      this.shotOverlaySection.textContent = `[${sec.name.toUpperCase()}]`;
+      if (sec.color) {
+        this.shotOverlaySection.style.color = sec.color;
+        this.shotOverlaySection.style.borderColor = sec.color;
+        this.shotOverlaySection.style.backgroundColor = `${sec.color}22`;
+      }
+      this.shotOverlaySection.style.display = 'inline-block';
+    } else if (this.currentShot && this.currentShot.section) {
+      this.shotOverlaySection.textContent = `[${this.currentShot.section.toUpperCase()}]`;
+      this.shotOverlaySection.style.display = 'inline-block';
+    } else {
+      this.shotOverlaySection.style.display = 'none';
+    }
+  }
+
   updateActiveShot(shot) {
     if (!shot) return;
     this.currentShot = shot;
 
-    // Stage HUD Banner
-    this.shotOverlayId.textContent = `SHOT ${String(shot.id).padStart(2, '0')}`;
-    this.shotOverlayTitle.textContent = shot.title;
-    this.shotOverlaySection.textContent = `[${shot.section}]`;
+    // Automatic number badge in Inspector
+    if (this.shotIdBadge) {
+      this.shotIdBadge.textContent = `#${String(shot.id).padStart(2, '0')}`;
+    }
 
-    // Singer Badge Class
-    this.shotOverlaySinger.className = `shot-overlay-singer singer-${shot.singer || 'instrumental'}`;
-    this.shotOverlaySinger.textContent = (shot.singer || 'instrumental').toUpperCase();
+    const cleanTitle = extractCleanShotTitle(shot.title || shot.name, shot.id);
+
+    // Stage HUD Banner: real shot numbering `#XX` and dynamic score section
+    if (this.shotOverlayId) {
+      this.shotOverlayId.textContent = `#${String(shot.id).padStart(2, '0')}`;
+    }
+    if (this.shotOverlayTitle) {
+      this.shotOverlayTitle.textContent = cleanTitle || 'Sin Título';
+    }
+    this.updateHUDScoreSection(this.currentTime);
+
+    // Remove legacy singer badge reference if present
+    if (this.shotOverlaySinger && typeof this.shotOverlaySinger.remove === 'function') {
+      this.shotOverlaySinger.remove();
+      this.shotOverlaySinger = null;
+    }
 
     // Inspector Tab: Shot Details
     if (document.activeElement !== this.shotTitleInput) {
-      this.shotTitleInput.value = shot.title;
+      this.shotTitleInput.value = cleanTitle;
     }
     if (document.activeElement !== this.shotPromptInput) {
       this.shotPromptInput.value = shot.prompt || '';
@@ -1300,8 +1753,26 @@ class DualPlayerEngine {
     if (this.shotPromptEndInput && document.activeElement !== this.shotPromptEndInput) {
       this.shotPromptEndInput.value = shot.prompt_end || '';
     }
-    this.shotInDisplay.textContent = secondsToSMPTE(shot.start_time);
-    this.shotOutDisplay.textContent = secondsToSMPTE(shot.end_time);
+    if (this.shotInDisplay) {
+      const smpteIn = secondsToSMPTE(shot.start_time, this.fps);
+      if (this.shotInDisplay.tagName === 'INPUT') {
+        if (document.activeElement !== this.shotInDisplay) {
+          this.shotInDisplay.value = smpteIn;
+        }
+      } else {
+        this.shotInDisplay.textContent = smpteIn;
+      }
+    }
+    if (this.shotOutDisplay) {
+      const smpteOut = secondsToSMPTE(shot.end_time, this.fps);
+      if (this.shotOutDisplay.tagName === 'INPUT') {
+        if (document.activeElement !== this.shotOutDisplay) {
+          this.shotOutDisplay.value = smpteOut;
+        }
+      } else {
+        this.shotOutDisplay.textContent = smpteOut;
+      }
+    }
 
     // Keyframe Start Image
     if (this.shotThumbImg && this.shotThumbPlaceholder) {
@@ -1402,6 +1873,14 @@ class DualPlayerEngine {
     }
   }
 
+  selectShot(index) {
+    if (this.shots && this.shots[index]) {
+      this.activeShotIndex = index;
+      this.updateActiveShot(this.shots[index]);
+    }
+    this.renderCanvasFrame(this.currentTime);
+  }
+
   switchInspectorTab(tabId) {
     if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
     const tabButtons = document.querySelectorAll('.tab-btn');
@@ -1443,6 +1922,226 @@ class DualPlayerEngine {
     }
   }
 
+  updateVoiceInspector(seg, idx) {
+    if (typeof document === 'undefined') return;
+    if (!seg || idx === undefined || idx < 0) {
+      if (this.voxBadge) this.voxBadge.textContent = 'Ninguno';
+      if (this.voxTimeRange) this.voxTimeRange.textContent = '00:00.00 - 00:00.00';
+      if (this.voxInDisplay) this.voxInDisplay.value = '00:00:00:00';
+      if (this.voxOutDisplay) this.voxOutDisplay.value = '00:00:00:00';
+      if (this.voxTextInput) this.voxTextInput.value = '';
+      if (this.btnVoxSplit) this.btnVoxSplit.disabled = true;
+      if (this.btnVoxDelete) this.btnVoxDelete.disabled = true;
+      return;
+    }
+
+    if (this.btnVoxSplit) this.btnVoxSplit.disabled = false;
+    if (this.btnVoxDelete) this.btnVoxDelete.disabled = false;
+
+    const singerName = seg.singer || seg.style || 'Voz';
+    let charColor = '#64748b';
+    if (window.castManager && typeof window.castManager.getCharacter === 'function') {
+      const char = window.castManager.getCharacter(singerName);
+      if (char && char.color) charColor = char.color;
+    }
+    if (!charColor || charColor === '#64748b') {
+      const sLower = singerName.toLowerCase();
+      if (sLower.includes('vega')) charColor = '#f43f5e';
+      else if (sLower.includes('nova')) charColor = '#38bdf8';
+      else if (sLower.includes('twinber')) charColor = '#a855f7';
+      else if (sLower.includes('duo') || sLower.includes('dúo')) charColor = '#eab308';
+      else charColor = '#818cf8';
+    }
+
+    if (this.voxBadge) {
+      this.voxBadge.textContent = singerName.toUpperCase();
+      this.voxBadge.style.backgroundColor = charColor;
+      this.voxBadge.style.color = '#0b0c14';
+    }
+
+    const st = typeof seg.start_time === 'number' ? seg.start_time : 0;
+    const et = typeof seg.end_time === 'number' ? seg.end_time : st + 5;
+    const duration = Math.max(0, et - st).toFixed(2);
+
+    if (this.voxTimeRange) {
+      this.voxTimeRange.textContent = `${secondsToSMPTE(st, this.fps)} - ${secondsToSMPTE(et, this.fps)} (${duration}s)`;
+    }
+    if (this.voxInDisplay && document.activeElement !== this.voxInDisplay) {
+      this.voxInDisplay.value = secondsToSMPTE(st, this.fps);
+    }
+    if (this.voxOutDisplay && document.activeElement !== this.voxOutDisplay) {
+      this.voxOutDisplay.value = secondsToSMPTE(et, this.fps);
+    }
+
+    if (this.voxColorDot) {
+      this.voxColorDot.style.backgroundColor = charColor;
+      this.voxColorDot.style.boxShadow = `0 0 10px ${charColor}`;
+    }
+
+    // Populate Singer Select dynamically with only characters that have voice track active (is_singer: true)
+    if (this.voxSingerSelect) {
+      let activeSingers = [];
+      if (window.castManager) {
+        const castList = (typeof window.castManager.getCast === 'function')
+          ? window.castManager.getCast()
+          : (Array.isArray(window.castManager.cast) ? window.castManager.cast : Object.values(window.castManager.cast || {}));
+        activeSingers = castList
+          .filter(c => c && c.is_singer === true && c.name)
+          .map(c => c.name);
+      }
+
+      // Fallback if cast empty or not configured yet
+      if (activeSingers.length === 0 && window.timelineEngine && typeof window.timelineEngine.getVoiceLanes === 'function') {
+        activeSingers = window.timelineEngine.getVoiceLanes().filter(s => {
+          const lower = (s || '').toLowerCase();
+          return lower && !lower.includes('instrumental') && !lower.includes('dúo') && !lower.includes('duo');
+        });
+      }
+
+      const optionsList = [];
+      for (const name of activeSingers) {
+        if (!optionsList.includes(name)) {
+          optionsList.push(name);
+        }
+      }
+
+      // Add Dúo only if there are 2 or more singers in the project
+      if (activeSingers.length >= 2) {
+        optionsList.push('Dúo');
+      }
+
+      // If the segment already had a singer set (and it's not instrumental or an explicitly excluded non-singer)
+      if (singerName && !optionsList.includes(singerName)) {
+        const lower = singerName.toLowerCase();
+        if (!lower.includes('instrumental')) {
+          let isExcluded = false;
+          if (window.castManager && typeof window.castManager.getCharacter === 'function') {
+            const char = window.castManager.getCharacter(singerName);
+            if (char && char.is_singer === false) {
+              isExcluded = true;
+            }
+          }
+          if (!isExcluded) {
+            optionsList.push(singerName);
+          }
+        }
+      }
+
+      this.voxSingerSelect.innerHTML = optionsList.map(name => {
+        return `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`;
+      }).join('');
+
+      if (optionsList.includes(singerName)) {
+        this.voxSingerSelect.value = singerName;
+      } else if (optionsList.length > 0) {
+        this.voxSingerSelect.value = optionsList[0];
+      }
+    }
+
+    if (this.voxTextInput && document.activeElement !== this.voxTextInput) {
+      this.voxTextInput.value = seg.text || '';
+    }
+  }
+
+  refreshVoiceInspector() {
+    if (window.timelineEngine && Array.isArray(window.timelineEngine.subtitles)) {
+      const idx = window.timelineEngine.selectedVoiceIndex;
+      if (idx >= 0 && window.timelineEngine.subtitles[idx]) {
+        this.updateVoiceInspector(window.timelineEngine.subtitles[idx], idx);
+      } else {
+        const currentSubIdx = window.timelineEngine.subtitles.findIndex(s => {
+          const st = typeof s.start_time === 'number' ? s.start_time : 0;
+          const et = typeof s.end_time === 'number' ? s.end_time : st + 5;
+          return this.currentTime >= st && this.currentTime <= et;
+        });
+        if (currentSubIdx >= 0) {
+          window.timelineEngine.selectVoice(currentSubIdx);
+        } else {
+          this.updateVoiceInspector(null, -1);
+        }
+      }
+    }
+  }
+
+  updateLyricsOverlay(time) {
+    if (!this.lyricsOverlay || !this.lyricsContainer) return;
+    const t = typeof time === 'number' ? time : this.currentTime;
+    const subs = (window.timelineEngine && Array.isArray(window.timelineEngine.subtitles))
+      ? window.timelineEngine.subtitles
+      : (this.subtitles || []);
+
+    if (!Array.isArray(subs) || subs.length === 0) {
+      this.lyricsOverlay.style.display = 'none';
+      return;
+    }
+
+    // Find all vocal segments playing right now
+    let activeSubs = subs.filter(s => {
+      const singer = (s.singer || s.style || '').toLowerCase();
+      if (singer.includes('instrumental') || (s.text && s.text.toLowerCase().startsWith('[intro'))) return false;
+      const st = typeof s.start_time === 'number' ? s.start_time : 0;
+      const et = typeof s.end_time === 'number' ? s.end_time : st + 5;
+      return t >= st && t <= et;
+    });
+
+    // If none are active right now, check if user specifically selected a voice segment while paused
+    if (activeSubs.length === 0 && this.state === 'PAUSED' && window.timelineEngine && window.timelineEngine.selectedVoiceIndex >= 0) {
+      const selectedSeg = subs[window.timelineEngine.selectedVoiceIndex];
+      if (selectedSeg) {
+        activeSubs = [selectedSeg];
+      }
+    }
+
+    if (activeSubs.length === 0) {
+      this.lyricsOverlay.style.display = 'none';
+      this.lyricsContainer.innerHTML = '';
+      return;
+    }
+
+    this.lyricsOverlay.style.display = 'flex';
+    this.lyricsContainer.innerHTML = activeSubs.map(s => {
+      const singerName = s.singer || s.style || 'Voz';
+      let charColor = '#38bdf8';
+      if (window.castManager && typeof window.castManager.getCharacter === 'function') {
+        const char = window.castManager.getCharacter(singerName);
+        if (char && char.color) charColor = char.color;
+      }
+      if (!charColor || charColor === '#38bdf8') {
+        const sLower = singerName.toLowerCase();
+        if (sLower.includes('vega')) charColor = '#f43f5e';
+        else if (sLower.includes('nova')) charColor = '#38bdf8';
+        else if (sLower.includes('twinber')) charColor = '#a855f7';
+        else if (sLower.includes('duo') || sLower.includes('dúo')) charColor = '#eab308';
+        else charColor = '#818cf8';
+      }
+
+      return `
+        <div class="lyrics-line">
+          <span class="lyrics-badge" style="color:${charColor}; border-color:${charColor}">[${escapeHtml(singerName)}]</span>
+          <span class="lyrics-text-content">${escapeHtml(s.text || '')}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  splitVoiceAtCurrentTime() {
+    if (window.timelineEngine && typeof window.timelineEngine.splitVoiceSegment === 'function') {
+      this.pushHistory('Dividir Tramo Vocal (Cuchilla)');
+      const res = window.timelineEngine.splitVoiceSegment(this.currentTime);
+      if (res) {
+        this.setDirty(true);
+        this.switchInspectorTab('tab-voice');
+        this.updateLyricsOverlay(this.currentTime);
+        this.showHistoryToast('✂️ Tramo vocal dividido en playhead');
+        return true;
+      } else {
+        this.showHistoryToast('No hay tramo vocal que dividir en este punto');
+        return false;
+      }
+    }
+    return false;
+  }
+
   updateShuttleBadge() {
     this.shuttleBadge.className = 'shuttle-badge';
     if (this.state === 'PAUSED') {
@@ -1461,6 +2160,19 @@ class DualPlayerEngine {
   // ==========================================================================
 
   buildTimelineTrackShots() {
+    if (typeof window !== 'undefined' && window.timelineEngine && typeof window.timelineEngine.renderTrackShots === 'function') {
+      window.timelineEngine.shots = JSON.parse(JSON.stringify(this.shots));
+      window.timelineEngine.totalDuration = this.totalDuration;
+      window.timelineEngine.fps = this.fps;
+      window.timelineEngine.bpm = this.bpm;
+      const activeShot = this.shots[this.activeShotIndex];
+      if (activeShot) {
+        window.timelineEngine.activeShotId = activeShot.id;
+      }
+      window.timelineEngine.renderTrackShots();
+      return;
+    }
+
     if (!this.laneShotsContent || typeof document === 'undefined' || typeof document.createElement !== 'function') return;
     this.laneShotsContent.innerHTML = '';
     for (const shot of this.shots) {
@@ -1528,6 +2240,12 @@ class DualPlayerEngine {
     document.getElementById('btn-step-prev').addEventListener('click', () => this.stepFrame(-1));
     document.getElementById('btn-step-next').addEventListener('click', () => this.stepFrame(1));
 
+    // History Controls (Undo, Redo, Discard Changes)
+    if (this.btnUndo) this.btnUndo.addEventListener('click', () => this.undo());
+    if (this.btnRedo) this.btnRedo.addEventListener('click', () => this.redo());
+    if (this.btnDiscardChanges) this.btnDiscardChanges.addEventListener('click', () => this.discardChanges());
+    if (this.btnProjectRevert) this.btnProjectRevert.addEventListener('click', () => this.discardChanges());
+
     // Mode Toggle
     this.btnModeToggle.addEventListener('click', () => this.toggleMode());
 
@@ -1559,6 +2277,8 @@ class DualPlayerEngine {
           }
         } else if (btn.dataset.tab === 'tab-cast') {
           this.renderCastInspector();
+        } else if (btn.dataset.tab === 'tab-voice') {
+          this.refreshVoiceInspector();
         }
       });
     });
@@ -1639,6 +2359,91 @@ class DualPlayerEngine {
       });
     }
 
+    // Voice Inspector Form Events
+    if (this.voxSingerSelect) {
+      this.voxSingerSelect.addEventListener('change', () => {
+        if (window.timelineEngine && window.timelineEngine.selectedVoiceIndex >= 0) {
+          const newSinger = this.voxSingerSelect.value;
+          this.pushHistory('Cambiar Cantante');
+          window.timelineEngine.updateVoiceSinger(window.timelineEngine.selectedVoiceIndex, newSinger);
+          this.setDirty(true);
+          this.updateLyricsOverlay(this.currentTime);
+        }
+      });
+    }
+    if (this.voxInDisplay) {
+      this.voxInDisplay.addEventListener('change', () => {
+        if (window.timelineEngine && window.timelineEngine.selectedVoiceIndex >= 0) {
+          const idx = window.timelineEngine.selectedVoiceIndex;
+          const sub = window.timelineEngine.subtitles[idx];
+          if (!sub) return;
+          const val = this.voxInDisplay.value.trim();
+          let sec = parseFloat(val);
+          if (isNaN(sec) || val.includes(':')) {
+            sec = smpteToSeconds(val, this.fps);
+          }
+          if (!isNaN(sec)) {
+            sec = Math.max(0, Math.min((typeof sub.end_time === 'number' ? sub.end_time : sub.start_time + 1) - 0.1, sec));
+            this.pushHistory('Modificar Punto In de Voz');
+            sub.start_time = Number(sec.toFixed(2));
+            window.timelineEngine.renderTrackSubtitles();
+            window.timelineEngine._emitVoiceChange();
+            this.updateVoiceInspector(sub, idx);
+          }
+        }
+      });
+    }
+    if (this.voxOutDisplay) {
+      this.voxOutDisplay.addEventListener('change', () => {
+        if (window.timelineEngine && window.timelineEngine.selectedVoiceIndex >= 0) {
+          const idx = window.timelineEngine.selectedVoiceIndex;
+          const sub = window.timelineEngine.subtitles[idx];
+          if (!sub) return;
+          const val = this.voxOutDisplay.value.trim();
+          let sec = parseFloat(val);
+          if (isNaN(sec) || val.includes(':')) {
+            sec = smpteToSeconds(val, this.fps);
+          }
+          if (!isNaN(sec)) {
+            sec = Math.max((typeof sub.start_time === 'number' ? sub.start_time : 0.0) + 0.1, Math.min(this.totalDuration, sec));
+            this.pushHistory('Modificar Punto Out de Voz');
+            sub.end_time = Number(sec.toFixed(2));
+            window.timelineEngine.renderTrackSubtitles();
+            window.timelineEngine._emitVoiceChange();
+            this.updateVoiceInspector(sub, idx);
+          }
+        }
+      });
+    }
+    if (this.voxTextInput) {
+      this.voxTextInput.addEventListener('input', () => {
+        if (window.timelineEngine && window.timelineEngine.selectedVoiceIndex >= 0) {
+          const newText = this.voxTextInput.value;
+          window.timelineEngine.updateVoiceText(window.timelineEngine.selectedVoiceIndex, newText);
+          this.setDirty(true);
+          this.updateLyricsOverlay(this.currentTime);
+        }
+      });
+    }
+    if (this.btnVoxSplit) {
+      this.btnVoxSplit.addEventListener('click', () => {
+        this.splitVoiceAtCurrentTime();
+      });
+    }
+    if (this.btnVoxDelete) {
+      this.btnVoxDelete.addEventListener('click', () => {
+        if (window.timelineEngine && window.timelineEngine.selectedVoiceIndex >= 0) {
+          this.pushHistory('Eliminar Tramo Vocal');
+          const deleted = window.timelineEngine.deleteVoiceSegment(window.timelineEngine.selectedVoiceIndex);
+          if (deleted) {
+            this.setDirty(true);
+            this.updateVoiceInspector(null, -1);
+            this.updateLyricsOverlay(this.currentTime);
+          }
+        }
+      });
+    }
+
     // Time Ruler Click Scrubbing
     this.timeRuler.addEventListener('click', (e) => {
       const rect = this.timeRuler.getBoundingClientRect();
@@ -1676,6 +2481,20 @@ class DualPlayerEngine {
         if ((e.ctrlKey || e.metaKey) && e.code === 'KeyN') {
           e.preventDefault();
           this.newProject();
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
+          e.preventDefault();
+          if (e.shiftKey) {
+            this.redo();
+          } else {
+            this.undo();
+          }
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.code === 'KeyY') {
+          e.preventDefault();
+          this.redo();
           return;
         }
 
@@ -1717,9 +2536,33 @@ class DualPlayerEngine {
             if (dot) dot.classList.toggle('active', this.bpmSnapEnabled);
             if (window.timelineEngine) window.timelineEngine.setBpmSnap(this.bpmSnapEnabled);
             break;
+          case 'KeyC':
+            e.preventDefault();
+            this.splitVoiceAtCurrentTime();
+            break;
         }
       });
     }
+
+    // Helper to record history snapshot on text changes
+    const attachHistoryInputBinding = (inputElem, label) => {
+      if (!inputElem) return;
+      let valOnFocus = '';
+      inputElem.addEventListener('focus', () => {
+        valOnFocus = inputElem.value;
+      });
+      inputElem.addEventListener('change', () => {
+        if (inputElem.value !== valOnFocus) {
+          this.pushHistory(`Editar ${label}`);
+          valOnFocus = inputElem.value;
+        }
+      });
+    };
+    attachHistoryInputBinding(this.shotTitleInput, 'título');
+    attachHistoryInputBinding(this.shotPromptInput, 'prompt de plano');
+    attachHistoryInputBinding(this.shotPromptStartInput, 'prompt de inicio');
+    attachHistoryInputBinding(this.shotPromptEndInput, 'prompt de fin');
+    attachHistoryInputBinding(this.wanSpatialInput, 'anclaje espacial');
 
     // Helper to get currently inspected/selected shot or playhead shot
     const getActiveTargetShot = () => this.currentShot || this.getShotAtTime(this.currentTime);
@@ -1729,14 +2572,15 @@ class DualPlayerEngine {
       this.shotTitleInput.addEventListener('input', () => {
         const activeShot = getActiveTargetShot();
         if (activeShot) {
-          activeShot.title = this.shotTitleInput.value;
-          activeShot.name = this.shotTitleInput.value;
-          this.shotOverlayTitle.textContent = activeShot.title;
+          const val = this.shotTitleInput.value.trim();
+          activeShot.title = val;
+          activeShot.name = val;
+          this.shotOverlayTitle.textContent = val || 'Sin Título';
           if (window.timelineEngine) {
             const s = window.timelineEngine.shots.find(sh => sh.id === activeShot.id);
             if (s) {
-              s.title = this.shotTitleInput.value;
-              s.name = this.shotTitleInput.value;
+              s.title = val;
+              s.name = val;
               window.timelineEngine.renderTrackShots();
             }
           }
@@ -1805,6 +2649,161 @@ class DualPlayerEngine {
           this.broadcastState();
         }
       });
+    }
+
+    // Two-Way Interactive Editable In & Out Points for Inspector
+    if (this.shotInDisplay && this.shotInDisplay.tagName === 'INPUT') {
+      let inValOnFocus = '';
+      let inHistoryPushed = false;
+
+      this.shotInDisplay.addEventListener('focus', () => {
+        inValOnFocus = this.shotInDisplay.value;
+        inHistoryPushed = false;
+        this.shotInDisplay.select();
+      });
+
+      const commitIn = () => {
+        const activeShot = getActiveTargetShot();
+        if (!activeShot) return;
+        const parsed = parseTimeToSeconds(this.shotInDisplay.value, this.fps);
+        if (Math.abs(parsed - activeShot.start_time) > 0.0001) {
+          if (!inHistoryPushed) {
+            this.pushHistory(`Ajustar Punto IN Plano #${activeShot.id}`);
+            inHistoryPushed = true;
+          }
+          this.applyShotInPoint(activeShot.id, parsed, false);
+        }
+        this.shotInDisplay.value = secondsToSMPTE(activeShot.start_time, this.fps);
+      };
+
+      this.shotInDisplay.addEventListener('change', commitIn);
+      this.shotInDisplay.addEventListener('blur', () => {
+        commitIn();
+        inHistoryPushed = false;
+      });
+
+      this.shotInDisplay.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commitIn();
+          this.shotInDisplay.blur();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          const activeShot = getActiveTargetShot();
+          if (activeShot) {
+            this.shotInDisplay.value = inValOnFocus || secondsToSMPTE(activeShot.start_time, this.fps);
+          }
+          this.shotInDisplay.blur();
+        } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          const activeShot = getActiveTargetShot();
+          if (!activeShot) return;
+          const step = e.shiftKey ? 1.0 : (1.0 / this.fps);
+          const delta = e.key === 'ArrowUp' ? step : -step;
+          const currentSecs = parseTimeToSeconds(this.shotInDisplay.value, this.fps);
+          if (!inHistoryPushed) {
+            this.pushHistory(`Ajustar Punto IN Plano #${activeShot.id}`);
+            inHistoryPushed = true;
+          }
+          this.applyShotInPoint(activeShot.id, currentSecs + delta, false);
+          this.shotInDisplay.value = secondsToSMPTE(activeShot.start_time, this.fps);
+          this.shotInDisplay.select();
+        }
+      });
+
+      this.shotInDisplay.addEventListener('wheel', (e) => {
+        if (document.activeElement === this.shotInDisplay) {
+          e.preventDefault();
+          const activeShot = getActiveTargetShot();
+          if (!activeShot) return;
+          const step = e.shiftKey ? 1.0 : (1.0 / this.fps);
+          const delta = e.deltaY < 0 ? step : -step;
+          const currentSecs = parseTimeToSeconds(this.shotInDisplay.value, this.fps);
+          if (!inHistoryPushed) {
+            this.pushHistory(`Ajustar Punto IN Plano #${activeShot.id}`);
+            inHistoryPushed = true;
+          }
+          this.applyShotInPoint(activeShot.id, currentSecs + delta, false);
+          this.shotInDisplay.value = secondsToSMPTE(activeShot.start_time, this.fps);
+        }
+      }, { passive: false });
+    }
+
+    if (this.shotOutDisplay && this.shotOutDisplay.tagName === 'INPUT') {
+      let outValOnFocus = '';
+      let outHistoryPushed = false;
+
+      this.shotOutDisplay.addEventListener('focus', () => {
+        outValOnFocus = this.shotOutDisplay.value;
+        outHistoryPushed = false;
+        this.shotOutDisplay.select();
+      });
+
+      const commitOut = () => {
+        const activeShot = getActiveTargetShot();
+        if (!activeShot) return;
+        const parsed = parseTimeToSeconds(this.shotOutDisplay.value, this.fps);
+        if (Math.abs(parsed - activeShot.end_time) > 0.0001) {
+          if (!outHistoryPushed) {
+            this.pushHistory(`Ajustar Punto OUT Plano #${activeShot.id}`);
+            outHistoryPushed = true;
+          }
+          this.applyShotOutPoint(activeShot.id, parsed, false);
+        }
+        this.shotOutDisplay.value = secondsToSMPTE(activeShot.end_time, this.fps);
+      };
+
+      this.shotOutDisplay.addEventListener('change', commitOut);
+      this.shotOutDisplay.addEventListener('blur', () => {
+        commitOut();
+        outHistoryPushed = false;
+      });
+
+      this.shotOutDisplay.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commitOut();
+          this.shotOutDisplay.blur();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          const activeShot = getActiveTargetShot();
+          if (activeShot) {
+            this.shotOutDisplay.value = outValOnFocus || secondsToSMPTE(activeShot.end_time, this.fps);
+          }
+          this.shotOutDisplay.blur();
+        } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          const activeShot = getActiveTargetShot();
+          if (!activeShot) return;
+          const step = e.shiftKey ? 1.0 : (1.0 / this.fps);
+          const delta = e.key === 'ArrowUp' ? step : -step;
+          const currentSecs = parseTimeToSeconds(this.shotOutDisplay.value, this.fps);
+          if (!outHistoryPushed) {
+            this.pushHistory(`Ajustar Punto OUT Plano #${activeShot.id}`);
+            outHistoryPushed = true;
+          }
+          this.applyShotOutPoint(activeShot.id, currentSecs + delta, false);
+          this.shotOutDisplay.value = secondsToSMPTE(activeShot.end_time, this.fps);
+          this.shotOutDisplay.select();
+        }
+      });
+
+      this.shotOutDisplay.addEventListener('wheel', (e) => {
+        if (document.activeElement === this.shotOutDisplay) {
+          e.preventDefault();
+          const activeShot = getActiveTargetShot();
+          if (!activeShot) return;
+          const step = e.shiftKey ? 1.0 : (1.0 / this.fps);
+          const delta = e.deltaY < 0 ? step : -step;
+          const currentSecs = parseTimeToSeconds(this.shotOutDisplay.value, this.fps);
+          if (!outHistoryPushed) {
+            this.pushHistory(`Ajustar Punto OUT Plano #${activeShot.id}`);
+            outHistoryPushed = true;
+          }
+          this.applyShotOutPoint(activeShot.id, currentSecs + delta, false);
+          this.shotOutDisplay.value = secondsToSMPTE(activeShot.end_time, this.fps);
+        }
+      }, { passive: false });
     }
 
     // Add Blank Shot Button (+ Nuevo Plano)
@@ -2061,6 +3060,10 @@ class DualPlayerEngine {
         if (e.key === 'Escape') {
           this.closeImagePreviewModal();
           this.closeKeyframeReviewModal();
+          this.closeCharacterModal();
+          this.closeNewProjectModal();
+          this.closeMediaSettingsModal();
+          this.closePreviewVersionsModal();
         }
       });
     }
@@ -2532,7 +3535,7 @@ class DualPlayerEngine {
     const sheetInput = document.getElementById('char-sheet-input');
     const avatarInput = document.getElementById('char-avatar-input');
     const descInput = document.getElementById('char-descriptor-input');
-    const stemInput = document.getElementById('char-stem-input');
+    const singerInput = document.getElementById('char-singer-input');
 
     const sheetImg = document.getElementById('char-sheet-preview-img');
     const sheetPh = document.getElementById('char-sheet-placeholder');
@@ -2551,7 +3554,7 @@ class DualPlayerEngine {
       if (sheetInput) sheetInput.value = char.character_sheet || '';
       if (avatarInput) avatarInput.value = char.avatar || char.native_sheet || '';
       if (descInput) descInput.value = char.wan_descriptor || '';
-      if (stemInput) stemInput.value = char.voice_stem || '';
+      if (singerInput) singerInput.checked = Boolean(char.is_singer);
     } else {
       if (titleElem) titleElem.textContent = 'Añadir Nuevo Personaje';
       if (origIdInput) origIdInput.value = '';
@@ -2562,7 +3565,7 @@ class DualPlayerEngine {
       if (sheetInput) sheetInput.value = '';
       if (avatarInput) avatarInput.value = '';
       if (descInput) descInput.value = '';
-      if (stemInput) stemInput.value = '';
+      if (singerInput) singerInput.checked = true; // Default new character to singer
     }
 
     this.updateModalAssetPreview(sheetInput ? sheetInput.value : '', sheetImg, sheetPh);
@@ -2594,17 +3597,17 @@ class DualPlayerEngine {
     const character_sheet = (document.getElementById('char-sheet-input').value || '').trim();
     const avatar = (document.getElementById('char-avatar-input').value || '').trim();
     const wan_descriptor = (document.getElementById('char-descriptor-input').value || '').trim();
-    const voice_stem = (document.getElementById('char-stem-input').value || '').trim();
+    const is_singer = document.getElementById('char-singer-input') ? document.getElementById('char-singer-input').checked : false;
 
     const charData = {
       name,
       tag: tag || (role ? role.split(/[\s·,]+/)[0].toUpperCase() : 'REPARTO'),
       role: role || 'Personaje',
       color,
+      is_singer,
       character_sheet,
       avatar,
-      wan_descriptor,
-      voice_stem
+      wan_descriptor
     };
 
     if (origId && window.castManager.hasCharacter(origId)) {
@@ -2616,6 +3619,10 @@ class DualPlayerEngine {
     this.closeCharacterModal();
     this.setDirty(true);
     this.renderCastInspector();
+    if (window.timelineEngine && typeof window.timelineEngine.renderTrackSubtitles === 'function') {
+      window.timelineEngine.renderTrackSubtitles();
+    }
+    this.refreshVoiceInspector();
     if (this.currentShot) {
       this.renderReferenceImages(this.currentShot);
     }
@@ -2724,6 +3731,10 @@ class DualPlayerEngine {
           window.castManager.removeCharacter(charName, this.shots);
           this.setDirty(true);
           this.renderCastInspector();
+          if (window.timelineEngine && typeof window.timelineEngine.renderTrackSubtitles === 'function') {
+            window.timelineEngine.renderTrackSubtitles();
+          }
+          this.refreshVoiceInspector();
           if (this.currentShot) {
             this.renderReferenceImages(this.currentShot);
           }
@@ -2738,6 +3749,42 @@ class DualPlayerEngine {
       header.appendChild(info);
       header.appendChild(actions);
       card.appendChild(header);
+
+      // 1.5 Voice Track Toggle Checkbox (Pista de voz)
+      const singerRow = document.createElement('div');
+      singerRow.className = 'cast-singer-row';
+
+      const singerLabel = document.createElement('label');
+      singerLabel.className = 'cast-singer-label';
+      singerLabel.title = `Marcar si ${char.name} tiene pista de voz en este proyecto para generar su carril`;
+
+      const chkSinger = document.createElement('input');
+      chkSinger.type = 'checkbox';
+      chkSinger.className = 'cast-singer-checkbox';
+      chkSinger.checked = Boolean(char.is_singer);
+
+      chkSinger.addEventListener('change', (e) => {
+        e.stopPropagation();
+        const isSinger = chkSinger.checked;
+        char.is_singer = isSinger;
+        window.castManager.updateCharacter(char.name, { is_singer: isSinger });
+        this.setDirty(true);
+        if (window.timelineEngine && typeof window.timelineEngine.renderTrackSubtitles === 'function') {
+          window.timelineEngine.renderTrackSubtitles();
+        }
+        this.refreshVoiceInspector();
+        this.showHistoryToast(isSinger ? `🎤 ${char.name} añadido a pista de voces` : `🎤 ${char.name} quitado de pista de voces`);
+        this.broadcastState();
+      });
+
+      const singerText = document.createElement('span');
+      singerText.className = 'cast-singer-text';
+      singerText.innerHTML = `🎤 <strong>Pista de voz</strong>`;
+
+      singerLabel.appendChild(chkSinger);
+      singerLabel.appendChild(singerText);
+      singerRow.appendChild(singerLabel);
+      card.appendChild(singerRow);
 
       // 2. Role & Descriptor
       if (char.role) {
@@ -2834,6 +3881,1022 @@ class DualPlayerEngine {
       card.appendChild(sheetBar);
 
       roster.appendChild(card);
+    }
+  }
+
+  // ==========================================================================
+  // Project Media Wizard & Settings Manager
+  // ==========================================================================
+
+  bindMediaWizardEvents() {
+    // 1. New Project Modal Elements
+    this.modalNewProject = document.getElementById('modal-new-project');
+    this.btnCloseNewProjModal = document.getElementById('btn-close-new-proj-modal');
+    this.btnCancelNewProj = document.getElementById('btn-cancel-new-proj');
+    this.btnConfirmNewProj = document.getElementById('btn-confirm-new-proj');
+    this.newProjName = document.getElementById('new-proj-name');
+    this.newProjAudio = document.getElementById('new-proj-audio');
+    this.btnBrowseNewAudio = document.getElementById('btn-browse-new-audio');
+    this.newAudioStatus = document.getElementById('new-audio-status');
+    this.newProjScore = document.getElementById('new-proj-score');
+    this.btnBrowseNewScore = document.getElementById('btn-browse-new-score');
+    this.newScoreStatus = document.getElementById('new-score-status');
+    this.newProjVideo = document.getElementById('new-proj-video');
+    this.btnBrowseNewVideo = document.getElementById('btn-browse-new-video');
+    this.newVideoStatus = document.getElementById('new-video-status');
+    this.newProjBpm = document.getElementById('new-proj-bpm');
+    this.newProjFps = document.getElementById('new-proj-fps');
+    this.newProjDuration = document.getElementById('new-proj-duration');
+    this.newProjAutoShots = document.getElementById('new-proj-auto-shots');
+
+    // 2. Project Media Settings Modal Elements
+    this.modalProjectMedia = document.getElementById('modal-project-media');
+    this.btnProjectMediaSettings = document.getElementById('btn-project-media-settings');
+    this.btnCloseMediaModal = document.getElementById('btn-close-media-modal');
+    this.btnCancelMediaModal = document.getElementById('btn-cancel-media-modal');
+    this.btnApplyMediaModal = document.getElementById('btn-apply-media-modal');
+    this.curMediaAudio = document.getElementById('cur-media-audio');
+    this.btnBrowseCurAudio = document.getElementById('btn-browse-cur-audio');
+    this.curAudioStatus = document.getElementById('cur-audio-status');
+    this.curMediaScore = document.getElementById('cur-media-score');
+    this.btnBrowseCurScore = document.getElementById('btn-browse-cur-score');
+    this.curScoreStatus = document.getElementById('cur-score-status');
+    this.curMediaVideo = document.getElementById('cur-media-video');
+    this.btnBrowseCurVideo = document.getElementById('btn-browse-cur-video');
+    this.curMediaBpm = document.getElementById('cur-media-bpm');
+    this.curMediaFps = document.getElementById('cur-media-fps');
+    this.curMediaDuration = document.getElementById('cur-media-duration');
+
+    // --- New Project Modal Event Listeners ---
+    if (this.btnCloseNewProjModal) {
+      this.btnCloseNewProjModal.addEventListener('click', () => this.closeNewProjectModal());
+    }
+    if (this.btnCancelNewProj) {
+      this.btnCancelNewProj.addEventListener('click', () => this.closeNewProjectModal());
+    }
+    if (this.modalNewProject) {
+      this.modalNewProject.addEventListener('click', (e) => {
+        if (e.target === this.modalNewProject) this.closeNewProjectModal();
+      });
+    }
+
+    if (this.btnBrowseNewAudio) {
+      this.btnBrowseNewAudio.addEventListener('click', () => {
+        this.pickAudioFile(this.newProjAudio, this.newAudioStatus, this.newProjDuration);
+      });
+    }
+    if (this.newProjAudio) {
+      this.newProjAudio.addEventListener('change', () => {
+        const val = this.newProjAudio.value.trim();
+        if (val) this.inspectAudioFile(val, this.newAudioStatus, this.newProjDuration);
+      });
+    }
+
+    if (this.btnBrowseNewScore) {
+      this.btnBrowseNewScore.addEventListener('click', () => {
+        this.pickScoreFile(this.newProjScore, this.newScoreStatus, this.newProjBpm, () => Number(this.newProjDuration ? this.newProjDuration.value : 270.52) || 270.52);
+      });
+    }
+    if (this.newProjScore) {
+      this.newProjScore.addEventListener('change', () => {
+        const val = this.newProjScore.value.trim();
+        if (val) this.inspectScoreFile(val, this.newScoreStatus, this.newProjBpm, () => Number(this.newProjDuration ? this.newProjDuration.value : 270.52) || 270.52);
+      });
+    }
+
+    if (this.btnBrowseNewVideo) {
+      this.btnBrowseNewVideo.addEventListener('click', () => {
+        this.pickVideoFile(this.newProjVideo, this.newVideoStatus);
+      });
+    }
+
+    if (this.btnConfirmNewProj) {
+      this.btnConfirmNewProj.addEventListener('click', () => {
+        this.confirmCreateNewProject();
+      });
+    }
+
+    // --- Project Media Settings Modal Event Listeners ---
+    if (this.btnProjectMediaSettings) {
+      this.btnProjectMediaSettings.addEventListener('click', () => {
+        this.closeProjectMenu();
+        this.openMediaSettingsModal();
+      });
+    }
+    if (this.btnCloseMediaModal) {
+      this.btnCloseMediaModal.addEventListener('click', () => this.closeMediaSettingsModal());
+    }
+    if (this.btnCancelMediaModal) {
+      this.btnCancelMediaModal.addEventListener('click', () => this.closeMediaSettingsModal());
+    }
+    if (this.modalProjectMedia) {
+      this.modalProjectMedia.addEventListener('click', (e) => {
+        if (e.target === this.modalProjectMedia) this.closeMediaSettingsModal();
+      });
+    }
+
+    if (this.btnBrowseCurAudio) {
+      this.btnBrowseCurAudio.addEventListener('click', () => {
+        this.pickAudioFile(this.curMediaAudio, this.curAudioStatus, this.curMediaDuration);
+      });
+    }
+    if (this.btnBrowseCurScore) {
+      this.btnBrowseCurScore.addEventListener('click', () => {
+        this.pickScoreFile(this.curMediaScore, this.curScoreStatus, this.curMediaBpm, () => Number(this.curMediaDuration ? this.curMediaDuration.value : this.totalDuration) || this.totalDuration);
+      });
+    }
+    if (this.btnBrowseCurVideo) {
+      this.btnBrowseCurVideo.addEventListener('click', () => {
+        this.pickVideoFile(this.curMediaVideo, null);
+      });
+    }
+
+    if (this.btnApplyMediaModal) {
+      this.btnApplyMediaModal.addEventListener('click', () => {
+        this.applyProjectMediaSettings();
+      });
+    }
+  }
+
+  openNewProjectModal() {
+    if (!this.modalNewProject) return;
+    this._pendingParsedScore = null;
+    if (this.newProjName) this.newProjName.value = 'Nuevo Proyecto Musical';
+    if (this.newProjAudio) this.newProjAudio.value = '';
+    if (this.newAudioStatus) {
+      this.newAudioStatus.className = 'media-hint-badge hint-idle';
+      this.newAudioStatus.textContent = 'Selecciona un audio para calibrar la duración total automáticamente.';
+    }
+    if (this.newProjScore) this.newProjScore.value = '';
+    if (this.newScoreStatus) {
+      this.newScoreStatus.className = 'media-hint-badge hint-idle';
+      this.newScoreStatus.textContent = 'Detecta tempo (BPM), compases y secciones musicales directamente del ABC.';
+    }
+    if (this.newProjVideo) this.newProjVideo.value = '';
+    if (this.newVideoStatus) {
+      this.newVideoStatus.className = 'media-hint-badge hint-idle';
+      this.newVideoStatus.textContent = 'Opcional: Si dispones de un animatic borrador para sincronía visual.';
+    }
+    if (this.newProjBpm) this.newProjBpm.value = '93';
+    if (this.newProjFps) this.newProjFps.value = '30';
+    if (this.newProjDuration) this.newProjDuration.value = '60.0';
+    if (this.newProjAutoShots) this.newProjAutoShots.checked = true;
+
+    this.modalNewProject.style.display = 'flex';
+    if (this.newProjName) this.newProjName.focus();
+  }
+
+  closeNewProjectModal() {
+    if (this.modalNewProject) this.modalNewProject.style.display = 'none';
+  }
+
+  openMediaSettingsModal() {
+    if (!this.modalProjectMedia) return;
+    this._pendingMediaParsedScore = null;
+    const curAudio = (this.media && (this.media.audio_master || this.media.audioMaster)) || '';
+    const curScore = (this.media && (this.media.score_abc || this.media.scoreAbc)) || '';
+    const curVideo = (this.media && (this.media.video_preview || this.media.videoPreview)) || '';
+
+    if (this.curMediaAudio) this.curMediaAudio.value = curAudio;
+    if (this.curAudioStatus) {
+      if (curAudio) {
+        this.curAudioStatus.className = 'media-hint-badge badge-detected badge-cian';
+        this.curAudioStatus.textContent = `✓ Audio vinculado (${this.totalDuration.toFixed(2)}s)`;
+      } else {
+        this.curAudioStatus.className = 'media-hint-badge hint-idle';
+        this.curAudioStatus.textContent = 'Sin audio maestro vinculado.';
+      }
+    }
+
+    if (this.curMediaScore) this.curMediaScore.value = curScore;
+    if (this.curScoreStatus) {
+      if (curScore) {
+        this.curScoreStatus.className = 'media-hint-badge badge-detected badge-purple';
+        this.curScoreStatus.textContent = `✓ Partitura ABC vinculada (${this.bpm} BPM)`;
+      } else {
+        this.curScoreStatus.className = 'media-hint-badge hint-idle';
+        this.curScoreStatus.textContent = 'Sin partitura ABC vinculada.';
+      }
+    }
+
+    if (this.curMediaVideo) this.curMediaVideo.value = curVideo;
+    if (this.curMediaBpm) this.curMediaBpm.value = this.bpm;
+    if (this.curMediaFps) this.curMediaFps.value = this.fps;
+    if (this.curMediaDuration) this.curMediaDuration.value = this.totalDuration.toFixed(2);
+
+    this.modalProjectMedia.style.display = 'flex';
+  }
+
+  closeMediaSettingsModal() {
+    if (this.modalProjectMedia) this.modalProjectMedia.style.display = 'none';
+  }
+
+  async pickAudioFile(targetInput, statusEl, durationInput) {
+    if (!window.electronAPI || typeof window.electronAPI.openAudioDialog !== 'function') return;
+    const res = await window.electronAPI.openAudioDialog();
+    if (res && !res.canceled && res.filePath) {
+      if (targetInput) targetInput.value = res.filePath;
+      await this.inspectAudioFile(res.filePath, statusEl, durationInput);
+    }
+  }
+
+  async inspectAudioFile(filePath, statusEl, durationInput) {
+    if (!filePath || !window.electronAPI) return;
+    try {
+      const mediaUrl = window.electronAPI.toMediaUrl(filePath);
+      const testAudio = new Audio();
+      testAudio.preload = 'metadata';
+      testAudio.src = mediaUrl;
+
+      const onLoaded = () => {
+        cleanup();
+        const dur = testAudio.duration;
+        if (dur && isFinite(dur) && dur > 0) {
+          if (durationInput) durationInput.value = dur.toFixed(2);
+          if (statusEl) {
+            const m = Math.floor(dur / 60);
+            const s = Math.floor(dur % 60);
+            const ms = Math.floor((dur % 1) * 100);
+            statusEl.className = 'media-hint-badge badge-detected badge-cian';
+            statusEl.textContent = `✓ Audio detectado: ${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(ms).padStart(2, '0')} (${dur.toFixed(2)}s)`;
+          }
+        }
+      };
+
+      const onError = () => {
+        cleanup();
+        if (statusEl) {
+          statusEl.className = 'media-hint-badge badge-warn';
+          statusEl.textContent = '⚠️ Audio seleccionado. No se pudo precargar la duración automáticamente.';
+        }
+      };
+
+      const cleanup = () => {
+        testAudio.removeEventListener('loadedmetadata', onLoaded);
+        testAudio.removeEventListener('error', onError);
+      };
+
+      testAudio.addEventListener('loadedmetadata', onLoaded);
+      testAudio.addEventListener('error', onError);
+      testAudio.load();
+    } catch (err) {
+      console.warn('[Player] Error probing audio file:', err);
+    }
+  }
+
+  async pickScoreFile(targetInput, statusEl, bpmInput, getDurationFn) {
+    if (!window.electronAPI || typeof window.electronAPI.openScoreDialog !== 'function') return;
+    const res = await window.electronAPI.openScoreDialog();
+    if (res && !res.canceled && res.filePath) {
+      if (targetInput) targetInput.value = res.filePath;
+      await this.inspectScoreFile(res.filePath, statusEl, bpmInput, getDurationFn);
+    }
+  }
+
+  async inspectScoreFile(filePath, statusEl, bpmInput, getDurationFn) {
+    if (!filePath || !window.electronAPI || typeof window.electronAPI.readFileText !== 'function') return;
+    try {
+      const fileRes = await window.electronAPI.readFileText(filePath);
+      if (fileRes && fileRes.content && window.ScoreParser && typeof window.ScoreParser.parseABC === 'function') {
+        const dur = (getDurationFn && typeof getDurationFn === 'function') ? getDurationFn() : 270.52;
+        const parsed = window.ScoreParser.parseABC(fileRes.content, { maxDuration: dur });
+        this._pendingParsedScore = parsed;
+        if (parsed.bpm && bpmInput) {
+          bpmInput.value = parsed.bpm;
+        }
+        if (statusEl) {
+          const secCount = (parsed.sections && parsed.sections.length) || 0;
+          const barCount = parsed.total_bars || (parsed.bars && parsed.bars.length) || 0;
+          statusEl.className = 'media-hint-badge badge-detected badge-purple';
+          statusEl.textContent = `✓ Partitura: ${parsed.bpm} BPM · ${parsed.time_signature || '4/4'} · ${secCount} Secciones (${barCount} compases)`;
+        }
+      }
+    } catch (err) {
+      console.warn('[Player] Error reading score file:', err);
+      if (statusEl) {
+        statusEl.className = 'media-hint-badge badge-warn';
+        statusEl.textContent = '⚠️ Error al leer el archivo de partitura.';
+      }
+    }
+  }
+
+  async pickVideoFile(targetInput, statusEl) {
+    if (!window.electronAPI || typeof window.electronAPI.openVideoDialog !== 'function') return;
+    const res = await window.electronAPI.openVideoDialog();
+    if (res && !res.canceled && res.filePath) {
+      if (targetInput) targetInput.value = res.filePath;
+      if (statusEl) {
+        statusEl.className = 'media-hint-badge badge-detected badge-cian';
+        statusEl.textContent = '✓ Animatic MP4 vinculado.';
+      }
+    }
+  }
+
+  async confirmCreateNewProject() {
+    const name = (this.newProjName && this.newProjName.value.trim()) || 'Nuevo Proyecto Musical';
+    const audio = (this.newProjAudio && this.newProjAudio.value.trim()) || '';
+    const score = (this.newProjScore && this.newProjScore.value.trim()) || '';
+    const video = (this.newProjVideo && this.newProjVideo.value.trim()) || '';
+    const bpm = (this.newProjBpm && Number(this.newProjBpm.value)) || 93.0;
+    const fps = (this.newProjFps && Number(this.newProjFps.value)) || 30.0;
+    const duration = (this.newProjDuration && Number(this.newProjDuration.value)) || 60.0;
+    const autoShots = (this.newProjAutoShots && this.newProjAutoShots.checked);
+
+    let initialShots = [];
+    if (autoShots && this._pendingParsedScore && Array.isArray(this._pendingParsedScore.sections) && this._pendingParsedScore.sections.length > 0) {
+      initialShots = this._pendingParsedScore.sections.map((sec, idx) => {
+        const sTime = Number((sec.start_time ?? (idx * (duration / this._pendingParsedScore.sections.length))).toFixed(3));
+        const eTime = Number((sec.end_time ?? ((idx + 1) * (duration / this._pendingParsedScore.sections.length))).toFixed(3));
+        const sName = sec.name || `Plano ${idx + 1}`;
+        return {
+          id: idx + 1,
+          name: sName,
+          title: `Plano ${String(idx + 1).padStart(2, '0')} — ${sName}`,
+          start_time: sTime,
+          end_time: eTime,
+          duration: Number((eTime - sTime).toFixed(3)),
+          section: (sec.name || 'SECCION').toUpperCase(),
+          singer: 'duo',
+          has_singing: false,
+          image_path: '',
+          prompt: `Escena musical para ${sName}.`,
+          reference_images: [],
+          spatial_anchor: 'Encuadre balanceado en tercios.',
+          environment: 'ESTADO_01',
+          cast: []
+        };
+      });
+    } else {
+      initialShots = [
+        {
+          id: 1,
+          name: 'Plano Inicial',
+          title: 'Plano 01 — Escena de Apertura',
+          start_time: 0.0,
+          end_time: duration,
+          duration: duration,
+          section: 'INTRO',
+          singer: 'duo',
+          has_singing: false,
+          image_path: '',
+          prompt: 'Plano cinematográfico de apertura.',
+          reference_images: [],
+          spatial_anchor: 'Encuadre balanceado.',
+          environment: 'ESTADO_01',
+          cast: []
+        }
+      ];
+    }
+
+    const newProjectData = {
+      project_name: name,
+      version: '1.0.0',
+      currentTime: 0.0,
+      smpte: '00:00:00:00',
+      frame: 0,
+      duration: duration,
+      fps: fps,
+      bpm: bpm,
+      mode: 'MODE_A',
+      playbackState: 'paused',
+      currentBar: 1,
+      activeShotId: 1,
+      shots: initialShots,
+      cast: {},
+      media: {
+        audio_master: audio,
+        video_preview: video,
+        score_abc: score,
+        subtitles_ass: '',
+        duration_seconds: duration,
+        fps: fps,
+        bpm: bpm
+      },
+      atmosphere: [
+        {
+          id: 'atm_1',
+          start_time: 0.0,
+          end_time: duration,
+          state: 'ESTADO_01',
+          color_temp: '5500K',
+          prompt: 'Iluminación cinematográfica balanceada.'
+        }
+      ],
+      subtitles: []
+    };
+
+    this.closeNewProjectModal();
+    this.loadProject(newProjectData, null);
+
+    if (this._pendingParsedScore && window.timelineEngine) {
+      window.timelineEngine.scoreData = this._pendingParsedScore;
+      if (typeof window.timelineEngine.render === 'function') {
+        window.timelineEngine.render();
+      }
+    }
+
+    this.setDirty(true);
+    await this.saveProjectAs();
+  }
+
+  async applyProjectMediaSettings() {
+    this.pushHistory('Actualizar medios del proyecto');
+    this.media = this.media || {};
+
+    const newAudio = (this.curMediaAudio && this.curMediaAudio.value.trim()) || '';
+    const newScore = (this.curMediaScore && this.curMediaScore.value.trim()) || '';
+    const newVideo = (this.curMediaVideo && this.curMediaVideo.value.trim()) || '';
+    const newBpm = (this.curMediaBpm && Number(this.curMediaBpm.value)) || this.bpm;
+    const newFps = (this.curMediaFps && Number(this.curMediaFps.value)) || this.fps;
+    const newDuration = (this.curMediaDuration && Number(this.curMediaDuration.value)) || this.totalDuration;
+
+    this.media.audio_master = newAudio;
+    this.media.score_abc = newScore;
+    this.media.video_preview = newVideo;
+    this.media.duration_seconds = newDuration;
+    this.media.bpm = newBpm;
+    this.media.fps = newFps;
+
+    this.bpm = newBpm;
+    this.fps = newFps;
+    this.frameDuration = 1.0 / this.fps;
+    this.totalDuration = newDuration;
+    this.totalFrames = Math.floor(this.totalDuration * this.fps + 0.0001);
+
+    this.loadMediaSources();
+
+    // If score path is set, asynchronously parse and update score track
+    if (newScore && window.electronAPI && typeof window.electronAPI.readFileText === 'function') {
+      try {
+        const txtRes = await window.electronAPI.readFileText(newScore);
+        if (txtRes && txtRes.content && window.ScoreParser && typeof window.ScoreParser.parseABC === 'function') {
+          const parsed = window.ScoreParser.parseABC(txtRes.content, { maxDuration: this.totalDuration });
+          if (parsed && window.timelineEngine) {
+            window.timelineEngine.scoreData = parsed;
+          }
+        }
+      } catch (err) {
+        console.warn('[Player] Could not parse updated score:', err);
+      }
+    }
+
+    if (window.timelineEngine) {
+      window.timelineEngine.totalDuration = this.totalDuration;
+      window.timelineEngine.fps = this.fps;
+      window.timelineEngine.bpm = this.bpm;
+      if (typeof window.timelineEngine.render === 'function') {
+        window.timelineEngine.render();
+      }
+    }
+
+    this.buildTimelineTrackShots();
+    this.buildTimelineRulerTicks();
+    this.updateUI(this.currentTime);
+
+    this.closeMediaSettingsModal();
+    this.setDirty(true);
+    this.broadcastState();
+  }
+
+  // ==========================================================================
+  // Video Preview Versions & Local Animatic Generator (FFmpeg without RunPod)
+  // ==========================================================================
+
+  bindPreviewVersionEvents() {
+    // 1. Modal open/close triggers
+    if (this.btnOpenPreviewManager) {
+      this.btnOpenPreviewManager.addEventListener('click', () => this.openPreviewVersionsModal());
+    }
+    if (this.btnProjectPreviewVersions) {
+      this.btnProjectPreviewVersions.addEventListener('click', () => {
+        if (this.projectDropdownMenu) this.projectDropdownMenu.style.display = 'none';
+        this.openPreviewVersionsModal();
+      });
+    }
+    if (this.btnProjectGeneratePreview) {
+      this.btnProjectGeneratePreview.addEventListener('click', () => {
+        if (this.projectDropdownMenu) this.projectDropdownMenu.style.display = 'none';
+        this.openPreviewVersionsModal(true);
+      });
+    }
+
+    if (this.btnClosePreviewModal) {
+      this.btnClosePreviewModal.addEventListener('click', () => this.closePreviewVersionsModal());
+    }
+    if (this.btnCancelPreviewModal) {
+      this.btnCancelPreviewModal.addEventListener('click', () => this.closePreviewVersionsModal());
+    }
+    if (this.modalPreviewVersions) {
+      this.modalPreviewVersions.addEventListener('click', (e) => {
+        if (e.target === this.modalPreviewVersions) this.closePreviewVersionsModal();
+      });
+    }
+
+    // 2. Quick Switcher in Header
+    if (this.selectPreviewVersion) {
+      this.selectPreviewVersion.addEventListener('change', () => {
+        const targetPath = this.selectPreviewVersion.value;
+        if (targetPath) {
+          this.switchPreviewVersion(targetPath);
+        }
+      });
+    }
+
+    // 3. Refresh Versions Button in Modal
+    if (this.btnRefreshPreviewList) {
+      this.btnRefreshPreviewList.addEventListener('click', () => this.refreshPreviewVersions());
+    }
+
+    // 4. Start Local Generation Button
+    if (this.btnStartGeneratePreview) {
+      this.btnStartGeneratePreview.addEventListener('click', () => this.startLocalPreviewGeneration());
+    }
+
+    // 5. FFmpeg Progress Listener from Main Process
+    if (window.electronAPI && typeof window.electronAPI.onPreviewProgress === 'function') {
+      window.electronAPI.onPreviewProgress((data) => {
+        this.handlePreviewProgress(data);
+      });
+    }
+  }
+
+  // ==========================================================================
+  // Unified Monitor Source Selector (Option 1: Topbar NLE Pro)
+  // ==========================================================================
+
+  bindMonitorDropdownEvents() {
+    if (this.btnMonitorMenu && this.monitorDropdownMenu) {
+      this.btnMonitorMenu.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = this.monitorDropdownMenu.style.display === 'block';
+        if (isOpen) {
+          this.closeMonitorMenu();
+        } else {
+          this.openMonitorMenu();
+        }
+      });
+
+      if (typeof window !== 'undefined') {
+        window.addEventListener('click', (e) => {
+          if (this.monitorDropdownMenu && !this.monitorDropdownMenu.contains(e.target) && e.target !== this.btnMonitorMenu) {
+            this.closeMonitorMenu();
+          }
+        });
+
+        window.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            this.closeMonitorMenu();
+          }
+        });
+      }
+    }
+
+    if (this.btnMonitorSelectModeB) {
+      this.btnMonitorSelectModeB.addEventListener('click', () => {
+        this.closeMonitorMenu();
+        this.setMode('MODE_B');
+      });
+    }
+
+    if (this.btnMonitorOpenPreviewMgr) {
+      this.btnMonitorOpenPreviewMgr.addEventListener('click', () => {
+        this.closeMonitorMenu();
+        this.openPreviewVersionsModal();
+      });
+    }
+
+    if (this.btnMonitorGeneratePreview) {
+      this.btnMonitorGeneratePreview.addEventListener('click', () => {
+        this.closeMonitorMenu();
+        this.openPreviewVersionsModal(true);
+      });
+    }
+  }
+
+  openMonitorMenu() {
+    this.closeProjectMenu();
+    if (!this.monitorDropdownMenu) return;
+    this.monitorDropdownMenu.style.display = 'block';
+    if (this.btnMonitorMenu) {
+      this.btnMonitorMenu.classList.add('active');
+    }
+  }
+
+  closeMonitorMenu() {
+    if (!this.monitorDropdownMenu) return;
+    this.monitorDropdownMenu.style.display = 'none';
+    if (this.btnMonitorMenu) {
+      this.btnMonitorMenu.classList.remove('active');
+    }
+  }
+
+  updateMonitorDropdownDisplay() {
+    if (!this.monitorCurrentDisplay || !this.monitorIcon) return;
+
+    if (this.mode === 'MODE_B') {
+      this.monitorIcon.textContent = '🖼️';
+      this.monitorCurrentDisplay.textContent = 'Storyboard Dinámico';
+      if (this.monitorModeBRadio) this.monitorModeBRadio.textContent = '●';
+      if (this.btnMonitorSelectModeB) this.btnMonitorSelectModeB.classList.add('selected');
+      if (this.monitorPreviewVersionsList) {
+        const radios = this.monitorPreviewVersionsList.querySelectorAll('.item-radio');
+        radios.forEach(r => r.textContent = '○');
+        const items = this.monitorPreviewVersionsList.querySelectorAll('.monitor-version-item');
+        items.forEach(it => it.classList.remove('selected'));
+      }
+    } else {
+      this.monitorIcon.textContent = '📺';
+      if (this.monitorModeBRadio) this.monitorModeBRadio.textContent = '○';
+      if (this.btnMonitorSelectModeB) this.btnMonitorSelectModeB.classList.remove('selected');
+
+      const versions = this._previewVersionsData || [];
+      const curPath = (this.media && (this.media.video_preview || this.media.videoPreview)) || '';
+      const activeVer = versions.find(v => v.isActive) || versions.find(v => v.path === curPath);
+
+      let displayName = 'Master Original';
+      if (activeVer) {
+        displayName = activeVer.label || activeVer.name;
+        if (displayName.toLowerCase().includes('master')) {
+          displayName = 'Master Original';
+        }
+      } else if (curPath) {
+        const basename = curPath.split('/').pop().replace(/\.mp4$/i, '');
+        displayName = basename.toLowerCase().includes('master') ? 'Master Original' : basename;
+      }
+
+      if (displayName.length > 20) {
+        displayName = displayName.substring(0, 18) + '…';
+      }
+      this.monitorCurrentDisplay.textContent = displayName;
+
+      if (this.monitorPreviewVersionsList) {
+        const items = this.monitorPreviewVersionsList.querySelectorAll('.monitor-version-item');
+        items.forEach((it, idx) => {
+          const ver = versions[idx];
+          const isAct = ver && (ver.isActive || ver.path === curPath);
+          const radio = it.querySelector('.item-radio');
+          if (radio) radio.textContent = isAct ? '●' : '○';
+          it.classList.toggle('selected', !!isAct);
+        });
+      }
+    }
+  }
+
+  openPreviewVersionsModal(focusGenerator = false) {
+    if (!this.modalPreviewVersions) return;
+    this.refreshPreviewVersions();
+    this.modalPreviewVersions.style.display = 'flex';
+    if (focusGenerator && this.previewGenLabel) {
+      setTimeout(() => this.previewGenLabel.focus(), 50);
+    }
+  }
+
+  closePreviewVersionsModal() {
+    if (this.modalPreviewVersions) {
+      this.modalPreviewVersions.style.display = 'none';
+    }
+  }
+
+  async refreshPreviewVersions() {
+    if (!window.electronAPI || typeof window.electronAPI.listPreviewVersions !== 'function') return;
+
+    try {
+      const curPath = (this.media && (this.media.video_preview || this.media.videoPreview)) || '';
+      const res = await window.electronAPI.listPreviewVersions({
+        currentPreviewPath: curPath,
+        projectPath: this.projectPath
+      });
+
+      if (!res || !res.success) {
+        if (this.selectPreviewVersion) {
+          this.selectPreviewVersion.innerHTML = '<option value="">Sin versiones detectadas</option>';
+        }
+        if (this.previewVersionsList) {
+          this.previewVersionsList.innerHTML = '<div class="version-meta-text" style="padding:12px;text-align:center;">No se encontró carpeta de preview</div>';
+        }
+        return;
+      }
+
+      const versions = Array.isArray(res.versions) ? res.versions : [];
+      this._previewVersionsData = versions;
+
+      if (this.previewVersionsCount) {
+        this.previewVersionsCount.textContent = String(versions.length);
+      }
+
+      // Populate Quick-Switcher Dropdown
+      if (this.selectPreviewVersion) {
+        this.selectPreviewVersion.innerHTML = '';
+        if (versions.length === 0) {
+          const opt = document.createElement('option');
+          opt.value = '';
+          opt.textContent = 'Sin versiones disponibles';
+          this.selectPreviewVersion.appendChild(opt);
+        } else {
+          for (const ver of versions) {
+            const opt = document.createElement('option');
+            opt.value = ver.path;
+            opt.textContent = `${ver.label || ver.name} (${ver.sizeFormatted})`;
+            if (ver.isActive) {
+              opt.selected = true;
+            }
+            this.selectPreviewVersion.appendChild(opt);
+          }
+        }
+      }
+
+      // Update Active Box Header in Modal
+      const activeVer = versions.find(v => v.isActive);
+      if (this.previewActiveName) {
+        this.previewActiveName.textContent = activeVer ? activeVer.name : (curPath ? curPath.split('/').pop() : 'Ninguno asignado');
+      }
+      if (this.previewActiveDetails) {
+        if (activeVer) {
+          this.previewActiveDetails.textContent = `${activeVer.sizeFormatted} · ${activeVer.mtime ? new Date(activeVer.mtime).toLocaleString() : ''} · ${activeVer.path}`;
+        } else if (curPath) {
+          this.previewActiveDetails.textContent = `Archivo actual: ${curPath}`;
+        } else {
+          this.previewActiveDetails.textContent = 'Selecciona una versión de la lista o genera una nueva con FFmpeg en local.';
+        }
+      }
+
+      // Render Versions List Cards
+      if (this.previewVersionsList) {
+        this.previewVersionsList.innerHTML = '';
+        if (versions.length === 0) {
+          this.previewVersionsList.innerHTML = '<div class="version-meta-text" style="padding:16px;text-align:center;color:var(--text-muted);">No hay vídeos de preview en el directorio. ¡Genera el primero!</div>';
+        } else {
+          for (const ver of versions) {
+            const card = document.createElement('div');
+            card.className = `preview-version-card ${ver.isActive ? 'is-active' : ''}`;
+
+            const mainCol = document.createElement('div');
+            mainCol.className = 'version-card-main';
+
+            const topRow = document.createElement('div');
+            topRow.className = 'version-card-top';
+
+            const tag = document.createElement('span');
+            tag.className = 'version-tag-pill';
+            const vMatch = ver.name.match(/v(\d+)/i);
+            tag.textContent = ver.name.toLowerCase().includes('master') ? 'MASTER' : (vMatch ? `v${vMatch[1]}` : 'REV');
+
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'version-name-label';
+            nameSpan.title = ver.path;
+            nameSpan.textContent = ver.name;
+
+            topRow.appendChild(tag);
+            topRow.appendChild(nameSpan);
+
+            const meta = document.createElement('div');
+            meta.className = 'version-meta-text';
+            const dateStr = ver.mtime ? new Date(ver.mtime).toLocaleString() : '';
+            meta.textContent = `${ver.sizeFormatted} · Modificado: ${dateStr}`;
+
+            mainCol.appendChild(topRow);
+            mainCol.appendChild(meta);
+
+            const actionsCol = document.createElement('div');
+            actionsCol.className = 'version-actions';
+
+            if (ver.isActive) {
+              const activeBadge = document.createElement('span');
+              activeBadge.className = 'badge-version-active';
+              activeBadge.textContent = 'ACTIVA';
+              actionsCol.appendChild(activeBadge);
+            } else {
+              const btnActivate = document.createElement('button');
+              btnActivate.type = 'button';
+              btnActivate.className = 'btn-activate-version';
+              btnActivate.textContent = 'Activar';
+              btnActivate.title = `Conmutar reproducción a ${ver.name}`;
+              btnActivate.addEventListener('click', () => {
+                this.switchPreviewVersion(ver.path);
+              });
+              actionsCol.appendChild(btnActivate);
+            }
+
+            card.appendChild(mainCol);
+            card.appendChild(actionsCol);
+            this.previewVersionsList.appendChild(card);
+          }
+        }
+      }
+
+      // Populate Unified Monitor Dropdown
+      if (this.monitorPreviewVersionsList) {
+        this.monitorPreviewVersionsList.innerHTML = '';
+        if (versions.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'dropdown-empty-text';
+          empty.style.padding = '8px 12px';
+          empty.style.color = 'var(--text-muted)';
+          empty.style.fontSize = '11px';
+          empty.textContent = 'Sin versiones disponibles';
+          this.monitorPreviewVersionsList.appendChild(empty);
+        } else {
+          for (const ver of versions) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `dropdown-item monitor-version-item ${ver.isActive && this.mode === 'MODE_A' ? 'selected' : ''}`;
+            
+            const icon = document.createElement('span');
+            icon.className = 'item-icon';
+            icon.textContent = '🎞️';
+
+            const label = document.createElement('span');
+            label.className = 'item-label';
+            label.textContent = ver.label || ver.name;
+            label.title = `${ver.label || ver.name} (${ver.sizeFormatted})`;
+            btn.title = `${ver.label || ver.name} (${ver.sizeFormatted})`;
+
+            const size = document.createElement('span');
+            size.className = 'item-shortcut';
+            size.textContent = ver.sizeFormatted;
+
+            const radio = document.createElement('span');
+            radio.className = 'item-radio';
+            radio.textContent = (ver.isActive && this.mode === 'MODE_A') ? '●' : '○';
+
+            btn.appendChild(icon);
+            btn.appendChild(label);
+            btn.appendChild(size);
+            btn.appendChild(radio);
+
+            btn.addEventListener('click', () => {
+              this.closeMonitorMenu();
+              this.switchPreviewVersion(ver.path);
+              if (this.mode !== 'MODE_A') {
+                this.setMode('MODE_A');
+              }
+            });
+
+            this.monitorPreviewVersionsList.appendChild(btn);
+          }
+        }
+      }
+
+      // Update Monitor HUD Display
+      this.updateMonitorDropdownDisplay();
+    } catch (err) {
+      console.warn('[Player] Error refreshing preview versions:', err);
+    }
+  }
+
+  async switchPreviewVersion(newPath) {
+    if (!newPath || !this.media) return;
+    const curPath = this.media.video_preview || this.media.videoPreview || '';
+    if (curPath === newPath) return;
+
+    const savedTime = this.currentTime;
+    const wasPlaying = this.isPlaying;
+    if (wasPlaying) this.pause();
+
+    this.pushHistory(`Cambiar versión preview a ${newPath.split('/').pop()}`);
+    this.media.video_preview = newPath;
+
+    if (this.video) {
+      this.video.src = toMedia(newPath);
+      this.video.load();
+      this.video.currentTime = savedTime;
+      if (wasPlaying) {
+        this.video.play().catch(() => {});
+      }
+    }
+
+    this.setDirty(true);
+    this.broadcastState();
+    this.showHistoryToast(`Cargada versión: ${newPath.split('/').pop()}`);
+    await this.refreshPreviewVersions();
+  }
+
+  async startLocalPreviewGeneration() {
+    if (this._isGeneratingPreview) return;
+    if (!window.electronAPI || typeof window.electronAPI.generateLocalPreview !== 'function') {
+      alert('La API de generación local no está disponible en este entorno.');
+      return;
+    }
+
+    this._isGeneratingPreview = true;
+    if (this.btnStartGeneratePreview) {
+      this.btnStartGeneratePreview.disabled = true;
+      this.btnStartGeneratePreview.textContent = '⏳ Renderizando con FFmpeg...';
+    }
+
+    if (this.previewGenProgressBox) {
+      this.previewGenProgressBox.style.display = 'block';
+    }
+    if (this.previewProgressStatus) {
+      this.previewProgressStatus.textContent = 'Iniciando pipeline de montaje FFmpeg...';
+    }
+    if (this.previewProgressBar) {
+      this.previewProgressBar.style.width = '0%';
+    }
+    if (this.previewProgressPercent) {
+      this.previewProgressPercent.textContent = '0%';
+    }
+    if (this.previewProgressInfo) {
+      this.previewProgressInfo.textContent = 'Analizando keyframes y duraciones de planos...';
+    }
+
+    try {
+      const resChoice = (this.previewGenRes && this.previewGenRes.value) || '1920x1080';
+      const [w, h] = resChoice.split('x').map(Number);
+      const fps = (this.previewGenFps && Number(this.previewGenFps.value)) || this.fps || 30;
+      const burnSubs = this.previewGenBurnSubs ? this.previewGenBurnSubs.checked : true;
+      const label = (this.previewGenLabel && this.previewGenLabel.value.trim()) || undefined;
+
+      const params = {
+        projectPath: this.projectPath,
+        projectData: this.serializeProject(),
+        currentPreviewPath: this.media && (this.media.video_preview || this.media.videoPreview),
+        versionLabel: label,
+        resolution: { w, h },
+        fps,
+        burnSubtitles: burnSubs
+      };
+
+      const result = await window.electronAPI.generateLocalPreview(params);
+
+      if (result && result.success) {
+        if (this.previewProgressStatus) {
+          this.previewProgressStatus.textContent = '¡Renderizado completado con éxito!';
+        }
+        if (this.previewProgressBar) {
+          this.previewProgressBar.style.width = '100%';
+        }
+        if (this.previewProgressPercent) {
+          this.previewProgressPercent.textContent = '100%';
+        }
+        if (this.previewProgressInfo) {
+          this.previewProgressInfo.textContent = `${result.fileName} (${result.sizeFormatted})`;
+        }
+
+        this.showHistoryToast(`Nueva versión ${result.fileName} lista (${result.sizeFormatted})`);
+
+        // Automatically refresh and switch to newly generated preview version
+        await this.refreshPreviewVersions();
+        await this.switchPreviewVersion(result.filePath);
+
+        if (this.previewGenLabel) {
+          this.previewGenLabel.value = '';
+        }
+
+        setTimeout(() => {
+          if (this.previewGenProgressBox) {
+            this.previewGenProgressBox.style.display = 'none';
+          }
+        }, 2500);
+      } else {
+        const errMsg = (result && result.error) || 'Error desconocido durante la codificación';
+        if (this.previewProgressStatus) {
+          this.previewProgressStatus.textContent = 'Error en la generación';
+        }
+        if (this.previewProgressInfo) {
+          this.previewProgressInfo.textContent = errMsg;
+        }
+        this.showHistoryToast(`Error al generar preview: ${errMsg}`);
+      }
+    } catch (err) {
+      console.error('[Player] generateLocalPreview error:', err);
+      if (this.previewProgressStatus) {
+        this.previewProgressStatus.textContent = 'Fallo en la llamada';
+      }
+      if (this.previewProgressInfo) {
+        this.previewProgressInfo.textContent = err.message;
+      }
+      this.showHistoryToast(`Fallo: ${err.message}`);
+    } finally {
+      this._isGeneratingPreview = false;
+      if (this.btnStartGeneratePreview) {
+        this.btnStartGeneratePreview.disabled = false;
+        this.btnStartGeneratePreview.innerHTML = '<span class="btn-icon">⚡</span> Iniciar Renderizado Local';
+      }
+    }
+  }
+
+  handlePreviewProgress(data) {
+    if (!this._isGeneratingPreview || !data) return;
+
+    if (data.frame && this.totalFrames) {
+      const pct = Math.min(99, Math.max(1, Math.round((data.frame / this.totalFrames) * 100)));
+      if (this.previewProgressBar) {
+        this.previewProgressBar.style.width = `${pct}%`;
+      }
+      if (this.previewProgressPercent) {
+        this.previewProgressPercent.textContent = `${pct}%`;
+      }
+      if (this.previewProgressStatus) {
+        this.previewProgressStatus.textContent = `Codificando con FFmpeg (${pct}%)...`;
+      }
+      if (this.previewProgressInfo) {
+        this.previewProgressInfo.textContent = `Fotograma: ${data.frame} / ${this.totalFrames} | Tiempo: ${data.time || '00:00:00'}`;
+      }
+    } else if (data.time) {
+      if (this.previewProgressInfo) {
+        this.previewProgressInfo.textContent = `Tiempo codificado: ${data.time}`;
+      }
     }
   }
 
@@ -3021,7 +5084,23 @@ class DualPlayerEngine {
           const sid = Number(params.shot_id);
           const s = this.shots.find(sh => sh.id === sid);
           if (s) {
-            const patch = params.patch || params.updates || {};
+            this.pushHistory(`Actualizar plano ${sid}`);
+            const patch = params.patch || params.updates || { ...params };
+            delete patch.shot_id;
+            delete patch.action;
+            delete patch.requestId;
+            if (patch.in_point !== undefined || patch.start_time !== undefined) {
+              const inVal = patch.in_point !== undefined ? patch.in_point : patch.start_time;
+              this.applyShotInPoint(sid, inVal, false);
+              delete patch.in_point;
+              delete patch.start_time;
+            }
+            if (patch.out_point !== undefined || patch.end_time !== undefined) {
+              const outVal = patch.out_point !== undefined ? patch.out_point : patch.end_time;
+              this.applyShotOutPoint(sid, outVal, false);
+              delete patch.out_point;
+              delete patch.end_time;
+            }
             Object.assign(s, patch);
             if (patch.image_path !== undefined) {
               try { this.setShotImage(sid, patch.image_path); } catch (_) {}
@@ -3073,9 +5152,68 @@ class DualPlayerEngine {
 
       case 'director_load_score':
         if (params && params.score_path) {
-          result.data = { status: 'ok', score_path: params.score_path };
+          const scorePath = params.score_path;
+          this.media = this.media || {};
+          this.media.score_abc = scorePath;
+          if (window.electronAPI && typeof window.electronAPI.readFileText === 'function') {
+            window.electronAPI.readFileText(scorePath).then((txtRes) => {
+              if (txtRes && txtRes.content && window.ScoreParser && typeof window.ScoreParser.parseABC === 'function') {
+                const parsed = window.ScoreParser.parseABC(txtRes.content, { maxDuration: this.totalDuration });
+                if (parsed) {
+                  if (parsed.bpm) this.bpm = parsed.bpm;
+                  if (window.timelineEngine) {
+                    window.timelineEngine.scoreData = parsed;
+                    if (typeof window.timelineEngine.render === 'function') {
+                      window.timelineEngine.render();
+                    }
+                  }
+                  this.setDirty(true);
+                  this.broadcastState();
+                }
+              }
+            }).catch(() => {});
+          }
+          result.data = { status: 'ok', score_path: scorePath };
         } else {
           result = { status: 'error', error: 'Missing score_path', requestId };
+        }
+        break;
+
+      case 'director_set_media':
+        if (params && typeof params === 'object') {
+          this.pushHistory('Actualizar medios del proyecto');
+          this.media = this.media || {};
+          if (params.audio_master !== undefined) this.media.audio_master = params.audio_master;
+          if (params.score_abc !== undefined) this.media.score_abc = params.score_abc;
+          if (params.video_preview !== undefined) this.media.video_preview = params.video_preview;
+          if (params.duration !== undefined) {
+            this.totalDuration = Number(params.duration);
+            this.media.duration_seconds = this.totalDuration;
+          }
+          if (params.bpm !== undefined) {
+            this.bpm = Number(params.bpm);
+            this.media.bpm = this.bpm;
+          }
+          if (params.fps !== undefined) {
+            this.fps = Number(params.fps);
+            this.media.fps = this.fps;
+          }
+          this.loadMediaSources();
+          if (window.timelineEngine) {
+            window.timelineEngine.totalDuration = this.totalDuration;
+            window.timelineEngine.fps = this.fps;
+            window.timelineEngine.bpm = this.bpm;
+            if (typeof window.timelineEngine.render === 'function') {
+              window.timelineEngine.render();
+            }
+          }
+          this.buildTimelineTrackShots();
+          this.buildTimelineRulerTicks();
+          this.setDirty(true);
+          this.broadcastState();
+          result.data = { status: 'ok', media: this.media, state: this.getFullState() };
+        } else {
+          result = { status: 'error', error: 'Missing media parameters', requestId };
         }
         break;
 
@@ -3083,8 +5221,10 @@ class DualPlayerEngine {
         if (params && params.shot_id !== undefined && params.note !== undefined) {
           const s = this.shots.find(sh => sh.id === Number(params.shot_id));
           if (s) {
+            this.pushHistory(`Nota en plano ${s.id}`);
             s.runpod_notes = s.runpod_notes || {};
             s.runpod_notes.director_note = params.note;
+            this.setDirty(true);
             result.data = { status: 'ok', shot_id: s.id, note: params.note };
           } else {
             result = { status: 'error', error: `Shot ID ${params.shot_id} not found`, requestId };
@@ -3096,12 +5236,51 @@ class DualPlayerEngine {
 
       case 'director_update_subtitle':
         if (params && params.subtitle_index !== undefined) {
-          if (typeof window !== 'undefined' && window.subtitleEditor && typeof window.subtitleEditor.setSinger === 'function' && params.singer) {
-            window.subtitleEditor.setSinger(params.subtitle_index, params.singer);
+          const sIdx = Number(params.subtitle_index);
+          if (typeof window !== 'undefined' && window.timelineEngine) {
+            if (params.singer) window.timelineEngine.updateVoiceSinger(sIdx, params.singer);
+            if (params.text) window.timelineEngine.updateVoiceText(sIdx, params.text);
+            this.setDirty(true);
+            this.updateLyricsOverlay(this.currentTime);
           }
-          result.data = { status: 'ok', subtitle_index: params.subtitle_index, singer: params.singer, text: params.text };
+          if (typeof window !== 'undefined' && window.subtitleEditor && typeof window.subtitleEditor.setSinger === 'function' && params.singer) {
+            window.subtitleEditor.setSinger(sIdx, params.singer);
+          }
+          result.data = { status: 'ok', subtitle_index: sIdx, singer: params.singer, text: params.text };
         } else {
           result = { status: 'error', error: 'Missing subtitle_index', requestId };
+        }
+        break;
+
+      case 'director_select_voice':
+        if (window.timelineEngine && params && params.index !== undefined) {
+          const idx = Number(params.index);
+          window.timelineEngine.selectVoice(idx, true);
+          const sub = (window.timelineEngine.subtitles && window.timelineEngine.subtitles[idx]);
+          if (sub && typeof sub.start_time === 'number') {
+            this.seek(sub.start_time);
+          }
+          this.switchInspectorTab('tab-voice');
+          this.updateLyricsOverlay(this.currentTime);
+          result.data = { status: 'ok', selectedIndex: idx, time: (sub && sub.start_time) };
+        } else {
+          result = { status: 'error', error: 'Missing index', requestId };
+        }
+        break;
+
+      case 'director_split_voice':
+        if (window.timelineEngine && typeof window.timelineEngine.splitVoiceSegment === 'function') {
+          const splitTime = (params && typeof params.time === 'number') ? params.time : this.currentTime;
+          const ok = window.timelineEngine.splitVoiceSegment(splitTime);
+          if (ok) {
+            this.setDirty(true);
+            this.updateLyricsOverlay(this.currentTime);
+            result.data = { status: 'ok', splitTime, subtitles: window.timelineEngine.subtitles };
+          } else {
+            result = { status: 'error', error: 'No voice segment at specified time', requestId };
+          }
+        } else {
+          result = { status: 'error', error: 'splitVoiceSegment not available', requestId };
         }
         break;
 
@@ -3182,7 +5361,7 @@ class DualPlayerEngine {
       case 'director_open_project':
         const openPath = params ? (params.path || params.project_path) : null;
         if (openPath) {
-          this.openProject(openPath).then((res) => {
+          this.openProject(openPath, true).then((res) => {
             if (res && res.error) {
               result = { status: 'error', error: res.error, requestId };
             } else {
@@ -3199,14 +5378,19 @@ class DualPlayerEngine {
         break;
 
       case 'director_save_project':
-        if (params && params.path) {
-          this.projectPath = params.path;
+        if (params && (params.project_path || params.path)) {
+          this.projectPath = params.project_path || params.path;
         }
         this.saveProject().then((res) => {
           if (res && res.error) {
             result = { status: 'error', error: res.error, requestId };
           } else {
-            result.data = { status: 'ok', path: this.projectPath, state: this.getFullState() };
+            result.data = {
+              status: 'ok',
+              path: this.projectPath,
+              project_name: this.projectName || 'Sin Título',
+              state: this.getFullState()
+            };
           }
           if (window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
             window.electronAPI.sendMCPResponse(result);
@@ -3215,16 +5399,70 @@ class DualPlayerEngine {
         return;
 
       case 'director_new_project':
-        this.newProject().then((res) => {
-          if (params && params.project_name) {
-            this.projectName = params.project_name;
-            this.updateProjectHeaderUI();
-          }
-          result.data = this.getFullState();
-          if (window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
-            window.electronAPI.sendMCPResponse(result);
-          }
-        });
+        const pName = (params && params.project_name) || 'Nuevo Proyecto';
+        const dur = (params && params.duration !== undefined) ? Number(params.duration) : 60.0;
+        const bpm = (params && params.bpm !== undefined) ? Number(params.bpm) : 120.0;
+        const fps = (params && params.fps !== undefined) ? Number(params.fps) : 30.0;
+        const newProjData = {
+          project_name: pName,
+          version: "1.0.0",
+          currentTime: 0.0,
+          smpte: "00:00:00:00",
+          frame: 0,
+          duration: dur,
+          fps: fps,
+          bpm: bpm,
+          mode: "MODE_A",
+          playbackState: "paused",
+          currentBar: 1,
+          activeShotId: 1,
+          shots: (params && Array.isArray(params.shots) && params.shots.length > 0) ? params.shots : [
+            {
+              id: 1,
+              name: "Plano Inicial",
+              title: "Plano 01 — Escena de Apertura",
+              start_time: 0.0,
+              end_time: dur,
+              duration: dur,
+              section: "INTRO",
+              singer: "duo",
+              has_singing: false,
+              image_path: "",
+              prompt: "Plano cinematográfico de apertura.",
+              reference_images: [],
+              spatial_anchor: "Encuadre balanceado.",
+              environment: "ESTADO_01",
+              cast: []
+            }
+          ],
+          cast: (params && params.cast) || {},
+          media: {
+            audio_master: (params && params.audio_master) || "",
+            video_preview: (params && params.video_preview) || "",
+            score_abc: (params && params.score_abc) || "",
+            subtitles_ass: "",
+            duration_seconds: dur,
+            fps: fps,
+            bpm: bpm
+          },
+          atmosphere: [
+            {
+              id: "atm_1",
+              start_time: 0.0,
+              end_time: dur,
+              state: "ESTADO_01",
+              color_temp: "5500K",
+              prompt: "Iluminación cinematográfica balanceada."
+            }
+          ],
+          subtitles: []
+        };
+        this.loadProject(newProjData, null);
+        this.setDirty(false);
+        result.data = this.getFullState();
+        if (window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
+          window.electronAPI.sendMCPResponse(result);
+        }
         return;
 
       case 'director_get_cast':
@@ -3237,9 +5475,14 @@ class DualPlayerEngine {
 
       case 'director_add_character':
         if (window.castManager && params && params.name) {
+          this.pushHistory(`Añadir personaje ${params.name}`);
           const added = window.castManager.addCharacter(params.name, params);
           this.setDirty(true);
           this.renderCastInspector();
+          if (window.timelineEngine && typeof window.timelineEngine.renderTrackSubtitles === 'function') {
+            window.timelineEngine.renderTrackSubtitles();
+          }
+          this.refreshVoiceInspector();
           if (this.currentShot) this.renderReferenceImages(this.currentShot);
           this.broadcastState();
           result.data = { status: 'ok', character: added, cast: window.castManager.cast };
@@ -3250,10 +5493,15 @@ class DualPlayerEngine {
 
       case 'director_update_character':
         if (window.castManager && params && params.name) {
+          this.pushHistory(`Actualizar personaje ${params.name}`);
           const updated = window.castManager.updateCharacter(params.name, params);
           if (updated) {
             this.setDirty(true);
             this.renderCastInspector();
+            if (window.timelineEngine && typeof window.timelineEngine.renderTrackSubtitles === 'function') {
+              window.timelineEngine.renderTrackSubtitles();
+            }
+            this.refreshVoiceInspector();
             if (this.currentShot) this.renderReferenceImages(this.currentShot);
             this.broadcastState();
             result.data = { status: 'ok', character: updated, cast: window.castManager.cast };
@@ -3267,9 +5515,14 @@ class DualPlayerEngine {
 
       case 'director_delete_character':
         if (window.castManager && params && params.name) {
+          this.pushHistory(`Eliminar personaje ${params.name}`);
           window.castManager.removeCharacter(params.name, this.shots);
           this.setDirty(true);
           this.renderCastInspector();
+          if (window.timelineEngine && typeof window.timelineEngine.renderTrackSubtitles === 'function') {
+            window.timelineEngine.renderTrackSubtitles();
+          }
+          this.refreshVoiceInspector();
           if (this.currentShot) this.renderReferenceImages(this.currentShot);
           this.broadcastState();
           result.data = { status: 'ok', deleted: params.name, cast: window.castManager.cast };
@@ -3304,6 +5557,179 @@ class DualPlayerEngine {
         } else {
           result.data = { status: 'ok', count: 0, queue: [] };
         }
+        break;
+
+      case 'director_undo':
+        {
+          const undone = this.undo();
+          result.data = { status: 'ok', undone, undoCount: this.undoStack.length, redoCount: this.redoStack.length };
+        }
+        break;
+
+      case 'director_redo':
+        {
+          const redone = this.redo();
+          result.data = { status: 'ok', redone, undoCount: this.undoStack.length, redoCount: this.redoStack.length };
+        }
+        break;
+
+      case 'director_discard_changes':
+        this.discardChanges(true).then((discarded) => {
+          result.data = { status: 'ok', discarded, isDirty: this.isDirty, state: this.getFullState() };
+          if (window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
+            window.electronAPI.sendMCPResponse(result);
+          }
+        }).catch(err => {
+          result = { status: 'error', error: err.message, requestId };
+          if (window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
+            window.electronAPI.sendMCPResponse(result);
+          }
+        });
+        return;
+
+      case 'director_open_media_settings':
+        this.openMediaSettingsModal();
+        result.data = { status: 'ok', modal: 'media_settings' };
+        break;
+
+      case 'director_open_new_project_modal':
+        this.openNewProjectModal();
+        result.data = { status: 'ok', modal: 'new_project' };
+        break;
+
+      case 'director_open_preview_versions_modal':
+        this.openPreviewVersionsModal(params && params.focus_generator);
+        result.data = { status: 'ok', modal: 'preview_versions' };
+        break;
+
+      case 'director_close_image_preview_modal':
+        this.closeImagePreviewModal();
+        result.data = { status: 'ok' };
+        break;
+
+      case 'director_switch_inspector_tab':
+        if (params && params.tab) {
+          const tabBtn = document.querySelector(`.tab-btn[data-tab="${params.tab}"]`) ||
+                         document.querySelector(`.tab-btn[data-tab="tab-${params.tab}"]`);
+          if (tabBtn) {
+            tabBtn.click();
+            result.data = { status: 'ok', tab: tabBtn.getAttribute('data-tab') };
+          } else {
+            result = { status: 'error', error: `Tab ${params.tab} not found`, requestId };
+          }
+        }
+        break;
+
+      case 'director_toggle_monitor_menu':
+        if (params && params.open === false) {
+          this.closeMonitorMenu();
+        } else if (params && params.open === true) {
+          this.openMonitorMenu();
+        } else {
+          if (this.monitorDropdownMenu && this.monitorDropdownMenu.style.display === 'block') {
+            this.closeMonitorMenu();
+          } else {
+            this.openMonitorMenu();
+          }
+        }
+        result.data = { status: 'ok', isOpen: this.monitorDropdownMenu && this.monitorDropdownMenu.style.display === 'block' };
+        break;
+
+      case 'director_list_preview_versions':
+        if (window.electronAPI && typeof window.electronAPI.listPreviewVersions === 'function') {
+          const curPath = (this.media && (this.media.video_preview || this.media.videoPreview)) || '';
+          window.electronAPI.listPreviewVersions({
+            currentPreviewPath: curPath,
+            projectPath: this.projectPath
+          }).then(res => {
+            result.data = { status: 'ok', ...res };
+            if (window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
+              window.electronAPI.sendMCPResponse(result);
+            }
+          }).catch(err => {
+            result = { status: 'error', error: err.message, requestId };
+            if (window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
+              window.electronAPI.sendMCPResponse(result);
+            }
+          });
+          return;
+        } else {
+          result = { status: 'error', error: 'listPreviewVersions API not available', requestId };
+        }
+        break;
+
+      case 'director_set_preview_version':
+        if (params && (params.version_path || params.file_path || params.path || params.file_name)) {
+          let targetPath = params.version_path || params.file_path || params.path;
+          if (!targetPath && params.file_name && Array.isArray(this._previewVersionsData)) {
+            const found = this._previewVersionsData.find(v => v.name === params.file_name);
+            if (found) targetPath = found.path;
+          }
+          if (targetPath) {
+            this.switchPreviewVersion(targetPath).then(() => {
+              result.data = { status: 'ok', activePreview: targetPath, state: this.getFullState() };
+              if (window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
+                window.electronAPI.sendMCPResponse(result);
+              }
+            }).catch(err => {
+              result = { status: 'error', error: err.message, requestId };
+              if (window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
+                window.electronAPI.sendMCPResponse(result);
+              }
+            });
+            return;
+          } else {
+            result = { status: 'error', error: `Version "${params.file_name}" not found in available previews`, requestId };
+          }
+        } else {
+          result = { status: 'error', error: 'Missing version_path or file_name', requestId };
+        }
+        break;
+
+      case 'director_generate_preview':
+        if (window.electronAPI && typeof window.electronAPI.generateLocalPreview === 'function') {
+          const genParams = {
+            projectPath: this.projectPath,
+            projectData: this.serializeProject(),
+            currentPreviewPath: this.media && (this.media.video_preview || this.media.videoPreview),
+            versionLabel: (params && params.version_label) || (params && params.label) || undefined,
+            resolution: (params && params.resolution) || { w: 1920, h: 1080 },
+            fps: (params && Number(params.fps)) || this.fps || 30,
+            burnSubtitles: (params && params.burn_subtitles !== undefined) ? params.burn_subtitles : true
+          };
+          window.electronAPI.generateLocalPreview(genParams).then(async (genRes) => {
+            if (genRes && genRes.success) {
+              await this.refreshPreviewVersions();
+              await this.switchPreviewVersion(genRes.filePath);
+              result.data = { status: 'ok', ...genRes };
+            } else {
+              result = { status: 'error', error: (genRes && genRes.error) || 'Failed to generate preview', details: genRes };
+            }
+            if (window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
+              window.electronAPI.sendMCPResponse(result);
+            }
+          }).catch(err => {
+            result = { status: 'error', error: err.message, requestId };
+            if (window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
+              window.electronAPI.sendMCPResponse(result);
+            }
+          });
+          return;
+        } else {
+          result = { status: 'error', error: 'generateLocalPreview API not available', requestId };
+        }
+        break;
+
+      case 'director_close_modals':
+        this.closeNewProjectModal();
+        this.closeMediaSettingsModal();
+        this.closePreviewVersionsModal();
+        this.closeCharacterModal();
+        this.closeImagePreviewModal();
+        this.closeKeyframeReviewModal();
+        this.closeMonitorMenu();
+        this.closeProjectMenu();
+        result.data = { status: 'ok' };
         break;
 
       default:
@@ -3352,6 +5778,10 @@ class DualPlayerEngine {
       atmosphere,
       shots: this.shots,
       cast: (typeof window !== 'undefined' && window.castManager && window.castManager.cast) ? window.castManager.cast : {},
+      subtitles: (typeof window !== 'undefined' && window.timelineEngine && Array.isArray(window.timelineEngine.subtitles))
+        ? window.timelineEngine.subtitles
+        : ((window.subtitleEditor && Array.isArray(window.subtitleEditor.subtitles)) ? window.subtitleEditor.subtitles : []),
+      selectedVoiceIndex: (typeof window !== 'undefined' && window.timelineEngine) ? window.timelineEngine.selectedVoiceIndex : -1,
       media: {
         audio_master: (this.media && (this.media.audio_master || this.media.audioMaster)) || '',
         video_preview: (this.media && (this.media.video_preview || this.media.videoPreview)) || '',
@@ -3403,13 +5833,14 @@ class DualPlayerEngine {
     const s = this.shots.find(sh => sh.id === Number(shotId));
     if (!s) throw new Error(`Shot ID ${shotId} not found`);
 
+    this.pushHistory(`Cambiar imagen inicio Plano ${shotId}`);
     s.image_path = imagePath;
     this.setDirty(true);
 
     if (imagePath && typeof Image !== 'undefined') {
       const img = new Image();
       img.crossOrigin = 'anonymous';
-      img.src = toMedia(imagePath);
+      img.src = toMedia(imagePath) + '?t=' + Date.now();
       this.imagesCache.set(imagePath, img);
     }
 
@@ -3455,13 +5886,14 @@ class DualPlayerEngine {
     const s = this.shots.find(sh => sh.id === Number(shotId));
     if (!s) throw new Error(`Shot ID ${shotId} not found`);
 
+    this.pushHistory(`Cambiar imagen fin Plano ${shotId}`);
     s.end_image_path = endImagePath;
     this.setDirty(true);
 
     if (endImagePath && typeof Image !== 'undefined') {
       const img = new Image();
       img.crossOrigin = 'anonymous';
-      img.src = toMedia(endImagePath);
+      img.src = toMedia(endImagePath) + '?t=' + Date.now();
       this.imagesCache.set(endImagePath, img);
     }
 
@@ -3490,6 +5922,7 @@ class DualPlayerEngine {
    * @returns {object}
    */
   addBlankShot(params = {}) {
+    this.pushHistory('Añadir nuevo plano');
     let newShot = null;
     if (typeof window !== 'undefined' && window.timelineEngine && typeof window.timelineEngine.createBlankShot === 'function') {
       newShot = window.timelineEngine.createBlankShot(params);
@@ -3525,6 +5958,135 @@ class DualPlayerEngine {
     }
     this.broadcastState();
     return newShot;
+  }
+
+  /**
+   * Adjusts the In-Point (start_time) of a shot with rolling adjacent trim.
+   * If idx > 0, rolls the shared boundary between shots[idx-1] and shots[idx],
+   * synchronously modifying shots[idx-1].end_time to keep the timeline contiguous.
+   * If idx === 0, adjusts shots[0].start_time clamped between 0 and end_time - 1 frame.
+   * @param {number} shotId ID of the shot to edit
+   * @param {number|string} newIn Time in seconds or SMPTE string
+   * @param {boolean} [recordHistory=true] Whether to push an undo state
+   * @returns {boolean} Whether the adjustment was applied
+   */
+  applyShotInPoint(shotId, newIn, recordHistory = true) {
+    const shotList = (typeof window !== 'undefined' && window.timelineEngine && window.timelineEngine.shots) || this.shots;
+    if (!Array.isArray(shotList) || shotList.length === 0) return false;
+    const idx = shotList.findIndex(s => s.id === shotId);
+    if (idx === -1) return false;
+
+    const fps = this.fps || 30.0;
+    const minDur = 1.0 / fps;
+    const shot = shotList[idx];
+    const candidateSeconds = typeof newIn === 'number' ? newIn : parseTimeToSeconds(newIn, fps);
+
+    if (recordHistory && typeof this.pushHistory === 'function') {
+      this.pushHistory(`Ajustar Punto IN Plano #${shot.id || shotId}`);
+    }
+
+    if (idx > 0) {
+      const prevShot = shotList[idx - 1];
+      const minSeam = prevShot.start_time + minDur;
+      const maxSeam = shot.end_time - minDur;
+      const targetSeam = Number(Math.max(minSeam, Math.min(maxSeam, candidateSeconds)).toFixed(6));
+
+      prevShot.end_time = targetSeam;
+      prevShot.duration = Number((prevShot.end_time - prevShot.start_time).toFixed(6));
+      shot.start_time = targetSeam;
+      shot.duration = Number((shot.end_time - shot.start_time).toFixed(6));
+    } else {
+      const minSeam = 0.0;
+      const maxSeam = shot.end_time - minDur;
+      const targetSeam = Number(Math.max(minSeam, Math.min(maxSeam, candidateSeconds)).toFixed(6));
+
+      shot.start_time = targetSeam;
+      shot.duration = Number((shot.end_time - shot.start_time).toFixed(6));
+    }
+
+    if (typeof window !== 'undefined' && window.timelineEngine) {
+      window.timelineEngine.shots = shotList;
+      if (typeof window.timelineEngine.renderTrackShots === 'function') {
+        window.timelineEngine.renderTrackShots();
+      }
+      if (typeof window.timelineEngine.notifyProjectChange === 'function') {
+        window.timelineEngine.notifyProjectChange();
+      }
+    } else {
+      this.shots = shotList;
+      if (typeof this.setDirty === 'function') this.setDirty(true);
+      if (typeof this.broadcastState === 'function') this.broadcastState();
+    }
+
+    if (typeof this.updateActiveShot === 'function') {
+      this.updateActiveShot(shot);
+    }
+    return true;
+  }
+
+  /**
+   * Adjusts the Out-Point (end_time) of a shot with rolling adjacent trim.
+   * If idx < shots.length - 1, rolls the shared boundary between shots[idx] and shots[idx+1],
+   * synchronously modifying shots[idx+1].start_time to keep the timeline contiguous.
+   * If idx === shots.length - 1, adjusts shots[idx].end_time clamped between start_time + 1 frame and total duration.
+   * @param {number} shotId ID of the shot to edit
+   * @param {number|string} newOut Time in seconds or SMPTE string
+   * @param {boolean} [recordHistory=true] Whether to push an undo state
+   * @returns {boolean} Whether the adjustment was applied
+   */
+  applyShotOutPoint(shotId, newOut, recordHistory = true) {
+    const shotList = (typeof window !== 'undefined' && window.timelineEngine && window.timelineEngine.shots) || this.shots;
+    if (!Array.isArray(shotList) || shotList.length === 0) return false;
+    const idx = shotList.findIndex(s => s.id === shotId);
+    if (idx === -1) return false;
+
+    const fps = this.fps || 30.0;
+    const minDur = 1.0 / fps;
+    const shot = shotList[idx];
+    const totalDur = (typeof window !== 'undefined' && window.timelineEngine && window.timelineEngine.totalDuration) || this.totalDuration || 270.52;
+    const candidateSeconds = typeof newOut === 'number' ? newOut : parseTimeToSeconds(newOut, fps);
+
+    if (recordHistory && typeof this.pushHistory === 'function') {
+      this.pushHistory(`Ajustar Punto OUT Plano #${shot.id || shotId}`);
+    }
+
+    if (idx < shotList.length - 1) {
+      const nextShot = shotList[idx + 1];
+      const minSeam = shot.start_time + minDur;
+      const maxSeam = nextShot.end_time - minDur;
+      const targetSeam = Number(Math.max(minSeam, Math.min(maxSeam, candidateSeconds)).toFixed(6));
+
+      shot.end_time = targetSeam;
+      shot.duration = Number((shot.end_time - shot.start_time).toFixed(6));
+      nextShot.start_time = targetSeam;
+      nextShot.duration = Number((nextShot.end_time - nextShot.start_time).toFixed(6));
+    } else {
+      const minSeam = shot.start_time + minDur;
+      const maxSeam = totalDur;
+      const targetSeam = Number(Math.max(minSeam, Math.min(maxSeam, candidateSeconds)).toFixed(6));
+
+      shot.end_time = targetSeam;
+      shot.duration = Number((shot.end_time - shot.start_time).toFixed(6));
+    }
+
+    if (typeof window !== 'undefined' && window.timelineEngine) {
+      window.timelineEngine.shots = shotList;
+      if (typeof window.timelineEngine.renderTrackShots === 'function') {
+        window.timelineEngine.renderTrackShots();
+      }
+      if (typeof window.timelineEngine.notifyProjectChange === 'function') {
+        window.timelineEngine.notifyProjectChange();
+      }
+    } else {
+      this.shots = shotList;
+      if (typeof this.setDirty === 'function') this.setDirty(true);
+      if (typeof this.broadcastState === 'function') this.broadcastState();
+    }
+
+    if (typeof this.updateActiveShot === 'function') {
+      this.updateActiveShot(shot);
+    }
+    return true;
   }
 
   startTickLoop() {

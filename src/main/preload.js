@@ -85,8 +85,26 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getRecentProjects: () => ipcRenderer.invoke('project:getRecent'),
   newProjectTemplate: () => ipcRenderer.invoke('project:new'),
   openImageDialog: () => ipcRenderer.invoke('dialog:openImage'),
+  openAudioDialog: (options) => ipcRenderer.invoke('dialog:openAudio', options),
+  openScoreDialog: (options) => ipcRenderer.invoke('dialog:openScore', options),
+  openVideoDialog: (options) => ipcRenderer.invoke('dialog:openVideo', options),
+  readFileText: (filePath) => ipcRenderer.invoke('fs:readFileText', filePath),
   enqueueKeyframeRequest: (request) => ipcRenderer.invoke('queue:enqueueKeyframe', request),
   getKeyframeQueue: () => ipcRenderer.invoke('queue:getKeyframeQueue'),
+
+  /**
+   * Video Preview Versions & Local Generator APIs (FFmpeg without RunPod)
+   */
+  listPreviewVersions: (options) => ipcRenderer.invoke('preview:listVersions', options),
+  generateLocalPreview: (params) => ipcRenderer.invoke('preview:generateLocal', params),
+  onPreviewProgress: (callback) => {
+    if (typeof callback !== 'function') return () => {};
+    const handler = (_event, data) => callback(data);
+    ipcRenderer.on('preview:progress', handler);
+    return () => {
+      ipcRenderer.removeListener('preview:progress', handler);
+    };
+  },
 
   /**
    * Convert an absolute local file path to a streaming media-file:// URL.
