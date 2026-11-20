@@ -319,6 +319,53 @@ assert.strictEqual(emptyEngine.subtitles[0].start_time, 5.5);
 assert.strictEqual(emptyEngine.subtitles[0].end_time, 9.0);
 console.log('✓ addVoiceSegment() verified with sorting, duration calculation, and zero-subtitle initial projects');
 
+console.log('\n--- Test 14: Dynamic Playhead Voice Tracking (Audio Tab Sync) ---');
+const dynamicEngine = new TimelineEngine({
+  totalDuration: 100.0,
+  fps: 30,
+  bpm: 93,
+  shots: [{ id: 1, start_time: 0, end_time: 100 }],
+  subtitles: [
+    { start_time: 10.0, end_time: 20.0, singer: 'Vega', text: 'Intro Vega' },
+    { start_time: 30.0, end_time: 40.0, singer: 'Nova', text: 'Verse Nova' }
+  ]
+});
+
+let lastTrackedSeg = null;
+let lastTrackedIdx = -2;
+let lastSource = null;
+dynamicEngine.onVoiceSelect((seg, idx, src) => {
+  lastTrackedSeg = seg;
+  lastTrackedIdx = idx;
+  lastSource = src;
+});
+
+// 1. Selecting segment 0 seeks to 10.0s and selects it
+dynamicEngine.selectVoice(0, true, 'user_click');
+assert.strictEqual(dynamicEngine.currentTime, 10.0);
+assert.strictEqual(dynamicEngine.selectedVoiceIndex, 0);
+assert.strictEqual(lastTrackedIdx, 0);
+assert.strictEqual(lastSource, 'user_click');
+
+// 2. Playhead moves to 25.0s (gap / instrumental between 20.0s and 30.0s)
+dynamicEngine.setPlayhead(25.0, 'external');
+assert.strictEqual(dynamicEngine.selectedVoiceIndex, -1, 'Should unselect in instrumental gap');
+assert.strictEqual(lastTrackedIdx, -1, 'Emitted index should be -1 for instrumental gap');
+assert.strictEqual(lastTrackedSeg, null);
+
+// 3. Playhead moves into segment 1 (35.0s, Nova)
+dynamicEngine.setPlayhead(35.0, 'external');
+assert.strictEqual(dynamicEngine.selectedVoiceIndex, 1, 'Should dynamically switch to segment 1');
+assert.strictEqual(lastTrackedIdx, 1);
+assert.strictEqual(lastTrackedSeg.singer, 'Nova');
+assert.strictEqual(lastSource, 'external');
+
+// 4. Playhead moves beyond 40.0s (instrumental outro)
+dynamicEngine.setPlayhead(45.0, 'external');
+assert.strictEqual(dynamicEngine.selectedVoiceIndex, -1, 'Should return to instrumental after segment 1 ends');
+assert.strictEqual(lastTrackedIdx, -1);
+console.log('✓ Dynamic voice tracking follows playhead live without freezing/locking selection');
+
 // Clean up global.window mock
 delete global.window;
 

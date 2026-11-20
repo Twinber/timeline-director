@@ -544,12 +544,12 @@ class DualPlayerEngine {
 
       // 5. Timeline voice selection updates voice inspector and lyrics HUD
       if (typeof window.timelineEngine.onVoiceSelect === 'function') {
-        window.timelineEngine.onVoiceSelect((seg, idx) => {
-          if (seg && idx >= 0) {
-            this.updateVoiceInspector(seg, idx);
+        window.timelineEngine.onVoiceSelect((seg, idx, source) => {
+          this.updateVoiceInspector(seg, idx);
+          if (source === 'user_click') {
             this.switchInspectorTab('tab-voice');
-            this.updateLyricsOverlay(this.currentTime);
           }
+          this.updateLyricsOverlay(this.currentTime);
         });
       }
 
@@ -1927,11 +1927,21 @@ class DualPlayerEngine {
   updateVoiceInspector(seg, idx) {
     if (typeof document === 'undefined') return;
     if (!seg || idx === undefined || idx < 0) {
-      if (this.voxBadge) this.voxBadge.textContent = 'Ninguno';
-      if (this.voxTimeRange) this.voxTimeRange.textContent = '00:00.00 - 00:00.00';
-      if (this.voxInDisplay) this.voxInDisplay.value = '00:00:00:00';
-      if (this.voxOutDisplay) this.voxOutDisplay.value = '00:00:00:00';
-      if (this.voxTextInput) this.voxTextInput.value = '';
+      if (this.voxBadge) {
+        this.voxBadge.textContent = 'INSTRUMENTAL';
+        this.voxBadge.style.backgroundColor = '#1e293b';
+        this.voxBadge.style.color = '#94a3b8';
+      }
+      if (this.voxTimeRange) this.voxTimeRange.textContent = '--:--:--:-- - --:--:--:--';
+      if (this.voxInDisplay && document.activeElement !== this.voxInDisplay) this.voxInDisplay.value = '--:--:--:--';
+      if (this.voxOutDisplay && document.activeElement !== this.voxOutDisplay) this.voxOutDisplay.value = '--:--:--:--';
+      if (this.voxTextInput && document.activeElement !== this.voxTextInput) {
+        this.voxTextInput.value = '';
+      }
+      if (this.voxColorDot) {
+        this.voxColorDot.style.backgroundColor = '#475569';
+        this.voxColorDot.style.boxShadow = 'none';
+      }
       if (this.btnVoxSplit) this.btnVoxSplit.disabled = true;
       if (this.btnVoxDelete) this.btnVoxDelete.disabled = true;
       return;

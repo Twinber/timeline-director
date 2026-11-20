@@ -246,6 +246,8 @@
       this.onSnapToggleCallbacks = [];
 
       this.selectedVoiceIndex = -1;
+      this.activeVoiceIndex = -1;
+      this.preferredVoiceSinger = null;
 
       // DOM Elements Cache
       this.container = options.container || (typeof document !== 'undefined' ? document.getElementById('bottom-timeline') : null);
@@ -684,6 +686,32 @@
       if (secIdx !== -1 && secIdx !== this.activeScoreSectionIndex) {
         this.activeScoreSectionIndex = secIdx;
         this.updateActiveScoreHighlight();
+      }
+
+      // Dynamic shot tracking under playhead
+      const shotAtTime = this.getShotAtTime(t);
+      if (shotAtTime && shotAtTime.id !== this.activeShotId) {
+        this.activeShotId = shotAtTime.id;
+        if (this.laneShots) {
+          const blocks = this.laneShots.querySelectorAll('.shot-block');
+          blocks.forEach((b) => {
+            b.classList.toggle('active', b.dataset.shotId === String(shotAtTime.id));
+          });
+        }
+      }
+
+      // Dynamic voice / vocal segment tracking under playhead
+      const voiceIdxAtTime = this.getVoiceIndexAtTime(t, this.preferredVoiceSinger);
+      if (voiceIdxAtTime !== this.activeVoiceIndex) {
+        this.activeVoiceIndex = voiceIdxAtTime;
+        this.selectedVoiceIndex = voiceIdxAtTime;
+        this.updateActiveVoiceHighlight();
+        const seg = (voiceIdxAtTime >= 0 && voiceIdxAtTime < this.subtitles.length)
+          ? this.subtitles[voiceIdxAtTime]
+          : null;
+        for (const cb of this.onVoiceSelectCallbacks) {
+          cb(seg, voiceIdxAtTime, source);
+        }
       }
     }
 
@@ -1248,18 +1276,12 @@
               this.lastDragWasMoved = false;
               return;
             }
-            this.selectVoice(idx);
-            const currentSub = this.subtitles[idx];
-            const targetStart = (currentSub && typeof currentSub.start_time === 'number') ? currentSub.start_time : startTime;
-            this.seekTo(targetStart);
+            this.selectVoice(idx, true, 'user_click');
           });
 
           block.addEventListener('dblclick', (e) => {
             e.stopPropagation();
-            this.selectVoice(idx);
-            const currentSub = this.subtitles[idx];
-            const targetStart = (currentSub && typeof currentSub.start_time === 'number') ? currentSub.start_time : startTime;
-            this.seekTo(targetStart);
+            this.selectVoice(idx, true, 'user_click');
           });
 
           this.laneSubtitles.appendChild(block);
@@ -1267,21 +1289,66 @@
       });
     }
 
-    selectVoice(index, seekToStart = false) {
+    selectVoice(index, seekToStart = false, source = 'user_click') {
       this.selectedVoiceIndex = index;
-      if (this.laneSubtitles) {
-        const blocks = this.laneSubtitles.querySelectorAll('.subtitle-block');
-        blocks.forEach((b) => {
-          b.classList.toggle('selected', Number(b.dataset.voiceIndex) === index);
-        });
-      }
+      this.activeVoiceIndex = index;
       const seg = (index >= 0 && index < this.subtitles.length) ? this.subtitles[index] : null;
+      if (seg && seg.singer) {
+        this.preferredVoiceSinger = seg.singer;
+      }
+      this.updateActiveVoiceHighlight();
+
       if (seekToStart && seg && typeof seg.start_time === 'number') {
         this.seekTo(seg.start_time);
       }
       for (const cb of this.onVoiceSelectCallbacks) {
-        cb(seg, index);
+        cb(seg, index, source);
       }
+    }
+
+    updateActiveVoiceHighlight() {
+      if (!this.laneSubtitles) return;
+      const blocks = this.laneSubtitles.querySelectorAll('.subtitle-block');
+      blocks.forEach((b) => {
+        const bIdx = Number(b.dataset.voiceIndex);
+        const isActive = (bIdx === this.activeVoiceIndex);
+        b.classList.toggle('selected', isActive);
+        b.classList.toggle('active', isActive);
+      });
+    }
+
+    getVoiceIndexAtTime(time, preferredSinger = null) {
+      if (!Array.isArray(this.subtitles) || this.subtitles.length === 0) return -1;
+      const t = Number(time) || 0.0;
+      const candidates = [];
+      for (let i = 0; i < this.subtitles.length; i++) {
+        const s = this.subtitles[i];
+        const st = typeof s.start_time === 'number' ? s.start_time : 0.0;
+        const et = typeof s.end_time === 'number' ? s.end_time : st + 5.0;
+        if (t >= (st - 0.0001) && (t < et || (i === this.subtitles.length - 1 && t <= et))) {
+          candidates.push(i);
+        }
+      }
+      if (candidates.length === 0) return -1;
+      if (candidates.length === 1) return candidates[0];
+
+      if (preferredSinger) {
+        const prefLower = String(preferredSinger).toLowerCase();
+        const found = candidates.find(idx => {
+          const sName = (this.subtitles[idx].singer || '').toLowerCase();
+          return sName === prefLower;
+        });
+        if (found !== undefined) return found;
+      }
+      return candidates[0];
+    }
+
+    getVoiceAtTime(time, preferredSinger = null) {
+      const idx = this.getVoiceIndexAtTime(time, preferredSinger);
+      if (idx >= 0 && idx < this.subtitles.length) {
+        return { index: idx, segment: this.subtitles[idx] };
+      }
+      return { index: -1, segment: null };
     }
 
     updateVoiceSinger(index, singer) {
@@ -1383,6 +1450,8 @@
       if (index >= 0 && index < this.subtitles.length) {
         this.subtitles.splice(index, 1);
         this.selectedVoiceIndex = -1;
+      this.activeVoiceIndex = -1;
+      this.preferredVoiceSinger = null;
         this.renderTrackSubtitles();
         this._emitVoiceChange();
         for (const cb of this.onVoiceSelectCallbacks) {
