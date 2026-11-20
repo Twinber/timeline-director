@@ -495,6 +495,12 @@ assert.ok(htmlContent.includes('<script src="player.js"></script>'), 'index.html
 // 6.2 Key DOM Hooks
 assert.ok(htmlContent.includes('id="btn-add-shot"'), 'index.html must contain #btn-add-shot');
 assert.ok(htmlContent.includes('id="shot-prompt-input"'), 'index.html must contain #shot-prompt-input');
+assert.ok(htmlContent.includes('id="tab-shot"'), 'index.html must contain #tab-shot');
+assert.ok(htmlContent.includes('id="tab-btn-shot"'), 'index.html must contain #tab-btn-shot');
+assert.ok(htmlContent.includes('id="tab-action"'), 'index.html must contain #tab-action');
+assert.ok(htmlContent.includes('id="tab-btn-action"'), 'index.html must contain #tab-btn-action');
+assert.ok(htmlContent.includes('id="action-shot-id-badge"'), 'index.html must contain #action-shot-id-badge');
+assert.ok(htmlContent.includes('id="action-shot-title"'), 'index.html must contain #action-shot-title');
 assert.ok(!htmlContent.includes('id="tab-runpod"'), 'tab-runpod must be removed');
 assert.ok(!htmlContent.includes('id="tab-btn-runpod"'), 'tab-btn-runpod must be removed');
 assert.ok(!htmlContent.includes('id="select-environment"'), 'Redundant select-environment dropdown must be removed');
@@ -525,6 +531,8 @@ assert.ok(cssContent.includes('.reference-gallery'), 'styles.css must style .ref
 assert.ok(cssContent.includes('.ref-card'), 'styles.css must style .ref-card');
 assert.ok(cssContent.includes('.btn-remove-ref'), 'styles.css must style .btn-remove-ref');
 assert.ok(cssContent.includes('.image-modal-backdrop'), 'styles.css must style .image-modal-backdrop');
+assert.ok(cssContent.includes('.action-tab-header'), 'styles.css must style .action-tab-header');
+assert.ok(cssContent.includes('.action-shot-title'), 'styles.css must style .action-shot-title');
 assert.ok(cssContent.includes('.cast-tab-header'), 'styles.css must style .cast-tab-header');
 assert.ok(cssContent.includes('.cast-avatar-thumb'), 'styles.css must style .cast-avatar-thumb');
 assert.ok(cssContent.includes('.cast-sheet-bar'), 'styles.css must style .cast-sheet-bar');

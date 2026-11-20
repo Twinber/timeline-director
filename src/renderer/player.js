@@ -379,6 +379,8 @@ class DualPlayerEngine {
     // Inspector Elements
     this.shotIdBadge = document.getElementById('shot-id-badge');
     this.shotTitleInput = document.getElementById('shot-title-input');
+    this.actionShotIdBadge = document.getElementById('action-shot-id-badge');
+    this.actionShotTitle = document.getElementById('action-shot-title');
     this.shotInDisplay = document.getElementById('shot-in-display');
     this.shotOutDisplay = document.getElementById('shot-out-display');
     this.shotThumbImg = document.getElementById('shot-thumb-img');
@@ -531,7 +533,11 @@ class DualPlayerEngine {
       // 3. Timeline shot selection updates player active shot
       window.timelineEngine.onShotSelect((shot) => {
         this.updateActiveShot(shot);
-        this.switchInspectorTab('tab-shot');
+        const activeTabBtn = document.querySelector('.inspector-tabs .tab-btn.active');
+        const currentTab = activeTabBtn ? activeTabBtn.dataset.tab : null;
+        if (currentTab !== 'tab-action') {
+          this.switchInspectorTab('tab-shot');
+        }
       });
 
       // 4. Timeline atmosphere selection updates atmosphere inspector
@@ -1721,8 +1727,15 @@ class DualPlayerEngine {
     if (this.shotIdBadge) {
       this.shotIdBadge.textContent = `#${String(shot.id).padStart(2, '0')}`;
     }
+    if (this.actionShotIdBadge) {
+      this.actionShotIdBadge.textContent = `#${String(shot.id).padStart(2, '0')}`;
+    }
 
     const cleanTitle = extractCleanShotTitle(shot.title || shot.name, shot.id);
+
+    if (this.actionShotTitle) {
+      this.actionShotTitle.textContent = cleanTitle || 'Sin Título';
+    }
 
     // Stage HUD Banner: real shot numbering `#XX` and dynamic score section
     if (this.shotOverlayId) {
@@ -2733,6 +2746,9 @@ class DualPlayerEngine {
           activeShot.title = val;
           activeShot.name = val;
           this.shotOverlayTitle.textContent = val || 'Sin Título';
+          if (this.actionShotTitle) {
+            this.actionShotTitle.textContent = val || 'Sin Título';
+          }
           if (window.timelineEngine) {
             const s = window.timelineEngine.shots.find(sh => sh.id === activeShot.id);
             if (s) {

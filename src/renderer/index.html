@@ -196,6 +196,7 @@
       <aside id="side-inspector">
         <nav class="inspector-tabs">
           <button id="tab-btn-shot" class="tab-btn active" data-tab="tab-shot">Plano</button>
+          <button id="tab-btn-action" class="tab-btn" data-tab="tab-action">🎬 Acción</button>
           <button id="tab-btn-voice" class="tab-btn" data-tab="tab-voice">🎤 Voces</button>
           <button id="tab-btn-cast" class="tab-btn" data-tab="tab-cast">Reparto</button>
         </nav>
@@ -291,15 +292,24 @@
 
             <!-- Toast de confirmación de cola para Nova -->
             <div id="kf-queue-toast" class="kf-queue-toast" style="display:none;"></div>
-            
+            <button id="btn-request-keyframe" style="display:none;"></button>
+          </div>
+
+          <!-- Tab 2: Action, Animation & Reference Character Sheets -->
+          <div id="tab-action" class="tab-pane">
+            <div class="action-tab-header">
+              <span id="action-shot-id-badge" class="shot-id-badge">#01</span>
+              <span id="action-shot-title" class="action-shot-title">El Vacío y el Piano</span>
+            </div>
+
             <div class="form-group">
-              <label for="shot-prompt-input">Prompt de Movimiento / Acción (Wan 2.1 Video)</label>
-              <textarea id="shot-prompt-input" class="textarea-dark" rows="3" placeholder="Describe la acción escénica, movimiento de cámara y dinámicas que Wan 2.1 debe animar en este plano..."></textarea>
+              <label for="shot-prompt-input">Acción a Animar & Movimiento de Cámara</label>
+              <textarea id="shot-prompt-input" class="textarea-dark" rows="4" placeholder="Describe qué sucede en este plano: la acción de los personajes, gestos, dinámicas cinemáticas y movimientos de cámara que pretendemos animar..."></textarea>
             </div>
             
             <div class="form-group reference-images-group">
               <div class="reference-header">
-                <label>Imágenes de Referencia (Cast / Diseños)</label>
+                <label>Hojas de Personajes & Referencias Visuales</label>
                 <span id="reference-count-badge" class="reference-count-badge">0</span>
               </div>
               
@@ -318,8 +328,6 @@
               <div id="reference-list" style="display:none;"></div>
               <button id="btn-add-ref" style="display:none;">+ Añadir Referencia</button>
             </div>
-            
-            <button id="btn-request-keyframe" style="display:none;"></button>
           </div>
 
           <!-- Tab 2: Project Cast (Reparto) -->

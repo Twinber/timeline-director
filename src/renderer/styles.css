@@ -1703,6 +1703,27 @@ button {
 }
 
 /* ==========================================================================
+   Action & Animation Intent (Tab Acción)
+   ========================================================================== */
+.action-tab-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.action-shot-title {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ==========================================================================
    Cast Roster & Character Management (Tab Reparto)
    ========================================================================== */
 .cast-tab-header {
