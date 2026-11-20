@@ -57,7 +57,8 @@ console.log('\n--- Test 4: WebSocket Server & Message Protocol ---');
 const { WebSocket, WebSocketServer } = require('ws');
 
 async function testWebSocket() {
-  const testWss = new WebSocketServer({ port: 49152, host: '127.0.0.1' });
+  const testPort = 49191;
+  const testWss = new WebSocketServer({ port: testPort, host: '127.0.0.1' });
   let clientConnected = false;
   let receivedAck = false;
   let receivedEcho = false;
@@ -66,8 +67,8 @@ async function testWebSocket() {
     clientConnected = true;
     ws.send(JSON.stringify({
       type: 'connection_ack',
-      app: 'Timeline Director Suite',
-      port: 49152
+      app: 'Timeline Director Suite Test Mock',
+      port: testPort
     }));
 
     ws.on('message', (raw) => {
@@ -84,7 +85,7 @@ async function testWebSocket() {
 
   await new Promise(resolve => testWss.on('listening', resolve));
 
-  const client = new WebSocket('ws://127.0.0.1:49152');
+  const client = new WebSocket(`ws://127.0.0.1:${testPort}`);
   await new Promise((resolve) => {
     client.on('message', (data) => {
       const parsed = JSON.parse(data.toString());
@@ -104,7 +105,7 @@ async function testWebSocket() {
   assert(clientConnected, 'Client should connect to WS server');
   assert(receivedAck, 'Client should receive connection ACK');
   assert(receivedEcho, 'Client should receive valid response to director_get_state');
-  console.log('✓ WebSocket server on 127.0.0.1:49152 correctly handled connection, ACK, and JSON command roundtrip.');
+  console.log(`✓ WebSocket server on 127.0.0.1:${testPort} correctly handled connection, ACK, and JSON command roundtrip.`);
 }
 
 // Test 5: Preload API Simulation

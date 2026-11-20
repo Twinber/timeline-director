@@ -58,7 +58,7 @@ CANONICAL_SHOTS = [
         "has_singing": False,
         "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_01_catedral_lira_wide.png",
         "prompt": "Gran plano general de la catedral gótica en penumbra, piano de cola con luz cenital tenue, cables de lira flotando.",
-        "reference_images": ["/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png"],
+        "reference_images": ["/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png"],
         "spatial_anchor": "Piano en el tercio inferior, catedral elevándose hacia la penumbra.",
         "environment": "ESTADO_01_NOCHE_PENUMBRA",
         "cast": ["Vega"],
@@ -342,53 +342,18 @@ CANONICAL_SHOTS = [
     }
 ]
 
-CANONICAL_CAST = {
-    "Vega": {
-        "id": "vega",
-        "name": "Vega",
-        "tag": "CONTRALTO",
-        "color": "#fc84c0",
-        "role": "Contralto profunda · Voz principal de metal sinfónico · Piano de cola",
-        "character_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png",
-        "native_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png",
-        "avatar": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/vega_avatar_canonico.png",
-        "voice_stem": "audio/shots/vega_stem.wav",
-        "wan_descriptor": "Vega, cyberpunk lyre singer, magenta hair, neon glow, intricate dark gothic cybernetic suit"
-    },
-    "Nova": {
-        "id": "nova",
-        "name": "Nova",
-        "tag": "SOPRANO",
-        "color": "#00f0ff",
-        "role": "Soprano lírica · Armónicos celestiales y circuitos etéreos",
-        "character_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_13views.png",
-        "native_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_Native_Gemini.png",
-        "avatar": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/nova_avatar_canonico.png",
-        "voice_stem": "audio/shots/nova_stem.wav",
-        "wan_descriptor": "Nova, ethereal cybernetic soprano, silver-white hair, luminous electric cyan circuits, ethereal aura"
-    },
-    "Twinber": {
-        "id": "twinber",
-        "name": "Twinber",
-        "tag": "CREADOR",
-        "color": "#ffd700",
-        "role": "El Creador · Arquitecto, Compositor y Guitarrista",
-        "character_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_13views.png",
-        "native_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_Native_Gemini.png",
-        "avatar": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/twinber_avatar_canonico.png",
-        "voice_stem": "",
-        "wan_descriptor": "Twinber, mentor and creator, dark trenchcoat, observant gaze, tube amp glow, amber warmth"
-    }
-}
+CANONICAL_SHOTS = []
+
+CANONICAL_CAST = {}
 
 CANONICAL_MEDIA = {
-    "audio_master": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/audio/Nova_and_Vega_-_Awaken_the_Lyre_toma1.wav",
-    "video_preview": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/preview/Awaken_The_Lyre_Master_Preview_Animatic_1080p.mp4",
-    "score_abc": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/audio/Take_1_partitura.abc",
-    "subtitles_ass": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/subtitles_awaken_the_lyre.ass",
-    "duration_seconds": 270.518667,
+    "audio_master": "",
+    "video_preview": "",
+    "score_abc": "",
+    "subtitles_ass": "",
+    "duration_seconds": 60.0,
     "fps": 30.0,
-    "bpm": 93.0
+    "bpm": 120.0
 }
 
 # ============================================================================
@@ -942,6 +907,28 @@ class ProjectStateManager:
         self._atomic_save()
         return {"status": "ok", "subtitle_index": idx, "subtitle": sub}
 
+    def split_voice(self, time=None):
+        split_time = float(time) if time is not None else float(self.state.get("currentTime", 0.0))
+        subtitles = self.state.setdefault("subtitles", [])
+        idx = -1
+        for i, s in enumerate(subtitles):
+            st = float(s.get("start_time", 0.0))
+            et = float(s.get("end_time", st + 5.0))
+            if split_time >= (st + 0.15) and split_time <= (et - 0.15):
+                idx = i
+                break
+        if idx == -1:
+            raise ValueError(f"No voice segment found at timestamp {split_time}s to split")
+        orig = subtitles[idx]
+        orig_end = float(orig.get("end_time", 0.0))
+        second_half = dict(orig)
+        second_half["start_time"] = round(split_time, 2)
+        second_half["end_time"] = orig_end
+        orig["end_time"] = round(split_time, 2)
+        subtitles.insert(idx + 1, second_half)
+        self._atomic_save()
+        return {"status": "ok", "split_time": split_time, "new_segment_index": idx + 1, "subtitles_count": len(subtitles)}
+
     def export_manifest(self, output_path=None):
         total_duration = float(self.state.get("duration", 270.52))
         fps = float(self.state.get("fps", 30.0))
@@ -1197,7 +1184,7 @@ class ProjectStateManager:
             "list": [{"name": k, **v} if isinstance(v, dict) else {"name": k} for k, v in cast.items()]
         }
 
-    def add_character(self, name, role=None, tag=None, color=None, character_sheet=None, avatar=None, wan_descriptor=None, voice_stem=None):
+    def add_character(self, name, role=None, tag=None, color=None, character_sheet=None, avatar=None, wan_descriptor=None):
         if not name:
             raise ValueError("Character name is required")
         if "cast" not in self.state or not isinstance(self.state["cast"], dict):
@@ -1211,7 +1198,6 @@ class ProjectStateManager:
             "color": color or "#00f0ff",
             "character_sheet": character_sheet or "",
             "avatar": avatar or "",
-            "voice_stem": voice_stem or "",
             "wan_descriptor": wan_descriptor or ""
         }
         self.state["cast"][name] = char_obj
@@ -1222,7 +1208,7 @@ class ProjectStateManager:
         if not name or "cast" not in self.state or name not in self.state["cast"]:
             raise KeyError(f"Character '{name}' not found in project cast")
         char = self.state["cast"][name]
-        for k in ["role", "tag", "color", "character_sheet", "avatar", "wan_descriptor", "voice_stem"]:
+        for k in ["role", "tag", "color", "character_sheet", "avatar", "wan_descriptor"]:
             if k in kwargs and kwargs[k] is not None:
                 char[k] = kwargs[k]
         if "new_name" in kwargs and kwargs["new_name"] and kwargs["new_name"] != name:
@@ -1362,6 +1348,16 @@ MCP_TOOLS = [
         }
     },
     {
+        "name": "director_split_voice",
+        "description": "Split a vocal segment into two parts at a specific timestamp (or current playhead). Used to reassign verses between singers.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "time": {"type": "number", "description": "Timestamp in seconds where the split should occur"}
+            }
+        }
+    },
+    {
         "name": "director_export_manifest",
         "description": "Export compiled RunPod / Wan 2.1 / LatentSync project manifest to JSON file.",
         "inputSchema": {
@@ -1479,8 +1475,7 @@ MCP_TOOLS = [
                 "color": {"type": "string", "description": "Color hexadecimal identificativo (ej: #00f0ff)"},
                 "character_sheet": {"type": "string", "description": "Ruta o nombre de la hoja de personaje (13-vistas / model sheet)"},
                 "avatar": {"type": "string", "description": "Ruta o nombre de la imagen de avatar o retrato"},
-                "wan_descriptor": {"type": "string", "description": "Descriptor físico y estilístico para generación de vídeo WAN 2.1"},
-                "voice_stem": {"type": "string", "description": "Ruta al stem de voz para LatentSync"}
+                "wan_descriptor": {"type": "string", "description": "Descriptor físico y estilístico para generación de vídeo WAN 2.1"}
             }
         }
     },
@@ -1498,8 +1493,7 @@ MCP_TOOLS = [
                 "color": {"type": "string", "description": "Color hexadecimal identificativo"},
                 "character_sheet": {"type": "string", "description": "Ruta o nombre de la hoja de personaje"},
                 "avatar": {"type": "string", "description": "Ruta o nombre de la imagen de avatar"},
-                "wan_descriptor": {"type": "string", "description": "Descriptor físico y estilístico para WAN 2.1"},
-                "voice_stem": {"type": "string", "description": "Ruta al stem de voz"}
+                "wan_descriptor": {"type": "string", "description": "Descriptor físico y estilístico para WAN 2.1"}
             }
         }
     },
@@ -1673,6 +1667,10 @@ class MCPServer:
                 )
                 return json.dumps(res, ensure_ascii=False), False
 
+            elif tool_name == "director_split_voice":
+                res = self.disk.split_voice(time=args.get("time"))
+                return json.dumps(res, ensure_ascii=False), False
+
             elif tool_name == "director_export_manifest":
                 res = self.disk.export_manifest(output_path=args.get("output_path"))
                 return json.dumps(res, ensure_ascii=False), False
@@ -1730,8 +1728,7 @@ class MCPServer:
                     color=args.get("color"),
                     character_sheet=args.get("character_sheet"),
                     avatar=args.get("avatar"),
-                    wan_descriptor=args.get("wan_descriptor"),
-                    voice_stem=args.get("voice_stem")
+                    wan_descriptor=args.get("wan_descriptor")
                 )
                 return json.dumps(res, ensure_ascii=False), False
 

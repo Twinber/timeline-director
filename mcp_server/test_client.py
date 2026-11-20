@@ -29,7 +29,14 @@ def run_tests():
     temp_dir = tempfile.mkdtemp(prefix="mcp_test_")
     test_project_file = Path(temp_dir) / "timeline_project.json"
 
-    cmd = [sys.executable, str(server_script), "--project", str(test_project_file)]
+    # Seed isolated sandbox with a copy of timeline_project.json if it exists
+    canonical_source = project_root / "timeline_project.json"
+    if canonical_source.exists():
+        import shutil
+        shutil.copyfile(canonical_source, test_project_file)
+
+    # Always run in isolated offline sandbox so test client NEVER connects to live Electron
+    cmd = [sys.executable, str(server_script), "--offline", "--project", str(test_project_file)]
     proc = subprocess.Popen(
         cmd,
         cwd=str(project_root),
@@ -116,12 +123,13 @@ def run_tests():
             "director_add_character",
             "director_update_character",
             "director_delete_character",
+            "director_split_voice",
             "director_get_keyframe_queue"
         ]
-        assert len(tools) == 22, f"Expected 22 tools, found {len(tools)}"
+        assert len(tools) == 23, f"Expected 23 tools, found {len(tools)}"
         for exp in expected_tools:
             assert exp in tool_names, f"Missing tool: {exp}"
-        print(f"✓ All 22 tools exposed with valid schemas: {tool_names}")
+        print(f"✓ All 23 tools exposed with valid schemas: {tool_names}")
 
         # --- Test 3: director_get_state ---
         print("\n--- Test 3: Tool director_get_state ---")
@@ -283,7 +291,19 @@ def run_tests():
         assert sub_data.get("subtitle_index") == 0
         print(f"✓ Subtitle index 0 updated")
 
-        # --- Test 15: director_load_score ---
+        # --- Test 15: director_split_voice ---
+        print("\n--- Test 15: Tool director_split_voice ---")
+        split_res = call_rpc("tools/call", {
+            "name": "director_split_voice",
+            "arguments": {"time": 23.5}
+        })
+        assert split_res.get("result", {}).get("isError") is False
+        split_data = json.loads(split_res["result"]["content"][0]["text"])
+        assert split_data.get("status") == "ok"
+        assert split_data.get("split_time") == 23.5
+        print("✓ Voice segment split successfully via MCP")
+
+        # --- Test 16: director_load_score ---
         print("\n--- Test 15: Tool director_load_score ---")
         score_res = call_rpc("tools/call", {
             "name": "director_load_score",
@@ -477,8 +497,8 @@ def run_tests():
         assert del_char_data.get("deleted") == "Kael"
         print("✓ Character Kael deleted cleanly via MCP")
 
-        # --- Test 29: director_get_keyframe_queue ---
-        print("\n--- Test 29: Tool director_get_keyframe_queue ---")
+        # --- Test 30: director_get_keyframe_queue ---
+        print("\n--- Test 30: Tool director_get_keyframe_queue ---")
         queue_res = call_rpc("tools/call", {
             "name": "director_get_keyframe_queue",
             "arguments": {"status": "all"}
@@ -490,7 +510,7 @@ def run_tests():
         print("✓ Keyframe queue queried cleanly via MCP")
 
         print("\n====================================================")
-        print("ALL 29 MCP CLIENT VERIFICATION TESTS PASSED!")
+        print("ALL 30 MCP CLIENT VERIFICATION TESTS PASSED!")
         print("====================================================")
 
     finally:

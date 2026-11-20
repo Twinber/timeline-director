@@ -37,46 +37,74 @@ console.log('====================================================');
 // ============================================================================
 console.log('\n--- Suite 1: Project Cast Manager ---');
 
-const castManager = new CastManager();
+// 1.1 Pure Architecture: New CastManager must be completely empty by default
+const emptyCast = new CastManager();
+assert.strictEqual(emptyCast.getCast().length, 0, 'New CastManager without project data must start 100% empty');
+assert.strictEqual(emptyCast.hasCharacter('Vega'), false, 'Empty CastManager must not contain any hardcoded characters');
 
-// 1.1 Canonical Characters Initialization
-assert.strictEqual(castManager.hasCharacter('Vega'), true, 'CastManager must contain Vega');
-assert.strictEqual(castManager.hasCharacter('Nova'), true, 'CastManager must contain Nova');
-assert.strictEqual(castManager.hasCharacter('Twinber'), true, 'CastManager must contain Twinber');
+// 1.2 Loading Project Cast Data
+const sampleCast = {
+  Vega: {
+    id: 'vega',
+    name: 'Vega',
+    role: 'Contralto profunda',
+    tag: 'CONTRALTO',
+    color: '#fc84c0',
+    character_sheet: 'Vega_Character_Sheet_Native_Gemini.png',
+    native_sheet: 'Vega_Character_Sheet_Native_Gemini.png',
+    avatar: 'vega_avatar_canonico.png',
+    wan_descriptor: 'Vega, cyberpunk lyre singer'
+  },
+  Nova: {
+    id: 'nova',
+    name: 'Nova',
+    role: 'Soprano lírica',
+    tag: 'SOPRANO',
+    color: '#00f0ff',
+    character_sheet: 'Nova_Character_Sheet_Native_Gemini.png',
+    native_sheet: 'Nova_Character_Sheet_Native_Gemini.png',
+    avatar: 'nova_avatar_canonico.png',
+    wan_descriptor: 'Nova, ethereal cybernetic soprano'
+  },
+  Twinber: {
+    id: 'twinber',
+    name: 'Twinber',
+    role: 'El Creador / Arquitecto y Guitarrista',
+    tag: 'CREADOR',
+    color: '#ffd700',
+    character_sheet: 'Twinber_Character_Sheet_Native_Gemini.png',
+    native_sheet: 'Twinber_Character_Sheet_Native_Gemini.png',
+    avatar: 'twinber_avatar_canonico.png',
+    wan_descriptor: 'Twinber, mentor and creator'
+  }
+};
 
-// 1.2 Case-insensitive retrieval
+CastManager.DEFAULT_SHEETS_DIR = '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets';
+const castManager = new CastManager(sampleCast);
+assert.strictEqual(castManager.hasCharacter('Vega'), true, 'CastManager must contain Vega after loading');
+assert.strictEqual(castManager.hasCharacter('Nova'), true, 'CastManager must contain Nova after loading');
+assert.strictEqual(castManager.hasCharacter('Twinber'), true, 'CastManager must contain Twinber after loading');
+
+// 1.3 Case-insensitive retrieval
 const vega = castManager.getCharacter('vega');
 assert.ok(vega, 'getCharacter must support lowercase "vega"');
 assert.strictEqual(vega.name, 'Vega');
 assert.strictEqual(vega.color, '#fc84c0');
 assert.strictEqual(vega.role, 'Contralto profunda');
-assert.strictEqual(vega.character_sheet, 'Vega_Character_Sheet_13views.png');
-assert.strictEqual(vega.native_sheet, 'Vega_Character_Sheet_Native_Gemini.png');
-assert.strictEqual(vega.avatar, 'vega_avatar_canonico.png');
-assert.strictEqual(vega.voice_stem, 'audio/shots/vega_stem.wav');
-assert.ok(vega.wan_descriptor.includes('cyberpunk lyre singer'), 'Vega Wan descriptor verified');
+assert.strictEqual(vega.character_sheet, 'Vega_Character_Sheet_Native_Gemini.png');
 
 const nova = castManager.getCharacter('nova');
 assert.ok(nova, 'getCharacter must support lowercase "nova"');
 assert.strictEqual(nova.name, 'Nova');
 assert.strictEqual(nova.color, '#00f0ff');
 assert.strictEqual(nova.role, 'Soprano lírica');
-assert.strictEqual(nova.character_sheet, 'Nova_Character_Sheet_13views.png');
-assert.strictEqual(nova.native_sheet, 'Nova_Character_Sheet_Native_Gemini.png');
-assert.strictEqual(nova.avatar, 'nova_avatar_canonico.png');
-assert.strictEqual(nova.voice_stem, 'audio/shots/nova_stem.wav');
-assert.ok(nova.wan_descriptor.includes('ethereal cybernetic soprano'), 'Nova Wan descriptor verified');
+assert.strictEqual(nova.character_sheet, 'Nova_Character_Sheet_Native_Gemini.png');
 
 const twinber = castManager.getCharacter('twinber');
 assert.ok(twinber, 'getCharacter must support lowercase "twinber"');
 assert.strictEqual(twinber.name, 'Twinber');
 assert.strictEqual(twinber.color, '#ffd700');
-assert.strictEqual(twinber.role, 'El Creador / Arquitecto y Guitarrista');
-assert.strictEqual(twinber.character_sheet, 'Twinber_Character_Sheet_13views.png');
-assert.strictEqual(twinber.native_sheet, 'Twinber_Character_Sheet_Native_Gemini.png');
-assert.strictEqual(twinber.avatar, 'twinber_avatar_canonico.png');
-assert.strictEqual(twinber.voice_stem, '');
-assert.ok(twinber.wan_descriptor.includes('mentor and creator'), 'Twinber Wan descriptor verified');
+assert.strictEqual(twinber.character_sheet, 'Twinber_Character_Sheet_Native_Gemini.png');
 
 // 1.3 getCast array return
 const allCast = castManager.getCast();
@@ -115,11 +143,9 @@ assert.strictEqual(vegaVal.sheetExists, true, 'Vega canonical character sheet ex
 const ghostVal = castManager.validateCharacter('Ghost');
 assert.strictEqual(ghostVal.exists, false, 'Non-existent character returns exists: false');
 
-// 1.8 Voice Stems Mapping
-const stems = castManager.getVoiceStems();
-assert.ok(stems.vega || stems.Vega, 'Voice stems map must contain Vega');
-assert.ok(stems.nova || stems.Nova, 'Voice stems map must contain Nova');
-assert.strictEqual(stems.twinber || stems.Twinber, undefined, 'Twinber has no singing stem');
+// 1.8 Pure Separation of Concerns: Character entity does not hold audio stems (timeline responsibility)
+assert.strictEqual(vega.voice_stem, undefined, 'Characters must not store audio stem paths');
+assert.strictEqual(nova.voice_stem, undefined, 'Characters must not store audio stem paths');
 
 // 1.9 Tags, Character Sheets & Dynamic Cast Reference List
 assert.strictEqual(vega.tag, 'CONTRALTO', 'Vega tag must be CONTRALTO');

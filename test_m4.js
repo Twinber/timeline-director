@@ -136,7 +136,7 @@ function createRpcSession(args = []) {
     assert.strictEqual(listRes.jsonrpc, '2.0');
     const tools = listRes.result.tools;
     assert.ok(Array.isArray(tools), 'tools must be an array');
-    assert.strictEqual(tools.length, 21, 'Must expose exactly 21 MCP tools');
+    assert.strictEqual(tools.length, 23, 'Must expose exactly 23 MCP tools');
 
     const expectedTools = [
       'director_get_state',
@@ -148,6 +148,7 @@ function createRpcSession(args = []) {
       'director_load_score',
       'director_set_note',
       'director_update_subtitle',
+      'director_split_voice',
       'director_export_manifest',
       'director_get_atmosphere',
       'director_update_atmosphere',
@@ -159,7 +160,8 @@ function createRpcSession(args = []) {
       'director_get_cast',
       'director_add_character',
       'director_update_character',
-      'director_delete_character'
+      'director_delete_character',
+      'director_get_keyframe_queue'
     ];
 
     const foundNames = tools.map(t => t.name);
@@ -170,7 +172,7 @@ function createRpcSession(args = []) {
       assert.strictEqual(t.inputSchema.type, 'object', `Tool ${exp} inputSchema must be type object`);
     }
 
-    console.log('✓ Handshake initialize and tools/list returned exactly 21 tools with full schemas.');
+    console.log('✓ Handshake initialize and tools/list returned exactly 23 tools with full schemas.');
 
     // ========================================================================
     // Suite 3: All 10 MCP Tools Execution
@@ -299,7 +301,16 @@ function createRpcSession(args = []) {
     });
     assert.strictEqual(subRes.result.isError, false);
 
-    // Tool 10: director_export_manifest
+    // Tool 10: director_split_voice
+    const splitVoiceRes = await session.call('tools/call', {
+      name: 'director_split_voice',
+      arguments: { time: 23.5 }
+    });
+    assert.strictEqual(splitVoiceRes.result.isError, false);
+    const splitVoiceData = JSON.parse(splitVoiceRes.result.content[0].text);
+    assert.strictEqual(splitVoiceData.status, 'ok');
+
+    // Tool 11: director_export_manifest
     const tempManifest = path.join(projectRoot, 'temp_test_manifest.json');
     const exportRes = await session.call('tools/call', {
       name: 'director_export_manifest',
@@ -443,8 +454,18 @@ function createRpcSession(args = []) {
     const delCharData = JSON.parse(delCharRes.result.content[0].text);
     assert.strictEqual(delCharData.deleted, 'Kael');
 
+    // Tool 23: director_get_keyframe_queue
+    const queueRes = await session.call('tools/call', {
+      name: 'director_get_keyframe_queue',
+      arguments: { status: 'all' }
+    });
+    assert.strictEqual(queueRes.result.isError, false);
+    const queueData = JSON.parse(queueRes.result.content[0].text);
+    assert.strictEqual(queueData.status, 'ok');
+    assert.ok(Array.isArray(queueData.queue));
+
     session.close();
-    console.log('✓ All 21 MCP tools executed successfully over stdio with verified payloads.');
+    console.log('✓ All 23 MCP tools executed successfully over stdio with verified payloads.');
 
     // ========================================================================
     // Suite 4: Offline Disk Fallback & Boundary Error Handling
@@ -593,8 +614,8 @@ function createRpcSession(args = []) {
       encoding: 'utf8'
     });
     assert.strictEqual(clientRun.status, 0, `mcp_server/test_client.py failed: ${clientRun.stderr}`);
-    assert.ok(clientRun.stdout.includes('ALL 28 MCP CLIENT VERIFICATION TESTS PASSED'), 'test_client.py must pass all 28 tests');
-    console.log('✓ python3 mcp_server/test_client.py passed all 28 tests cleanly.');
+    assert.ok(clientRun.stdout.includes('ALL 30 MCP CLIENT VERIFICATION TESTS PASSED'), 'test_client.py must pass all 30 tests');
+    console.log('✓ python3 mcp_server/test_client.py passed all 30 tests cleanly.');
 
     console.log('\n====================================================');
     console.log('ALL 7 MILESTONE 4 TEST SUITES PASSED PERFECTLY!');

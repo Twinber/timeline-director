@@ -234,20 +234,17 @@ function createMockCast() {
   return {
     Vega: {
       color: '#fc84c0',
-      character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png',
-      voice_stem: 'audio/shots/vega_stem.wav',
+      character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png',
       wan_descriptor: 'Vega, cyberpunk lyre singer, magenta hair, neon glow'
     },
     Nova: {
       color: '#00f0ff',
-      character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_13views.png',
-      voice_stem: 'audio/shots/nova_stem.wav',
+      character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_Native_Gemini.png',
       wan_descriptor: 'Nova, ethereal cybernetic soprano, silver-white hair, cyan circuitry'
     },
     Twinber: {
       color: '#ffd700',
-      character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_13views.png',
-      voice_stem: '',
+      character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_Native_Gemini.png',
       wan_descriptor: 'Twinber, mentor and creator, dark trenchcoat, observant gaze'
     }
   };
@@ -1327,7 +1324,6 @@ class CastManager {
     this.cast[name] = {
       color,
       character_sheet: details.character_sheet || '',
-      voice_stem: details.voice_stem || '',
       wan_descriptor: details.wan_descriptor || ''
     };
     return this.cast[name];

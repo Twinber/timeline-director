@@ -16,47 +16,6 @@
 })(typeof self !== 'undefined' ? self : this, function (fs, path) {
   'use strict';
 
-  const CANONICAL_SHEETS_DIR = '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets';
-
-  const CANONICAL_CAST = {
-    Vega: {
-      id: 'vega',
-      name: 'Vega',
-      role: 'Contralto profunda',
-      tag: 'CONTRALTO',
-      color: '#fc84c0',
-      character_sheet: 'Vega_Character_Sheet_13views.png',
-      native_sheet: 'Vega_Character_Sheet_Native_Gemini.png',
-      avatar: 'vega_avatar_canonico.png',
-      voice_stem: 'audio/shots/vega_stem.wav',
-      wan_descriptor: 'Vega, cyberpunk lyre singer, magenta hair, neon glow'
-    },
-    Nova: {
-      id: 'nova',
-      name: 'Nova',
-      role: 'Soprano lírica',
-      tag: 'SOPRANO',
-      color: '#00f0ff',
-      character_sheet: 'Nova_Character_Sheet_13views.png',
-      native_sheet: 'Nova_Character_Sheet_Native_Gemini.png',
-      avatar: 'nova_avatar_canonico.png',
-      voice_stem: 'audio/shots/nova_stem.wav',
-      wan_descriptor: 'Nova, ethereal cybernetic soprano, silver-white hair, cyan circuitry'
-    },
-    Twinber: {
-      id: 'twinber',
-      name: 'Twinber',
-      role: 'El Creador / Arquitecto y Guitarrista',
-      tag: 'CREADOR',
-      color: '#ffd700',
-      character_sheet: 'Twinber_Character_Sheet_13views.png',
-      native_sheet: 'Twinber_Character_Sheet_Native_Gemini.png',
-      avatar: 'twinber_avatar_canonico.png',
-      voice_stem: '',
-      wan_descriptor: 'Twinber, mentor and creator, dark trenchcoat, observant gaze'
-    }
-  };
-
   /**
    * Helper to validate and normalize 6-digit hex color.
    */
@@ -70,66 +29,31 @@
   /**
    * Helper to check if a character sheet file exists on disk.
    */
-  function checkSheetFile(sheetPath) {
+  function checkSheetFile(sheetPath, baseDir = '') {
     if (!sheetPath || typeof sheetPath !== 'string') return false;
     if (!fs || typeof fs.existsSync !== 'function') return false;
 
-    // Check direct path
     try {
       if (fs.existsSync(sheetPath)) return true;
+      const dir = baseDir || (CastManager && CastManager.DEFAULT_SHEETS_DIR) || '';
+      if (dir && path) {
+        const resolved = path.isAbsolute(sheetPath) ? sheetPath : path.resolve(dir, sheetPath);
+        if (fs.existsSync(resolved)) return true;
+      }
+      return false;
     } catch (_) {
-      // ignore
+      return false;
     }
-
-    // Check in canonical directory
-    try {
-      const resolved = path ? path.join(CANONICAL_SHEETS_DIR, path.basename(sheetPath)) : `${CANONICAL_SHEETS_DIR}/${sheetPath}`;
-      if (fs.existsSync(resolved)) return true;
-    } catch (_) {
-      // ignore
-    }
-
-    // Check if filename maps turnaround -> 13views
-    if (/turnaround_vega/i.test(sheetPath)) {
-      try {
-        const alt = path ? path.join(CANONICAL_SHEETS_DIR, 'Vega_Character_Sheet_13views.png') : `${CANONICAL_SHEETS_DIR}/Vega_Character_Sheet_13views.png`;
-        if (fs.existsSync(alt)) return true;
-      } catch (_) {
-        // ignore
-      }
-    }
-    if (/turnaround_nova/i.test(sheetPath)) {
-      try {
-        const alt = path ? path.join(CANONICAL_SHEETS_DIR, 'Nova_Character_Sheet_13views.png') : `${CANONICAL_SHEETS_DIR}/Nova_Character_Sheet_13views.png`;
-        if (fs.existsSync(alt)) return true;
-      } catch (_) {
-        // ignore
-      }
-    }
-    if (/turnaround_twinber/i.test(sheetPath)) {
-      try {
-        const alt = path ? path.join(CANONICAL_SHEETS_DIR, 'Twinber_Character_Sheet_13views.png') : `${CANONICAL_SHEETS_DIR}/Twinber_Character_Sheet_13views.png`;
-        if (fs.existsSync(alt)) return true;
-      } catch (_) {
-        // ignore
-      }
-    }
-
-    return false;
   }
 
   class CastManager {
     /**
-     * @param {object|null} initialCast Custom cast dictionary or null for canonical cast.
+     * @param {object|null} initialCast Custom cast dictionary or null for empty cast.
      */
     constructor(initialCast = null) {
       this.cast = {};
       if (initialCast && typeof initialCast === 'object') {
         this.loadCast(initialCast);
-      } else {
-        for (const [key, details] of Object.entries(CANONICAL_CAST)) {
-          this.cast[key] = { ...details };
-        }
       }
     }
 
@@ -213,16 +137,20 @@
       const id = data.id || name.toLowerCase();
       const defaultTag = data.tag || (data.role ? String(data.role).split(/[\s·,]+/)[0].toUpperCase() : 'REPARTO');
 
+      const isSinger = (data.is_singer !== undefined)
+        ? Boolean(data.is_singer)
+        : (data.sings !== undefined ? Boolean(data.sings) : false);
+
       const charObj = {
         id,
         name,
         role: data.role || 'Personaje',
         tag: defaultTag,
         color,
+        is_singer: isSinger,
         character_sheet: data.character_sheet || '',
         native_sheet: data.native_sheet || '',
         avatar: data.avatar || '',
-        voice_stem: data.voice_stem || '',
         wan_descriptor: data.wan_descriptor || ''
       };
 
@@ -240,6 +168,12 @@
       const char = this.getCharacter(idOrName);
       if (!char) return null;
 
+      if (data.is_singer !== undefined) {
+        char.is_singer = Boolean(data.is_singer);
+      }
+      if (data.sings !== undefined) {
+        char.is_singer = Boolean(data.sings);
+      }
       if (data.color !== undefined) {
         char.color = normalizeHexColor(data.color);
       }
@@ -256,7 +190,6 @@
       if (data.character_sheet !== undefined) char.character_sheet = String(data.character_sheet);
       if (data.native_sheet !== undefined) char.native_sheet = String(data.native_sheet);
       if (data.avatar !== undefined) char.avatar = String(data.avatar);
-      if (data.voice_stem !== undefined) char.voice_stem = String(data.voice_stem);
       if (data.wan_descriptor !== undefined) char.wan_descriptor = String(data.wan_descriptor);
 
       return char;
@@ -332,18 +265,11 @@
     }
 
     /**
-     * Returns a dictionary of characters with voice stems for LatentSync audio compilation.
-     * @returns {object} Map of characterName -> voice_stem path.
+     * Deprecated: Voice stems are handled by the timeline Voces track.
+     * @returns {object} Empty stems map.
      */
     getVoiceStems() {
-      const stems = {};
-      for (const [name, char] of Object.entries(this.cast)) {
-        if (char.voice_stem) {
-          stems[name] = char.voice_stem;
-          stems[char.id] = char.voice_stem;
-        }
-      }
-      return stems;
+      return {};
     }
 
     /**
@@ -396,8 +322,9 @@
     }
   }
 
-  CastManager.CANONICAL_SHEETS_DIR = CANONICAL_SHEETS_DIR;
-  CastManager.CANONICAL_CAST = CANONICAL_CAST;
+  CastManager.CANONICAL_SHEETS_DIR = '';
+  CastManager.CANONICAL_CAST = {};
+  CastManager.DEFAULT_SHEETS_DIR = '';
 
   return CastManager;
 });
