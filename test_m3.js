@@ -52,8 +52,7 @@ const sampleCast = {
     color: '#fc84c0',
     character_sheet: 'Vega_Character_Sheet_Native_Gemini.png',
     native_sheet: 'Vega_Character_Sheet_Native_Gemini.png',
-    avatar: 'vega_avatar_canonico.png',
-    wan_descriptor: 'Vega, cyberpunk lyre singer'
+    avatar: 'vega_avatar_canonico.png'
   },
   Nova: {
     id: 'nova',
@@ -63,8 +62,7 @@ const sampleCast = {
     color: '#00f0ff',
     character_sheet: 'Nova_Character_Sheet_Native_Gemini.png',
     native_sheet: 'Nova_Character_Sheet_Native_Gemini.png',
-    avatar: 'nova_avatar_canonico.png',
-    wan_descriptor: 'Nova, ethereal cybernetic soprano'
+    avatar: 'nova_avatar_canonico.png'
   },
   Twinber: {
     id: 'twinber',
@@ -74,8 +72,7 @@ const sampleCast = {
     color: '#ffd700',
     character_sheet: 'Twinber_Character_Sheet_Native_Gemini.png',
     native_sheet: 'Twinber_Character_Sheet_Native_Gemini.png',
-    avatar: 'twinber_avatar_canonico.png',
-    wan_descriptor: 'Twinber, mentor and creator'
+    avatar: 'twinber_avatar_canonico.png'
   }
 };
 
@@ -114,8 +111,7 @@ assert.strictEqual(allCast.length, 3, 'Default cast roster must have 3 members')
 // 1.4 Adding Custom Character with Color Sanitization
 const customChar = castManager.addCharacter('Specter', {
   color: '#9900ff',
-  role: 'Vocalista Invitado',
-  wan_descriptor: 'ghostly silhouette, neon aura'
+  role: 'Vocalista Invitado'
 });
 assert.strictEqual(customChar.name, 'Specter');
 assert.strictEqual(customChar.color, '#9900ff');
@@ -157,8 +153,7 @@ const hero = castManager.addCharacter('Kael', {
   tag: 'GUITARRISTA',
   color: '#10b981',
   character_sheet: '/path/to/kael_sheet.png',
-  avatar: '/path/to/kael_avatar.png',
-  wan_descriptor: 'cyberpunk rhythm guitarist with emerald neon strings'
+  avatar: '/path/to/kael_avatar.png'
 });
 assert.strictEqual(hero.name, 'Kael');
 assert.strictEqual(hero.tag, 'GUITARRISTA');

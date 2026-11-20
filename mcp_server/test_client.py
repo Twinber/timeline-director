@@ -401,8 +401,7 @@ def run_tests():
                 "tag": "GUITARRISTA",
                 "color": "#10b981",
                 "character_sheet": "/path/to/kael_sheet.png",
-                "avatar": "/path/to/kael_avatar.png",
-                "wan_descriptor": "cyberpunk rhythm guitarist"
+                "avatar": "/path/to/kael_avatar.png"
             }
         })
         assert add_char_res.get("result", {}).get("isError") is False

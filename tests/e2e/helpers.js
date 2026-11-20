@@ -234,18 +234,15 @@ function createMockCast() {
   return {
     Vega: {
       color: '#fc84c0',
-      character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png',
-      wan_descriptor: 'Vega, cyberpunk lyre singer, magenta hair, neon glow'
+      character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png'
     },
     Nova: {
       color: '#00f0ff',
-      character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_Native_Gemini.png',
-      wan_descriptor: 'Nova, ethereal cybernetic soprano, silver-white hair, cyan circuitry'
+      character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_Native_Gemini.png'
     },
     Twinber: {
       color: '#ffd700',
-      character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_Native_Gemini.png',
-      wan_descriptor: 'Twinber, mentor and creator, dark trenchcoat, observant gaze'
+      character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_Native_Gemini.png'
     }
   };
 }
@@ -1323,8 +1320,7 @@ class CastManager {
     }
     this.cast[name] = {
       color,
-      character_sheet: details.character_sheet || '',
-      wan_descriptor: details.wan_descriptor || ''
+      character_sheet: details.character_sheet || ''
     };
     return this.cast[name];
   }
@@ -1559,7 +1555,7 @@ function compileRunPodManifest(project) {
     // Compose wan prompt
     let compositePrompt = s.prompt || '';
     if (Array.isArray(s.cast) && project.cast) {
-      const castDesc = s.cast.map((c) => project.cast[c] ? project.cast[c].wan_descriptor : c).join('; ');
+      const castDesc = s.cast.map((c) => project.cast[c] && project.cast[c].role ? `${c} (${project.cast[c].role})` : c).join('; ');
       if (castDesc) compositePrompt += `. Cast: ${castDesc}`;
     }
     if (s.runpod_notes && s.runpod_notes.spatial_anchor) {

@@ -1068,7 +1068,7 @@ class ProjectStateManager:
             "list": [{"name": k, **v} if isinstance(v, dict) else {"name": k} for k, v in cast.items()]
         }
 
-    def add_character(self, name, role=None, tag=None, color=None, character_sheet=None, avatar=None, wan_descriptor=None):
+    def add_character(self, name, role=None, tag=None, color=None, character_sheet=None, avatar=None):
         if not name:
             raise ValueError("Character name is required")
         if "cast" not in self.state or not isinstance(self.state["cast"], dict):
@@ -1081,8 +1081,7 @@ class ProjectStateManager:
             "tag": tag or "REPARTO",
             "color": color or "#00f0ff",
             "character_sheet": character_sheet or "",
-            "avatar": avatar or "",
-            "wan_descriptor": wan_descriptor or ""
+            "avatar": avatar or ""
         }
         self.state["cast"][name] = char_obj
         self._atomic_save()
@@ -1092,7 +1091,7 @@ class ProjectStateManager:
         if not name or "cast" not in self.state or name not in self.state["cast"]:
             raise KeyError(f"Character '{name}' not found in project cast")
         char = self.state["cast"][name]
-        for k in ["role", "tag", "color", "character_sheet", "avatar", "wan_descriptor"]:
+        for k in ["role", "tag", "color", "character_sheet", "avatar"]:
             if k in kwargs and kwargs[k] is not None:
                 char[k] = kwargs[k]
         if "new_name" in kwargs and kwargs["new_name"] and kwargs["new_name"] != name:
@@ -1301,7 +1300,7 @@ MCP_TOOLS = [
     },
     {
         "name": "director_get_cast",
-        "description": "Obtiene la lista y detalles de todos los personajes del reparto del proyecto actual (hojas de personaje, avatares, roles, colores, descriptores WAN 2.1).",
+        "description": "Obtiene la lista y detalles de todos los personajes del reparto del proyecto actual (hojas de personaje, avatares, roles, colores).",
         "inputSchema": {
             "type": "object",
             "properties": {}
@@ -1309,7 +1308,7 @@ MCP_TOOLS = [
     },
     {
         "name": "director_add_character",
-        "description": "Añade un nuevo personaje al reparto del proyecto con su hoja de personaje, avatar, rol y descriptor WAN 2.1.",
+        "description": "Añade un nuevo personaje al reparto del proyecto con su hoja de personaje, avatar, rol y etiqueta.",
         "inputSchema": {
             "type": "object",
             "required": ["name"],
@@ -1319,8 +1318,7 @@ MCP_TOOLS = [
                 "tag": {"type": "string", "description": "Etiqueta o badge (ej: SOPRANO, CONTRALTO, CREADOR)"},
                 "color": {"type": "string", "description": "Color hexadecimal identificativo (ej: #00f0ff)"},
                 "character_sheet": {"type": "string", "description": "Ruta o nombre de la hoja de personaje (13-vistas / model sheet)"},
-                "avatar": {"type": "string", "description": "Ruta o nombre de la imagen de avatar o retrato"},
-                "wan_descriptor": {"type": "string", "description": "Descriptor físico y estilístico para generación de vídeo WAN 2.1"}
+                "avatar": {"type": "string", "description": "Ruta o nombre de la imagen de avatar o retrato"}
             }
         }
     },
@@ -1337,8 +1335,7 @@ MCP_TOOLS = [
                 "tag": {"type": "string", "description": "Etiqueta o badge"},
                 "color": {"type": "string", "description": "Color hexadecimal identificativo"},
                 "character_sheet": {"type": "string", "description": "Ruta o nombre de la hoja de personaje"},
-                "avatar": {"type": "string", "description": "Ruta o nombre de la imagen de avatar"},
-                "wan_descriptor": {"type": "string", "description": "Descriptor físico y estilístico para WAN 2.1"}
+                "avatar": {"type": "string", "description": "Ruta o nombre de la imagen de avatar"}
             }
         }
     },
@@ -1561,8 +1558,7 @@ class MCPServer:
                     tag=args.get("tag"),
                     color=args.get("color"),
                     character_sheet=args.get("character_sheet"),
-                    avatar=args.get("avatar"),
-                    wan_descriptor=args.get("wan_descriptor")
+                    avatar=args.get("avatar")
                 )
                 return json.dumps(res, ensure_ascii=False), False
 

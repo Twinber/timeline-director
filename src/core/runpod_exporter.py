@@ -115,8 +115,8 @@ def build_wan21_prompt(shot, project_cast=None):
         cast_descs = []
         for c in cast_field:
             char_info = project_cast.get(c)
-            if isinstance(char_info, dict) and char_info.get("wan_descriptor"):
-                cast_descs.append(char_info["wan_descriptor"])
+            if isinstance(char_info, dict) and char_info.get("role"):
+                cast_descs.append(f"{c} ({char_info['role']})")
             else:
                 cast_descs.append(str(c))
         if cast_descs:

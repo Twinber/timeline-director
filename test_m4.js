@@ -355,8 +355,7 @@ function createRpcSession(args = []) {
         tag: 'GUITARRISTA',
         color: '#10b981',
         character_sheet: '/path/kael_sheet.png',
-        avatar: '/path/kael_avatar.png',
-        wan_descriptor: 'cyberpunk rhythm guitarist'
+        avatar: '/path/kael_avatar.png'
       }
     });
     assert.strictEqual(addCharRes.result.isError, false);

@@ -661,7 +661,7 @@ describe('Tier 1: Feature Coverage (90 Tests)', () => {
       const castManager = new CastManager();
       const vega = castManager.getCharacter('Vega');
       assert.strictEqual(vega.color, '#fc84c0');
-      assert.ok(vega.wan_descriptor.includes('cyberpunk lyre singer'));
+      assert.strictEqual(vega.name, 'Vega');
     });
 
     test('T1-F12-03: Assigning Cast Member to Shot', () => {
@@ -673,7 +673,7 @@ describe('Tier 1: Feature Coverage (90 Tests)', () => {
 
     test('T1-F12-04: Adding New Custom Character', () => {
       const castManager = new CastManager();
-      castManager.addCharacter('Specter', { color: '#9900ff', wan_descriptor: 'ghostly silhouette' });
+      castManager.addCharacter('Specter', { color: '#9900ff' });
       assert.strictEqual(castManager.hasCharacter('Specter'), true);
       assert.strictEqual(castManager.getCharacter('Specter').color, '#9900ff');
     });

@@ -323,21 +323,21 @@ print(json.dumps({"m24": m24, "m60": m60}))
     const shotVega = manifest.shots.find((s) => s.shot_id === 2);
     assert.ok(shotVega, 'Shot 2 must exist');
     assert.ok(shotVega.wan21.prompt.includes('Plano medio de Vega'));
-    assert.ok(shotVega.wan21.prompt.includes('Cast: Vega, cyberpunk lyre singer, magenta hair, neon glow'));
+    assert.ok(shotVega.wan21.prompt.includes('Cast: Vega (Contralto profunda'));
     assert.ok(shotVega.wan21.prompt.includes('Framing: Vega centrado, primer plano'));
 
     // 5.2 Duo Cast Concatenation
     const shotDuo = manifest.shots.find((s) => s.shot_id === 5);
     assert.ok(shotDuo, 'Shot 5 must exist');
-    assert.ok(shotDuo.wan21.prompt.includes('Cast: Vega, cyberpunk lyre singer'));
-    assert.ok(shotDuo.wan21.prompt.includes('Nova, ethereal cybernetic soprano'));
+    assert.ok(shotDuo.wan21.prompt.includes('Cast: Vega (Contralto profunda'));
+    assert.ok(shotDuo.wan21.prompt.includes('Nova (Soprano lírica'));
 
     // 5.3 Fallback for unknown cast member
     const customCastProj = {
       project_name: 'Custom Cast Test',
       media: { audio_master: 'dummy.wav' },
       cast: {
-        Vega: { wan_descriptor: 'Vega Descriptor' }
+        Vega: { role: 'Protagonista' }
       },
       shots: [
         { id: 1, start_time: 0, end_time: 5, cast: ['Vega', 'NewHero'], prompt: 'Battle scene' }
@@ -357,7 +357,7 @@ print(m["shots"][0]["wan21"]["prompt"])
     assert.strictEqual(pyCustomCastRes.status, 0);
     const customPrompt = pyCustomCastRes.stdout.trim();
     assert.ok(customPrompt.includes('Battle scene'));
-    assert.ok(customPrompt.includes('Vega Descriptor'));
+    assert.ok(customPrompt.includes('Vega (Protagonista)'));
     assert.ok(customPrompt.includes('NewHero'));
 
     // 5.4 Formatting structure: base prompt, . Cast:, . Framing:

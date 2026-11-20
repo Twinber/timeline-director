@@ -3715,7 +3715,6 @@ class DualPlayerEngine {
     const colorInput = document.getElementById('char-color-input');
     const sheetInput = document.getElementById('char-sheet-input');
     const avatarInput = document.getElementById('char-avatar-input');
-    const descInput = document.getElementById('char-descriptor-input');
     const singerInput = document.getElementById('char-singer-input');
 
     const sheetImg = document.getElementById('char-sheet-preview-img');
@@ -3734,7 +3733,6 @@ class DualPlayerEngine {
       if (colorInput) colorInput.value = char.color || '#00f0ff';
       if (sheetInput) sheetInput.value = char.character_sheet || '';
       if (avatarInput) avatarInput.value = char.avatar || char.native_sheet || '';
-      if (descInput) descInput.value = char.wan_descriptor || '';
       if (singerInput) singerInput.checked = Boolean(char.is_singer);
     } else {
       if (titleElem) titleElem.textContent = 'Añadir Nuevo Personaje';
@@ -3745,7 +3743,6 @@ class DualPlayerEngine {
       if (colorInput) colorInput.value = '#00f0ff';
       if (sheetInput) sheetInput.value = '';
       if (avatarInput) avatarInput.value = '';
-      if (descInput) descInput.value = '';
       if (singerInput) singerInput.checked = true; // Default new character to singer
     }
 
@@ -3777,9 +3774,6 @@ class DualPlayerEngine {
     const color = document.getElementById('char-color-input').value;
     const character_sheet = (document.getElementById('char-sheet-input').value || '').trim();
     const avatar = (document.getElementById('char-avatar-input').value || '').trim();
-    const descInput = document.getElementById('char-descriptor-input');
-    const existingChar = origId && window.castManager ? window.castManager.getCharacter(origId) : null;
-    const wan_descriptor = descInput ? descInput.value.trim() : (existingChar ? (existingChar.wan_descriptor || '') : '');
     const is_singer = document.getElementById('char-singer-input') ? document.getElementById('char-singer-input').checked : false;
 
     const charData = {
@@ -3789,8 +3783,7 @@ class DualPlayerEngine {
       color,
       is_singer,
       character_sheet,
-      avatar,
-      wan_descriptor
+      avatar
     };
 
     if (origId && window.castManager.hasCharacter(origId)) {

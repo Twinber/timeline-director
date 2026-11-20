@@ -1,6 +1,6 @@
 /**
  * Timeline Director Suite — Project Cast Manager (`cast_manager.js`)
- * Milestone 3: Dynamic Cast Roster, Character Sheets, Voice Stems, and Wan 2.1 Descriptors.
+ * Milestone 3: Dynamic Cast Roster, Character Sheets, and Role Tags.
  *
  * Compatible with Browser (`window.CastManager`) and CommonJS / Node.js (`module.exports`).
  */
@@ -150,8 +150,7 @@
         is_singer: isSinger,
         character_sheet: data.character_sheet || '',
         native_sheet: data.native_sheet || '',
-        avatar: data.avatar || '',
-        wan_descriptor: data.wan_descriptor || ''
+        avatar: data.avatar || ''
       };
 
       this.cast[name] = charObj;
@@ -190,7 +189,6 @@
       if (data.character_sheet !== undefined) char.character_sheet = String(data.character_sheet);
       if (data.native_sheet !== undefined) char.native_sheet = String(data.native_sheet);
       if (data.avatar !== undefined) char.avatar = String(data.avatar);
-      if (data.wan_descriptor !== undefined) char.wan_descriptor = String(data.wan_descriptor);
 
       return char;
     }

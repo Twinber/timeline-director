@@ -396,8 +396,7 @@
       "is_singer": true,
       "character_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png",
       "native_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png",
-      "avatar": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/vega_avatar_canonico.png",
-      "wan_descriptor": "Vega, cyberpunk lyre singer, magenta hair, neon glow, intricate dark gothic cybernetic suit"
+      "avatar": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/vega_avatar_canonico.png"
     },
     "Nova": {
       "id": "nova",
@@ -408,8 +407,7 @@
       "is_singer": true,
       "character_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_Native_Gemini.png",
       "native_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_Native_Gemini.png",
-      "avatar": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/nova_avatar_canonico.png",
-      "wan_descriptor": "Nova, ethereal cybernetic soprano, silver-white hair, luminous electric cyan circuits, ethereal aura"
+      "avatar": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/nova_avatar_canonico.png"
     },
     "Twinber": {
       "id": "twinber",
@@ -420,8 +418,7 @@
       "is_singer": false,
       "character_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_Native_Gemini.png",
       "native_sheet": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_Native_Gemini.png",
-      "avatar": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/twinber_avatar_canonico.png",
-      "wan_descriptor": "Twinber, mentor and creator, dark trenchcoat, observant gaze, tube amp glow, amber warmth"
+      "avatar": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/twinber_avatar_canonico.png"
     }
   },
   "media": {
