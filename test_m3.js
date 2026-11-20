@@ -537,6 +537,7 @@ assert.ok(cssContent.includes('.action-shot-title'), 'styles.css must style .act
 assert.ok(cssContent.includes('.cast-tab-header'), 'styles.css must style .cast-tab-header');
 assert.ok(cssContent.includes('.cast-avatar-thumb'), 'styles.css must style .cast-avatar-thumb');
 assert.ok(cssContent.includes('.cast-sheet-bar'), 'styles.css must style .cast-sheet-bar');
+assert.ok(cssContent.includes('.cast-avatar-bar'), 'styles.css must style .cast-avatar-bar');
 assert.ok(cssContent.includes('.btn-cast-sheet-pick'), 'styles.css must style .btn-cast-sheet-pick');
 assert.ok(cssContent.includes('.character-modal-dialog'), 'styles.css must style .character-modal-dialog');
 

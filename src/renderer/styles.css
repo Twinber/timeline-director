@@ -1935,6 +1935,11 @@ button {
   margin-top: 4px;
 }
 
+.cast-avatar-bar {
+  margin-top: 4px;
+  border-color: rgba(0, 240, 255, 0.15);
+}
+
 .cast-sheet-thumb-wrap {
   width: 72px;
   height: 40px;
@@ -1948,6 +1953,12 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.cast-avatar-thumb-wrap {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
 }
 
 .cast-sheet-thumb-wrap:hover .ref-zoom-icon {

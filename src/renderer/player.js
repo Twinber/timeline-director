@@ -3969,19 +3969,12 @@ class DualPlayerEngine {
       singerRow.appendChild(singerLabel);
       card.appendChild(singerRow);
 
-      // 2. Role & Descriptor
+      // 2. Role
       if (char.role) {
         const roleElem = document.createElement('div');
         roleElem.className = 'cast-role';
         roleElem.textContent = char.role;
         card.appendChild(roleElem);
-      }
-
-      if (char.wan_descriptor) {
-        const descElem = document.createElement('div');
-        descElem.className = 'cast-descriptor';
-        descElem.textContent = char.wan_descriptor;
-        card.appendChild(descElem);
       }
 
       // 3. Character Sheet Bar
@@ -4062,6 +4055,84 @@ class DualPlayerEngine {
       sheetBar.appendChild(meta);
       sheetBar.appendChild(btnPick);
       card.appendChild(sheetBar);
+
+      // 4. Retrato / Avatar Bar
+      const avatarBar = document.createElement('div');
+      avatarBar.className = 'cast-sheet-bar cast-avatar-bar';
+
+      const avatarThumbWrap = document.createElement('div');
+      avatarThumbWrap.className = 'cast-sheet-thumb-wrap cast-avatar-thumb-wrap';
+      avatarThumbWrap.title = char.avatar ? 'Clic para ampliar avatar en lightbox' : 'Sin avatar asignado';
+
+      if (char.avatar) {
+        const avImg = document.createElement('img');
+        avImg.className = 'cast-sheet-thumb-img';
+        avImg.src = toMedia(char.avatar);
+        avImg.alt = `Avatar ${char.name}`;
+        avatarThumbWrap.appendChild(avImg);
+
+        const zoomIcon = document.createElement('span');
+        zoomIcon.className = 'ref-zoom-icon';
+        zoomIcon.textContent = '🔍';
+        avatarThumbWrap.appendChild(zoomIcon);
+
+        avatarThumbWrap.addEventListener('click', () => {
+          this.openImagePreviewModal(char.avatar, `Avatar: ${char.name}`);
+        });
+      } else {
+        const emptyAv = document.createElement('div');
+        emptyAv.className = 'cast-sheet-thumb-empty';
+        emptyAv.textContent = 'Sin Avatar';
+        avatarThumbWrap.appendChild(emptyAv);
+      }
+
+      const avMeta = document.createElement('div');
+      avMeta.className = 'cast-sheet-meta';
+      const avLabel = document.createElement('span');
+      avLabel.className = 'cast-sheet-label';
+      avLabel.textContent = 'Retrato / Avatar:';
+      avMeta.appendChild(avLabel);
+
+      const avFilename = document.createElement('span');
+      avFilename.className = 'cast-sheet-filename';
+      if (char.avatar) {
+        const baseName = char.avatar.split(/[\\/]/).pop();
+        avFilename.textContent = baseName;
+        avFilename.title = char.avatar;
+      } else {
+        avFilename.textContent = '(Ninguno asignado)';
+        avFilename.style.color = 'var(--text-muted)';
+      }
+      avMeta.appendChild(avFilename);
+
+      const btnPickAvatar = document.createElement('button');
+      btnPickAvatar.type = 'button';
+      btnPickAvatar.className = 'btn-cast-sheet-pick btn-cast-avatar-pick';
+      btnPickAvatar.textContent = char.avatar ? '🖼️ Cambiar Avatar' : '+ Asignar Avatar';
+      btnPickAvatar.title = `Seleccionar archivo de avatar / retrato para ${char.name}`;
+      btnPickAvatar.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (window.electronAPI && typeof window.electronAPI.openImageDialog === 'function') {
+          const res = await window.electronAPI.openImageDialog({
+            title: `Seleccionar Avatar / Retrato para ${char.name}`
+          });
+          if (!res.canceled && res.filePath) {
+            char.avatar = res.filePath;
+            window.castManager.updateCharacter(char.name, { avatar: res.filePath });
+            this.setDirty(true);
+            this.renderCastInspector();
+            if (this.currentShot) {
+              this.renderReferenceImages(this.currentShot);
+            }
+            this.broadcastState();
+          }
+        }
+      });
+
+      avatarBar.appendChild(avatarThumbWrap);
+      avatarBar.appendChild(avMeta);
+      avatarBar.appendChild(btnPickAvatar);
+      card.appendChild(avatarBar);
 
       roster.appendChild(card);
     }
