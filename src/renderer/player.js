@@ -3777,7 +3777,9 @@ class DualPlayerEngine {
     const color = document.getElementById('char-color-input').value;
     const character_sheet = (document.getElementById('char-sheet-input').value || '').trim();
     const avatar = (document.getElementById('char-avatar-input').value || '').trim();
-    const wan_descriptor = (document.getElementById('char-descriptor-input').value || '').trim();
+    const descInput = document.getElementById('char-descriptor-input');
+    const existingChar = origId && window.castManager ? window.castManager.getCharacter(origId) : null;
+    const wan_descriptor = descInput ? descInput.value.trim() : (existingChar ? (existingChar.wan_descriptor || '') : '');
     const is_singer = document.getElementById('char-singer-input') ? document.getElementById('char-singer-input').checked : false;
 
     const charData = {

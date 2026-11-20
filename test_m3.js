@@ -505,6 +505,7 @@ assert.ok(!htmlContent.includes('id="tab-runpod"'), 'tab-runpod must be removed'
 assert.ok(!htmlContent.includes('id="tab-btn-runpod"'), 'tab-btn-runpod must be removed');
 assert.ok(!htmlContent.includes('id="select-environment"'), 'Redundant select-environment dropdown must be removed');
 assert.ok(!htmlContent.includes('id="tab-atmosphere"'), 'Atmosphere tab must be removed');
+assert.ok(!htmlContent.includes('id="char-descriptor-input"'), 'Redundant Wan 2.1 descriptor input must be removed from character modal');
 
 // 6.4 Reference Images Gallery & Lightbox Modal DOM Hooks
 assert.ok(htmlContent.includes('id="reference-gallery"'), 'index.html must contain #reference-gallery');
