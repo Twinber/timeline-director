@@ -71,6 +71,12 @@ input, textarea, select, button {
   color: inherit;
 }
 
+button {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
 /* Main Container Layout */
 #app-container {
   display: flex;
@@ -2981,6 +2987,7 @@ input, textarea, select, button {
 .vox-action-buttons {
   display: flex;
   gap: 8px;
+  margin-top: 6px;
 }
 
 .btn-vox-action {
@@ -2989,8 +2996,79 @@ input, textarea, select, button {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 7px 12px;
+  padding: 8px 12px;
   font-size: 11px;
+  font-weight: 600;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+}
+
+/* 1. Añadir (V) — Botón Cian / Neón Lira */
+.btn-vox-add,
+.btn-primary-ghost {
+  background: rgba(0, 229, 255, 0.08);
+  border: 1px solid rgba(0, 229, 255, 0.4);
+  color: #38bdf8;
+}
+
+.btn-vox-add:hover,
+.btn-primary-ghost:hover {
+  background: rgba(0, 229, 255, 0.22);
+  border-color: #38bdf8;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+}
+
+.btn-vox-add:active,
+.btn-primary-ghost:active {
+  background: rgba(0, 229, 255, 0.35);
+  transform: translateY(1px);
+}
+
+/* 2. Partir (C) — Botón Cuchilla Púrpura / Neutro */
+.btn-vox-split {
+  background: rgba(138, 92, 246, 0.08);
+  border: 1px dashed rgba(138, 92, 246, 0.45);
+  color: #c084fc;
+}
+
+.btn-vox-split:hover {
+  background: rgba(138, 92, 246, 0.22);
+  border-color: #c084fc;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(138, 92, 246, 0.35);
+}
+
+.btn-vox-split:active {
+  background: rgba(138, 92, 246, 0.35);
+  transform: translateY(1px);
+}
+
+/* 3. Eliminar — Botón Peligro Rojo Carmesí */
+.btn-vox-delete,
+.btn-danger {
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #f87171;
+}
+
+.btn-vox-delete:hover,
+.btn-danger:hover {
+  background: rgba(239, 68, 68, 0.25);
+  border-color: #ef4444;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.4);
+}
+
+.btn-vox-delete:active,
+.btn-danger:active {
+  background: rgba(239, 68, 68, 0.35);
+  transform: translateY(1px);
 }
 
 /* Pin Markers */
