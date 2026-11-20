@@ -27,16 +27,9 @@
       "reference_images": [
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png"
       ],
-      "spatial_anchor": "Piano en el tercio inferior, catedral elevándose hacia la penumbra.",
-      "environment": "ESTADO_01_NOCHE_PENUMBRA",
       "cast": [
         "Vega"
-      ],
-      "runpod_notes": {
-        "model": "Wan 2.1",
-        "spatial_anchor": "Vega al piano a la izquierda, arquitectura abisal",
-        "director_note": "Nota de dirección: mantener temperatura de color gótica"
-      }
+      ]
     },
     {
       "id": 2,
@@ -53,15 +46,9 @@
       "reference_images": [
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png"
       ],
-      "spatial_anchor": "Vega en tres cuartos perfil, luz de contra neón magenta.",
-      "environment": "ESTADO_01_NOCHE_PENUMBRA",
       "cast": [
         "Vega"
-      ],
-      "runpod_notes": {
-        "model": "Wan 2.1",
-        "spatial_anchor": "Vega centrado, primer plano"
-      }
+      ]
     },
     {
       "id": 3,
@@ -78,15 +65,9 @@
       "reference_images": [
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png"
       ],
-      "spatial_anchor": "Vega sentada al piano a la izquierda, ángulo 24mm bajo.",
-      "environment": "ESTADO_01_NOCHE_PENUMBRA",
       "cast": [
         "Vega"
-      ],
-      "runpod_notes": {
-        "model": "Wan 2.1",
-        "spatial_anchor": "Vega cuerpo entero"
-      }
+      ]
     },
     {
       "id": 4,
@@ -103,16 +84,10 @@
       "reference_images": [
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_Native_Gemini.png"
       ],
-      "spatial_anchor": "Nova en primer término a la derecha, Twinber difuminado al fondo.",
-      "environment": "ESTADO_01_NOCHE_PENUMBRA",
       "cast": [
         "Nova",
         "Twinber"
-      ],
-      "runpod_notes": {
-        "model": "Wan 2.1",
-        "spatial_anchor": "Nova primer plano, Twinber guitarra fondo"
-      }
+      ]
     },
     {
       "id": 5,
@@ -130,17 +105,11 @@
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png",
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_Native_Gemini.png"
       ],
-      "spatial_anchor": "Vega a la izquierda y Nova a la derecha, mirándose.",
-      "environment": "ESTADO_02_RUPTURA_DROP",
       "cast": [
         "Vega",
         "Nova",
         "Twinber"
-      ],
-      "runpod_notes": {
-        "model": "Wan 2.1",
-        "spatial_anchor": "Vega y Nova frente a frente"
-      }
+      ]
     },
     {
       "id": 6,
@@ -158,16 +127,10 @@
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png",
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_Native_Gemini.png"
       ],
-      "spatial_anchor": "Dúo central, cámara en travelling ascendente hacia la bóveda.",
-      "environment": "ESTADO_02_RUPTURA_DROP",
       "cast": [
         "Vega",
         "Nova"
-      ],
-      "runpod_notes": {
-        "model": "Wan 2.1",
-        "spatial_anchor": "Dúo central, catedral iluminada"
-      }
+      ]
     },
     {
       "id": 7,
@@ -185,16 +148,10 @@
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png",
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_Native_Gemini.png"
       ],
-      "spatial_anchor": "Composición simétrica centrada, rotación lenta de cámara.",
-      "environment": "ESTADO_02_RUPTURA_DROP",
       "cast": [
         "Vega",
         "Nova"
-      ],
-      "runpod_notes": {
-        "model": "Wan 2.1",
-        "spatial_anchor": "Simetría dorsal central"
-      }
+      ]
     },
     {
       "id": 8,
@@ -211,15 +168,9 @@
       "reference_images": [
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_Native_Gemini.png"
       ],
-      "spatial_anchor": "Perspectiva macro a ras de cuerdas, desenfoque cinemático.",
-      "environment": "ESTADO_02_RUPTURA_DROP",
       "cast": [
         "Twinber"
-      ],
-      "runpod_notes": {
-        "model": "Wan 2.1",
-        "spatial_anchor": "Detalle macro instrumental"
-      }
+      ]
     },
     {
       "id": 9,
@@ -237,16 +188,10 @@
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png",
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_Native_Gemini.png"
       ],
-      "spatial_anchor": "Movimiento lateral constante de izquierda a derecha.",
-      "environment": "ESTADO_02_RUPTURA_DROP",
       "cast": [
         "Vega",
         "Nova"
-      ],
-      "runpod_notes": {
-        "model": "Wan 2.1",
-        "spatial_anchor": "Plano americano travelling lateral"
-      }
+      ]
     },
     {
       "id": 10,
@@ -264,16 +209,10 @@
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png",
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_Native_Gemini.png"
       ],
-      "spatial_anchor": "Plano detalle de las manos iluminadas por campos electromagnéticos.",
-      "environment": "ESTADO_02_RUPTURA_DROP",
       "cast": [
         "Vega",
         "Nova"
-      ],
-      "runpod_notes": {
-        "model": "Wan 2.1",
-        "spatial_anchor": "Detalle de manos convergentes"
-      }
+      ]
     },
     {
       "id": 11,
@@ -291,17 +230,11 @@
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png",
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_Native_Gemini.png"
       ],
-      "spatial_anchor": "Composición triangular dorada, máxima apertura de plano.",
-      "environment": "ESTADO_02_RUPTURA_DROP",
       "cast": [
         "Vega",
         "Nova",
         "Twinber"
-      ],
-      "runpod_notes": {
-        "model": "Wan 2.1",
-        "spatial_anchor": "Trinidad armónica angular"
-      }
+      ]
     },
     {
       "id": 12,
@@ -319,17 +252,11 @@
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png",
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_Native_Gemini.png"
       ],
-      "spatial_anchor": "Contrapicado desde el altar hacia la figura en el balcón.",
-      "environment": "ESTADO_03_ALBA_RESONANCIA",
       "cast": [
         "Vega",
         "Nova",
         "Twinber"
-      ],
-      "runpod_notes": {
-        "model": "Wan 2.1",
-        "spatial_anchor": "Contrapicado hacia balcón superior"
-      }
+      ]
     },
     {
       "id": 13,
@@ -347,16 +274,10 @@
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png",
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_Native_Gemini.png"
       ],
-      "spatial_anchor": "Movimiento de cámara vertiginoso 360 grados alrededor de las vocalistas.",
-      "environment": "ESTADO_03_ALBA_RESONANCIA",
       "cast": [
         "Vega",
         "Nova"
-      ],
-      "runpod_notes": {
-        "model": "Wan 2.1",
-        "spatial_anchor": "Orbital 360 cenital"
-      }
+      ]
     },
     {
       "id": 14,
@@ -374,15 +295,9 @@
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png",
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_Native_Gemini.png"
       ],
-      "spatial_anchor": "Plano general fijo, fundido lento a negro.",
-      "environment": "ESTADO_03_ALBA_RESONANCIA",
       "cast": [
         "Vega"
       ],
-      "runpod_notes": {
-        "model": "Wan 2.1",
-        "spatial_anchor": "Catedral en penumbra final"
-      },
       "end_image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_14_end_twinber_salida.png"
     }
   ],

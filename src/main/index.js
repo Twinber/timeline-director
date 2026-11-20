@@ -464,8 +464,6 @@ function setupIPC() {
           image_path: "",
           prompt: "Plano general de apertura cinematográfica.",
           reference_images: [],
-          spatial_anchor: "Encuadre equilibrado en tercios.",
-          environment: "ESTADO_01",
           cast: []
         }
       ],

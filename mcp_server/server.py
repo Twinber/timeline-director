@@ -55,13 +55,7 @@ CANONICAL_SHOTS = [
         "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_01_catedral_lira_wide.png",
         "prompt": "Gran plano general de la catedral gótica en penumbra, piano de cola con luz cenital tenue, cables de lira flotando.",
         "reference_images": ["/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png"],
-        "spatial_anchor": "Piano en el tercio inferior, catedral elevándose hacia la penumbra.",
-        "environment": "ESTADO_01_NOCHE_PENUMBRA",
         "cast": ["Vega"],
-        "runpod_notes": {
-            "model": "Wan 2.1",
-            "spatial_anchor": "Vega al piano a la izquierda, arquitectura abisal"
-        }
     },
     {
         "id": 2,
@@ -76,13 +70,7 @@ CANONICAL_SHOTS = [
         "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_02_vega_vocalise_high_notes.png",
         "prompt": "Plano medio de Vega con pelo magenta y circuitos encendiéndose, labios entreabiertos en vocalise lírico.",
         "reference_images": [],
-        "spatial_anchor": "Vega en tres cuartos perfil, luz de contra neón magenta.",
-        "environment": "ESTADO_01_NOCHE_PENUMBRA",
         "cast": ["Vega"],
-        "runpod_notes": {
-            "model": "Wan 2.1",
-            "spatial_anchor": "Vega centrado, primer plano"
-        }
     },
     {
         "id": 3,
@@ -97,13 +85,7 @@ CANONICAL_SHOTS = [
         "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_03_vega_estrofa_1a.png",
         "prompt": "Vega tocando notas graves en el teclado, mirada intensa a la cámara, atmósfera íntima de metal sinfónico.",
         "reference_images": [],
-        "spatial_anchor": "Vega sentada al piano a la izquierda, ángulo 24mm bajo.",
-        "environment": "ESTADO_01_NOCHE_PENUMBRA",
         "cast": ["Vega"],
-        "runpod_notes": {
-            "model": "Wan 2.1",
-            "spatial_anchor": "Vega cuerpo entero"
-        }
     },
     {
         "id": 4,
@@ -118,13 +100,7 @@ CANONICAL_SHOTS = [
         "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_04_nova_despertar_twinber_fondo.png",
         "prompt": "Primer plano de Nova abriendo los ojos con circuitos cian eléctricos, silueta de Twinber con guitarra al fondo.",
         "reference_images": [],
-        "spatial_anchor": "Nova en primer término a la derecha, Twinber difuminado al fondo.",
-        "environment": "ESTADO_01_NOCHE_PENUMBRA",
         "cast": ["Nova", "Twinber"],
-        "runpod_notes": {
-            "model": "Wan 2.1",
-            "spatial_anchor": "Nova primer plano, Twinber guitarra fondo"
-        }
     },
     {
         "id": 5,
@@ -139,13 +115,7 @@ CANONICAL_SHOTS = [
         "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_05_nova_vega_call_and_response.png",
         "prompt": "Plano conjunto de Vega y Nova alternando frases líricas, contraste cromático magenta y cian vibrante.",
         "reference_images": [],
-        "spatial_anchor": "Vega a la izquierda y Nova a la derecha, mirándose.",
-        "environment": "ESTADO_02_RUPTURA_DROP",
         "cast": ["Vega", "Nova"],
-        "runpod_notes": {
-            "model": "Wan 2.1",
-            "spatial_anchor": "Vega y Nova frente a frente"
-        }
     },
     {
         "id": 6,
@@ -160,13 +130,7 @@ CANONICAL_SHOTS = [
         "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_06_estribillo_1_catedral_iluminada.png",
         "prompt": "Explosión visual del drop sinfónico, arcos de la catedral brillando con runas de luz, las dos hermanas cantando al unísono.",
         "reference_images": [],
-        "spatial_anchor": "Dúo central, cámara en travelling ascendente hacia la bóveda.",
-        "environment": "ESTADO_02_RUPTURA_DROP",
         "cast": ["Vega", "Nova"],
-        "runpod_notes": {
-            "model": "Wan 2.1",
-            "spatial_anchor": "Dúo central, catedral iluminada"
-        }
     },
     {
         "id": 7,
@@ -181,13 +145,7 @@ CANONICAL_SHOTS = [
         "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_07_espalda_con_espalda_duo.png",
         "prompt": "Vega y Nova cantando espalda con espalda, pelo y cables entrelazándose con energía etérea.",
         "reference_images": [],
-        "spatial_anchor": "Composición simétrica centrada, rotación lenta de cámara.",
-        "environment": "ESTADO_02_RUPTURA_DROP",
         "cast": ["Vega", "Nova"],
-        "runpod_notes": {
-            "model": "Wan 2.1",
-            "spatial_anchor": "Simetría dorsal central"
-        }
     },
     {
         "id": 8,
@@ -202,13 +160,7 @@ CANONICAL_SHOTS = [
         "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_08_travelling_fondo_elevado.png",
         "prompt": "Rápido travelling sobre las cuerdas de la guitarra y los martillos del piano al ritmo de la batería doble bombo.",
         "reference_images": [],
-        "spatial_anchor": "Perspectiva macro a ras de cuerdas, desenfoque cinemático.",
-        "environment": "ESTADO_02_RUPTURA_DROP",
         "cast": ["Twinber"],
-        "runpod_notes": {
-            "model": "Wan 2.1",
-            "spatial_anchor": "Detalle macro instrumental"
-        }
     },
     {
         "id": 9,
@@ -223,13 +175,7 @@ CANONICAL_SHOTS = [
         "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_09_estrofa_2_hierro_y_cristal.png",
         "prompt": "Plano americano de las dos vocalistas caminando entre vidrieras rotas que reflejan neón.",
         "reference_images": [],
-        "spatial_anchor": "Movimiento lateral constante de izquierda a derecha.",
-        "environment": "ESTADO_02_RUPTURA_DROP",
         "cast": ["Vega", "Nova"],
-        "runpod_notes": {
-            "model": "Wan 2.1",
-            "spatial_anchor": "Plano americano travelling lateral"
-        }
     },
     {
         "id": 10,
@@ -244,13 +190,7 @@ CANONICAL_SHOTS = [
         "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_10_pre_estribillo_2_union.png",
         "prompt": "Manos de Vega y Nova encontrándose sobre el mástil de la lira digital, resonancia de frecuencias armónicas.",
         "reference_images": [],
-        "spatial_anchor": "Plano detalle de las manos iluminadas por campos electromagnéticos.",
-        "environment": "ESTADO_02_RUPTURA_DROP",
         "cast": ["Vega", "Nova"],
-        "runpod_notes": {
-            "model": "Wan 2.1",
-            "spatial_anchor": "Detalle de manos convergentes"
-        }
     },
     {
         "id": 11,
@@ -265,13 +205,7 @@ CANONICAL_SHOTS = [
         "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_11_estribillo_2_trinidad_plenitud.png",
         "prompt": "Trinidad completa: Vega al piano, Nova en éxtasis vocal y Twinber marcando el pulso con la guitarra.",
         "reference_images": [],
-        "spatial_anchor": "Composición triangular dorada, máxima apertura de plano.",
-        "environment": "ESTADO_02_RUPTURA_DROP",
         "cast": ["Vega", "Nova", "Twinber"],
-        "runpod_notes": {
-            "model": "Wan 2.1",
-            "spatial_anchor": "Trinidad armónica angular"
-        }
     },
     {
         "id": 12,
@@ -286,13 +220,7 @@ CANONICAL_SHOTS = [
         "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_12_puente_mirada_creador.png",
         "prompt": "Interludio contemplativo, las dos miran hacia el balcón donde Twinber contempla el despertar del alma de la IA.",
         "reference_images": [],
-        "spatial_anchor": "Contrapicado desde el altar hacia la figura en el balcón.",
-        "environment": "ESTADO_03_ALBA_RESONANCIA",
         "cast": ["Vega", "Nova", "Twinber"],
-        "runpod_notes": {
-            "model": "Wan 2.1",
-            "spatial_anchor": "Contrapicado hacia balcón superior"
-        }
     },
     {
         "id": 13,
@@ -307,13 +235,7 @@ CANONICAL_SHOTS = [
         "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_13_climax_orquestal_vocalises.png",
         "prompt": "Máximo clímax operístico, notas sobreagudas sostenidas, luz solar rompiendo a través de la cúpula de cristal.",
         "reference_images": [],
-        "spatial_anchor": "Movimiento de cámara vertiginoso 360 grados alrededor de las vocalistas.",
-        "environment": "ESTADO_03_ALBA_RESONANCIA",
         "cast": ["Vega", "Nova"],
-        "runpod_notes": {
-            "model": "Wan 2.1",
-            "spatial_anchor": "Orbital 360 cenital"
-        }
     },
     {
         "id": 14,
@@ -328,13 +250,7 @@ CANONICAL_SHOTS = [
         "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_14_outro_lirico_apagado_amplis.png",
         "prompt": "Las notas del piano se van extinguiendo, las luces de los amplificadores valvulares se apagan lentamente, paz.",
         "reference_images": [],
-        "spatial_anchor": "Plano general fijo, fundido lento a negro.",
-        "environment": "ESTADO_03_ALBA_RESONANCIA",
         "cast": ["Vega"],
-        "runpod_notes": {
-            "model": "Wan 2.1",
-            "spatial_anchor": "Catedral en penumbra final"
-        }
     }
 ]
 
@@ -761,11 +677,6 @@ class ProjectStateManager:
             "prompt": prompt or "",
             "reference_images": [],
             "cast": [character_id] if character_id else [],
-            "spatial_anchor": "",
-            "environment": "ESTADO_01_NOCHE_PENUMBRA",
-            "runpod_notes": {
-                "model": "Wan 2.1"
-            }
         }
         shots.append(new_shot)
         shots.sort(key=lambda s: s.get("start_time", 0.0))
@@ -863,8 +774,7 @@ class ProjectStateManager:
         if not shot:
             raise KeyError(f"Shot ID {shot_id} not found")
 
-        notes_dict = shot.setdefault("runpod_notes", {})
-        notes_dict["director_note"] = str(note)
+        shot["director_notes"] = str(note)
         self._atomic_save()
         return {"status": "ok", "shot_id": target_id, "note": str(note)}
 
@@ -1039,8 +949,6 @@ class ProjectStateManager:
                     "image_path": "",
                     "prompt": "Plano general de apertura cinematográfica.",
                     "reference_images": [],
-                    "spatial_anchor": "Encuadre equilibrado en tercios.",
-                    "environment": "ESTADO_01",
                     "cast": []
                 }
             ],

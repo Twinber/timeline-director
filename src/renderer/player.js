@@ -407,20 +407,6 @@ class DualPlayerEngine {
     this.marginPrerollVal = document.getElementById('margin-preroll-val');
     this.marginPostrollVal = document.getElementById('margin-postroll-val');
     this.marginPaddedRange = document.getElementById('margin-padded-range');
-    this.wanSpatialInput = document.getElementById('wan-spatial-input');
-    this.selectEnvironment = document.getElementById('select-environment');
-
-    // Atmosphere Inspector Elements
-    this.atmStateInput = document.getElementById('atm-state-input');
-    this.atmTitleInput = document.getElementById('atm-title-input');
-    this.atmInDisplay = document.getElementById('atm-in-display');
-    this.atmOutDisplay = document.getElementById('atm-out-display');
-    this.atmColorTempSelect = document.getElementById('atm-colortemp-select');
-    this.atmColorTempInput = document.getElementById('atm-colortemp-input');
-    this.atmThemeSelect = document.getElementById('atm-theme-select');
-    this.atmPromptInput = document.getElementById('atm-prompt-input');
-    this.btnAddAtmosphere = document.getElementById('btn-add-atmosphere');
-    this.btnDeleteAtmosphere = document.getElementById('btn-delete-atmosphere');
 
     // Voice Inspector Elements
     this.tabBtnVoice = document.getElementById('tab-btn-voice');
@@ -1856,13 +1842,6 @@ class DualPlayerEngine {
 
     // Render Reference Images Gallery with Visual Previews & Removal
     this.renderReferenceImages(shot);
-
-    if (this.wanSpatialInput && document.activeElement !== this.wanSpatialInput) {
-      this.wanSpatialInput.value = shot.spatial_anchor || '';
-    }
-    if (this.selectEnvironment && document.activeElement !== this.selectEnvironment && shot.environment) {
-      this.selectEnvironment.value = shot.environment;
-    }
 
     // Highlight active block on timeline
     if (this.laneShotsContent && typeof this.laneShotsContent.querySelectorAll === 'function') {
@@ -4721,8 +4700,6 @@ class DualPlayerEngine {
           image_path: '',
           prompt: `Escena musical para ${sName}.`,
           reference_images: [],
-          spatial_anchor: 'Encuadre balanceado en tercios.',
-          environment: 'ESTADO_01',
           cast: []
         };
       });
@@ -4741,8 +4718,6 @@ class DualPlayerEngine {
           image_path: '',
           prompt: 'Plano cinematográfico de apertura.',
           reference_images: [],
-          spatial_anchor: 'Encuadre balanceado.',
-          environment: 'ESTADO_01',
           cast: []
         }
       ];
@@ -5554,9 +5529,7 @@ class DualPlayerEngine {
               section: params.section,
               singer: params.singer,
               has_singing: params.has_singing,
-              image_path: params.image_path,
-              spatial_anchor: params.spatial_anchor,
-              environment: params.environment
+              image_path: params.image_path
             });
             result.data = { newShot };
           } catch (err) {
@@ -5722,8 +5695,7 @@ class DualPlayerEngine {
           const s = this.shots.find(sh => sh.id === Number(params.shot_id));
           if (s) {
             this.pushHistory(`Nota en plano ${s.id}`);
-            s.runpod_notes = s.runpod_notes || {};
-            s.runpod_notes.director_note = params.note;
+            s.director_notes = params.note;
             this.setDirty(true);
             result.data = { status: 'ok', shot_id: s.id, note: params.note };
           } else {
@@ -5939,8 +5911,6 @@ class DualPlayerEngine {
               image_path: "",
               prompt: "Plano cinematográfico de apertura.",
               reference_images: [],
-              spatial_anchor: "Encuadre balanceado.",
-              environment: "ESTADO_01",
               cast: []
             }
           ],
@@ -5954,16 +5924,6 @@ class DualPlayerEngine {
             fps: fps,
             bpm: bpm
           },
-          atmosphere: [
-            {
-              id: "atm_1",
-              start_time: 0.0,
-              end_time: dur,
-              state: "ESTADO_01",
-              color_temp: "5500K",
-              prompt: "Iluminación cinematográfica balanceada."
-            }
-          ],
           subtitles: []
         };
         this.loadProject(newProjData, null);
@@ -6454,9 +6414,7 @@ class DualPlayerEngine {
         image_path: params.image_path || null,
         prompt: params.prompt || '',
         reference_images: Array.isArray(params.reference_images) ? [...params.reference_images] : [],
-        cast: Array.isArray(params.cast) ? [...params.cast] : [],
-        spatial_anchor: params.spatial_anchor || '',
-        environment: params.environment || 'ESTADO_01_NOCHE_PENUMBRA'
+        cast: Array.isArray(params.cast) ? [...params.cast] : []
       };
       this.shots.push(newShot);
       this.shots.sort((a, b) => a.start_time - b.start_time);

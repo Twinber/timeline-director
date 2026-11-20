@@ -319,12 +319,11 @@ print(json.dumps({"m24": m24, "m60": m60}))
     // ========================================================================
     console.log('\n--- Suite 5: Wan 2.1 Composite Prompt Generation ---');
 
-    // 5.1 Base prompt + Single Cast + Framing
+    // 5.1 Base prompt + Single Cast
     const shotVega = manifest.shots.find((s) => s.shot_id === 2);
     assert.ok(shotVega, 'Shot 2 must exist');
     assert.ok(shotVega.wan21.prompt.includes('Plano medio de Vega'));
     assert.ok(shotVega.wan21.prompt.includes('Cast: Vega (Contralto profunda'));
-    assert.ok(shotVega.wan21.prompt.includes('Framing: Vega centrado, primer plano'));
 
     // 5.2 Duo Cast Concatenation
     const shotDuo = manifest.shots.find((s) => s.shot_id === 5);
@@ -360,8 +359,8 @@ print(m["shots"][0]["wan21"]["prompt"])
     assert.ok(customPrompt.includes('Vega (Protagonista)'));
     assert.ok(customPrompt.includes('NewHero'));
 
-    // 5.4 Formatting structure: base prompt, . Cast:, . Framing:
-    assert.match(shotVega.wan21.prompt, /^.+(\. Cast: .+)(\. Framing: .+)$/);
+    // 5.4 Formatting structure: base prompt, . Cast:
+    assert.match(shotVega.wan21.prompt, /^.+(\. Cast: .+)$/);
 
     console.log('✓ Wan 2.1 composite prompt generation (base, cast lookup, framing, formatting) verified.');
 
