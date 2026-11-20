@@ -1834,24 +1834,10 @@ class DualPlayerEngine {
       }
     }
 
-    // Inspector Tab: RunPod / LatentSync Margins
-    const margins = calculateLatentSyncMargins(shot, this.totalDuration, this.fps);
-    this.checkHasSinging.checked = Boolean(shot.has_singing);
-    if (!shot.has_singing) {
-      this.marginPrerollVal.textContent = '0 frames (0.0 ms)';
-      this.marginPostrollVal.textContent = '0 frames (0.0 ms)';
-    } else {
-      const preMs = (margins.pre_roll_sec * 1000).toFixed(1);
-      const postMs = (margins.post_roll_sec * 1000).toFixed(1);
-      this.marginPrerollVal.textContent = `+${margins.pre_roll_frames} frames (${preMs} ms)`;
-      this.marginPostrollVal.textContent = `+${margins.post_roll_frames} frames (${postMs} ms)`;
-    }
-    this.marginPaddedRange.textContent = `${secondsToSMPTE(margins.padded_start_sec)} ➔ ${secondsToSMPTE(margins.padded_end_sec)}`;
-
     // Render Reference Images Gallery with Visual Previews & Removal
     this.renderReferenceImages(shot);
 
-    if (document.activeElement !== this.wanSpatialInput) {
+    if (this.wanSpatialInput && document.activeElement !== this.wanSpatialInput) {
       this.wanSpatialInput.value = shot.spatial_anchor || '';
     }
     if (this.selectEnvironment && document.activeElement !== this.selectEnvironment && shot.environment) {

@@ -495,11 +495,9 @@ assert.ok(htmlContent.includes('<script src="player.js"></script>'), 'index.html
 // 6.2 Key DOM Hooks
 assert.ok(htmlContent.includes('id="btn-add-shot"'), 'index.html must contain #btn-add-shot');
 assert.ok(htmlContent.includes('id="shot-prompt-input"'), 'index.html must contain #shot-prompt-input');
-assert.ok(htmlContent.includes('id="check-has-singing"'), 'index.html must contain #check-has-singing');
-assert.ok(htmlContent.includes('id="margin-preroll-val"'), 'index.html must contain #margin-preroll-val');
-assert.ok(htmlContent.includes('id="margin-postroll-val"'), 'index.html must contain #margin-postroll-val');
-assert.ok(htmlContent.includes('id="margin-padded-range"'), 'index.html must contain #margin-padded-range');
-assert.ok(!htmlContent.includes('id="select-environment"'), 'Redundant select-environment dropdown must be removed from RunPod tab');
+assert.ok(!htmlContent.includes('id="tab-runpod"'), 'tab-runpod must be removed');
+assert.ok(!htmlContent.includes('id="tab-btn-runpod"'), 'tab-btn-runpod must be removed');
+assert.ok(!htmlContent.includes('id="select-environment"'), 'Redundant select-environment dropdown must be removed');
 assert.ok(!htmlContent.includes('id="tab-atmosphere"'), 'Atmosphere tab must be removed');
 
 // 6.4 Reference Images Gallery & Lightbox Modal DOM Hooks

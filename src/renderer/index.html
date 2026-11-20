@@ -197,7 +197,6 @@
         <nav class="inspector-tabs">
           <button id="tab-btn-shot" class="tab-btn active" data-tab="tab-shot">Plano</button>
           <button id="tab-btn-voice" class="tab-btn" data-tab="tab-voice">🎤 Voces</button>
-          <button id="tab-btn-runpod" class="tab-btn" data-tab="tab-runpod">RunPod / Latent</button>
           <button id="tab-btn-cast" class="tab-btn" data-tab="tab-cast">Reparto</button>
         </nav>
         
@@ -322,38 +321,8 @@
             
             <button id="btn-request-keyframe" style="display:none;"></button>
           </div>
-          
-          <!-- Tab 2: RunPod / LatentSync Settings -->
-          <div id="tab-runpod" class="tab-pane">
-            <div class="form-group-checkbox">
-              <input type="checkbox" id="check-has-singing" checked>
-              <label for="check-has-singing">Contiene Canto (Activar LatentSync)</label>
-            </div>
-            
-            <div class="card-dark margin-card">
-              <div class="card-title">Márgenes Fonéticos LatentSync</div>
-              <div class="margin-row">
-                <span class="margin-label">Pre-roll (+5 frames):</span>
-                <span id="margin-preroll-val" class="mono-val">166.7 ms</span>
-              </div>
-              <div class="margin-row">
-                <span class="margin-label">Post-roll (+8 frames):</span>
-                <span id="margin-postroll-val" class="mono-val">266.7 ms</span>
-              </div>
-              <div class="margin-divider"></div>
-              <div class="margin-row">
-                <span class="margin-label">Rango Padded:</span>
-                <span id="margin-padded-range" class="mono-val highlight-cyan">00:00:00:00 ➔ 00:00:08:00</span>
-              </div>
-            </div>
-            
-            <div class="form-group">
-              <label for="wan-spatial-input">Anclaje Espacial Wan 2.1</label>
-              <input id="wan-spatial-input" type="text" class="input-dark" value="Vega a la izquierda contemplando el piano, ángulo bajo">
-            </div>
-          </div>
-          
-          <!-- Tab 4: Project Cast (Reparto) -->
+
+          <!-- Tab 2: Project Cast (Reparto) -->
           <div id="tab-cast" class="tab-pane">
             <div class="cast-tab-header">
               <div class="cast-tab-title-group">
