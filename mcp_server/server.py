@@ -23,10 +23,6 @@ Exposes 14 Timeline Director tools:
   8. director_set_note
   9. director_update_subtitle
   10. director_export_manifest
-  11. director_get_atmosphere
-  12. director_update_atmosphere
-  13. director_split_atmosphere
-  14. director_delete_atmosphere
 """
 
 import sys
@@ -644,12 +640,7 @@ class ProjectStateManager:
             "activeShotId": 1,
             "shots": [dict(s) for s in CANONICAL_SHOTS],
             "cast": dict(CANONICAL_CAST),
-            "media": dict(CANONICAL_MEDIA),
-            "atmosphere": [
-                {"id": "atm_1", "start_time": 0.0, "end_time": 61.94, "state": "ESTADO_01_NOCHE_PENUMBRA", "color_temp": "4200K"},
-                {"id": "atm_2", "start_time": 61.94, "end_time": 126.45, "state": "ESTADO_02_RUPTURA_DROP", "color_temp": "6500K/2800K"},
-                {"id": "atm_3", "start_time": 126.45, "end_time": 270.52, "state": "ESTADO_03_ALBA_RESONANCIA", "color_temp": "5500K"}
-            ]
+            "media": dict(CANONICAL_MEDIA)
         }
         self._atomic_save(default_state)
         return default_state
@@ -694,15 +685,6 @@ class ProjectStateManager:
         bar_duration = (60.0 / bpm) * 4.0
         current_bar = min(105, int(cur_time / bar_duration) + 1)
 
-        # Atmosphere resolution
-        active_atm = None
-        for a in self.state.get("atmosphere", []):
-            if a.get("start_time", 0.0) <= cur_time < a.get("end_time", 0.0):
-                active_atm = a
-                break
-        if not active_atm and self.state.get("atmosphere"):
-            active_atm = self.state["atmosphere"][-1]
-
         result = {
             "project_name": self.state.get("project_name", "Awaken The Lyre"),
             "version": self.state.get("version", "1.0.0"),
@@ -717,8 +699,6 @@ class ProjectStateManager:
             "currentBar": current_bar,
             "activeShotId": active_shot.get("id") if active_shot else None,
             "activeShot": active_shot,
-            "activeAtmosphere": active_atm,
-            "atmosphere": self.state.get("atmosphere", []),
             "shots": self.state.get("shots", []) if include_shots else [],
             "media": dict(self.state.get("media", CANONICAL_MEDIA)),
             "cast": dict(self.state.get("cast", CANONICAL_CAST)) if include_cast else {}
@@ -1007,119 +987,6 @@ class ProjectStateManager:
 
         return manifest
 
-    def get_atmosphere(self, time=None):
-        cur_time = float(time) if time is not None else float(self.state.get("currentTime", 0.0))
-        atmosphere = self.state.get("atmosphere", [])
-        active_atm = None
-        for a in atmosphere:
-            if a.get("start_time", 0.0) <= cur_time < a.get("end_time", 0.0):
-                active_atm = a
-                break
-        if not active_atm and atmosphere:
-            active_atm = atmosphere[-1]
-        return {
-            "status": "ok",
-            "currentTime": float(self.state.get("currentTime", 0.0)),
-            "queryTime": cur_time,
-            "activeAtmosphere": active_atm,
-            "atmosphere": atmosphere
-        }
-
-    def update_atmosphere(self, atmosphere_id, data=None):
-        data = data or {}
-        atm_list = self.state.get("atmosphere", [])
-        target = None
-        target_idx = -1
-        for i, a in enumerate(atm_list):
-            if a.get("id") == str(atmosphere_id):
-                target = a
-                target_idx = i
-                break
-        if not target:
-            raise KeyError(f"Atmosphere ID {atmosphere_id} not found in project")
-
-        if "new_boundary" in data and target_idx < len(atm_list) - 1:
-            try:
-                new_b = float(data["new_boundary"])
-                next_atm = atm_list[target_idx + 1]
-                if target.get("start_time", 0.0) < new_b < next_atm.get("end_time", 270.52):
-                    target["end_time"] = round(new_b, 6)
-                    next_atm["start_time"] = round(new_b, 6)
-            except Exception:
-                pass
-
-        for k in ["state", "title", "color_temp", "css_class", "prompt"]:
-            if k in data and data[k] is not None:
-                target[k] = str(data[k])
-
-        self._atomic_save()
-        return {"status": "ok", "atmosphere": target, "all_atmosphere": atm_list}
-
-    def split_atmosphere(self, split_time=None, fields=None):
-        fields = fields or {}
-        cur_time = float(split_time) if split_time is not None else float(self.state.get("currentTime", 0.0))
-        atm_list = self.state.setdefault("atmosphere", [])
-        if not atm_list:
-            raise ValueError("No atmosphere track defined in project")
-
-        target = None
-        target_idx = -1
-        for i, a in enumerate(atm_list):
-            if a.get("start_time", 0.0) <= cur_time < a.get("end_time", 270.52):
-                target = a
-                target_idx = i
-                break
-        if not target:
-            target = atm_list[-1]
-            target_idx = len(atm_list) - 1
-
-        min_dur = 0.5
-        split_point = cur_time
-        if split_point <= target.get("start_time", 0.0) + min_dur or split_point >= target.get("end_time", 270.52) - min_dur:
-            split_point = (target.get("start_time", 0.0) + target.get("end_time", 270.52)) / 2.0
-
-        old_end = target.get("end_time", 270.52)
-        target["end_time"] = round(split_point, 6)
-
-        new_id = fields.get("id") or f"atm_{int(time.time() * 1000)}"
-        new_atm = {
-            "id": new_id,
-            "start_time": round(split_point, 6),
-            "end_time": old_end,
-            "state": fields.get("state") or f"{target.get('state', 'ESTADO')}_VAR",
-            "title": fields.get("title") or f"{target.get('title', 'Atmósfera')} (Variación)",
-            "color_temp": fields.get("color_temp") or target.get("color_temp", "5000K"),
-            "css_class": fields.get("css_class") or target.get("css_class", "atm-noche"),
-            "prompt": str(fields.get("prompt")) if fields.get("prompt") is not None else target.get("prompt", "")
-        }
-
-        atm_list.insert(target_idx + 1, new_atm)
-        self._atomic_save()
-        return {"status": "ok", "newAtmosphere": new_atm, "atmosphere": atm_list}
-
-    def delete_atmosphere(self, atmosphere_id):
-        atm_list = self.state.get("atmosphere", [])
-        if len(atm_list) <= 1:
-            raise ValueError("Cannot delete the only atmosphere track segment")
-
-        target_idx = -1
-        for i, a in enumerate(atm_list):
-            if a.get("id") == str(atmosphere_id):
-                target_idx = i
-                break
-        if target_idx == -1:
-            raise KeyError(f"Atmosphere ID {atmosphere_id} not found in project")
-
-        target = atm_list[target_idx]
-        if target_idx > 0:
-            atm_list[target_idx - 1]["end_time"] = target.get("end_time")
-        else:
-            atm_list[1]["start_time"] = target.get("start_time")
-
-        deleted = atm_list.pop(target_idx)
-        self._atomic_save()
-        return {"status": "ok", "deleted": deleted, "atmosphere": atm_list}
-
     def open_project(self, project_path):
         p = Path(project_path).resolve()
         if not p.exists():
@@ -1187,16 +1054,6 @@ class ProjectStateManager:
                 "fps": float(fps),
                 "bpm": float(bpm)
             },
-            "atmosphere": [
-                {
-                    "id": "atm_1",
-                    "start_time": 0.0,
-                    "end_time": float(duration),
-                    "state": "ESTADO_01",
-                    "color_temp": "5500K",
-                    "prompt": "Iluminación natural balanceada."
-                }
-            ],
             "subtitles": []
         }
         self.state = new_state
@@ -1405,59 +1262,6 @@ MCP_TOOLS = [
             "type": "object",
             "properties": {
                 "output_path": {"type": "string", "description": "Output path for runpod_manifest.json (optional)"}
-            }
-        }
-    },
-    {
-        "name": "director_get_atmosphere",
-        "description": "Query atmosphere lighting track and active lighting macro-block at playhead or specific timestamp.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "time": {"type": "number", "description": "Optional timestamp in seconds to sample atmosphere"}
-            }
-        }
-    },
-    {
-        "name": "director_update_atmosphere",
-        "description": "Update properties (state, title, color_temp, prompt, css_class, new_boundary) of an atmosphere lighting segment.",
-        "inputSchema": {
-            "type": "object",
-            "required": ["atmosphere_id"],
-            "properties": {
-                "atmosphere_id": {"type": "string", "description": "ID of atmosphere segment (e.g. 'atm_1', 'atm_2')"},
-                "state": {"type": "string", "description": "Lighting state identifier (e.g. 'ESTADO_01_NOCHE_PENUMBRA')"},
-                "title": {"type": "string", "description": "Descriptive title / label"},
-                "color_temp": {"type": "string", "description": "Color temperature or tone (e.g. '4200K', '6500K / 2800K')"},
-                "prompt": {"type": "string", "description": "Lighting instruction prompt for Wan 2.1 video generation"},
-                "css_class": {"type": "string", "description": "UI theme style class ('atm-noche', 'atm-ruptura', 'atm-alba')"},
-                "new_boundary": {"type": "number", "description": "Optional new rolling boundary seam with next segment"}
-            }
-        }
-    },
-    {
-        "name": "director_split_atmosphere",
-        "description": "Split an atmosphere lighting segment at specific timestamp or current playhead, initializing new segment properties.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "time": {"type": "number", "description": "Split timestamp in seconds (defaults to playhead)"},
-                "state": {"type": "string", "description": "New segment lighting state identifier"},
-                "title": {"type": "string", "description": "New segment label / title"},
-                "color_temp": {"type": "string", "description": "New segment color temperature"},
-                "prompt": {"type": "string", "description": "New segment lighting prompt for Wan 2.1"},
-                "css_class": {"type": "string", "description": "New segment CSS style class"}
-            }
-        }
-    },
-    {
-        "name": "director_delete_atmosphere",
-        "description": "Delete an atmosphere lighting segment by ID and merge its duration with adjacent neighbor.",
-        "inputSchema": {
-            "type": "object",
-            "required": ["atmosphere_id"],
-            "properties": {
-                "atmosphere_id": {"type": "string", "description": "ID of atmosphere segment to delete"}
             }
         }
     },
@@ -1724,27 +1528,6 @@ class MCPServer:
 
             elif tool_name == "director_export_manifest":
                 res = self.disk.export_manifest(output_path=args.get("output_path"))
-                return json.dumps(res, ensure_ascii=False), False
-
-            elif tool_name == "director_get_atmosphere":
-                t = args.get("time")
-                res = self.disk.get_atmosphere(t)
-                return json.dumps(res, ensure_ascii=False), False
-
-            elif tool_name == "director_update_atmosphere":
-                atm_id = args.get("atmosphere_id")
-                data = args.get("patch") or args.get("updates") or args
-                res = self.disk.update_atmosphere(atm_id, data)
-                return json.dumps(res, ensure_ascii=False), False
-
-            elif tool_name == "director_split_atmosphere":
-                t = args.get("time")
-                res = self.disk.split_atmosphere(split_time=t, fields=args)
-                return json.dumps(res, ensure_ascii=False), False
-
-            elif tool_name == "director_delete_atmosphere":
-                atm_id = args.get("atmosphere_id")
-                res = self.disk.delete_atmosphere(atm_id)
                 return json.dumps(res, ensure_ascii=False), False
 
             elif tool_name == "director_open_project":

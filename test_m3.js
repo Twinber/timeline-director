@@ -500,7 +500,7 @@ assert.ok(htmlContent.includes('id="margin-preroll-val"'), 'index.html must cont
 assert.ok(htmlContent.includes('id="margin-postroll-val"'), 'index.html must contain #margin-postroll-val');
 assert.ok(htmlContent.includes('id="margin-padded-range"'), 'index.html must contain #margin-padded-range');
 assert.ok(!htmlContent.includes('id="select-environment"'), 'Redundant select-environment dropdown must be removed from RunPod tab');
-assert.ok(htmlContent.includes('id="tab-atmosphere"'), 'Dedicated atmosphere tab must be present');
+assert.ok(!htmlContent.includes('id="tab-atmosphere"'), 'Atmosphere tab must be removed');
 
 // 6.4 Reference Images Gallery & Lightbox Modal DOM Hooks
 assert.ok(htmlContent.includes('id="reference-gallery"'), 'index.html must contain #reference-gallery');

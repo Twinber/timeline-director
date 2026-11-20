@@ -237,14 +237,7 @@ console.log('✓ Trimming mechanics (Standard, Rolling Invariance, Ripple Cascad
 // ============================================================================
 console.log('\n--- Suite 4: Multitrack Data Models & Singer Styles ---');
 
-// 4.1 Atmosphere States
-assert.strictEqual(timeline.atmosphere.length, 3, 'Default atmosphere must have 3 lighting states');
-assert.strictEqual(timeline.atmosphere[0].state, 'ESTADO_01_NOCHE_PENUMBRA');
-assert.strictEqual(timeline.atmosphere[0].color_temp, '4200K');
-assert.strictEqual(timeline.atmosphere[1].state, 'ESTADO_02_RUPTURA_DROP');
-assert.strictEqual(timeline.atmosphere[2].state, 'ESTADO_03_ALBA_RESONANCIA');
-
-// 4.2 Canonical Shots Manifest
+// 4.1 Canonical Shots Manifest
 assert.strictEqual(CANONICAL_SHOTS.length, 14, 'Canonical project contains 14 shots');
 assert.strictEqual(CANONICAL_SHOTS[0].id, 1, 'First shot ID is 1');
 assert.strictEqual(CANONICAL_SHOTS[13].id, 14, 'Last shot ID is 14');
@@ -401,94 +394,11 @@ assert.strictEqual(timeline.currentTime, 50.0, 'setPlayhead updates normally whe
 console.log('✓ Player event hooks, bidirectional timeline bridge, input guard, scrub hold, and user seek priority verified.');
 
 // ============================================================================
-// Suite 6: Atmosphere & Lighting Track Editing & Inspector Sync
+// Suite 6: Score Section Tracking & Border Highlighting
 // ============================================================================
-console.log('\n--- Suite 6: Atmosphere & Lighting Track Editing & Inspector Sync ---');
+console.log('\n--- Suite 6: Score Section Tracking & Border Highlighting ---');
 
-// 6.1 Atmosphere Selection & Event Dispatch
-let selectedAtm = null;
-timeline.onAtmosphereSelect((atm) => {
-  selectedAtm = atm;
-});
-
-const initialSelect = timeline.selectAtmosphere('atm_2');
-assert.strictEqual(timeline.activeAtmosphereId, 'atm_2', 'Active atmosphere ID must be atm_2');
-assert.strictEqual(selectedAtm.id, 'atm_2', 'onAtmosphereSelect callback must receive selected atmosphere');
-assert.strictEqual(selectedAtm.state, 'ESTADO_02_RUPTURA_DROP', 'Atmosphere state matches manifest');
-
-// 6.2 Update Atmosphere Fields
-timeline.updateActiveAtmosphere({
-  title: 'Ruptura Drop-D Modificada',
-  color_temp: '7000K / 3000K',
-  prompt: 'Custom lighting prompt test'
-});
-const activeUpdated = timeline.getActiveAtmosphere();
-assert.strictEqual(activeUpdated.title, 'Ruptura Drop-D Modificada', 'Atmosphere title updated');
-assert.strictEqual(activeUpdated.color_temp, '7000K / 3000K', 'Atmosphere color temp updated');
-assert.strictEqual(activeUpdated.prompt, 'Custom lighting prompt test', 'Atmosphere prompt updated');
-
-// 6.3 Rolling Edit Between Atmosphere Segments (Seam Invariance)
-const atmCountBefore = timeline.atmosphere.length;
-const rollRes = timeline.trimAtmosphereRolling('atm_1', 75.0);
-assert.strictEqual(rollRes.success, true, 'Atmosphere rolling edit must succeed');
-assertCloseTo(timeline.atmosphere[0].end_time, 75.0, 0.001, 'Atmosphere 1 end_time updated to 75.0');
-assertCloseTo(timeline.atmosphere[1].start_time, 75.0, 0.001, 'Atmosphere 2 start_time updated to 75.0 (seamless seam)');
-
-// 6.4 Split Atmosphere Segment
-const splitRes = timeline.splitAtmosphereAtTime(120.0);
-assert.strictEqual(splitRes.success, true, 'splitAtmosphereAtTime must succeed');
-assert.strictEqual(timeline.atmosphere.length, atmCountBefore + 1, 'Atmosphere segments incremented by 1');
-const splitSegment = timeline.atmosphere.find(a => a.id === splitRes.newAtmosphere.id);
-assert.ok(splitSegment, 'Newly created atmosphere segment exists in array');
-assertCloseTo(splitSegment.start_time, 120.0, 0.001, 'New segment starts at split boundary');
-
-// 6.5 Delete Atmosphere Segment (Seamless Merge)
-const delRes = timeline.deleteAtmosphere(splitSegment.id);
-assert.strictEqual(delRes.success, true, 'deleteAtmosphere must succeed');
-assert.strictEqual(timeline.atmosphere.length, atmCountBefore, 'Atmosphere segments count restored after merge');
-assert.strictEqual(timeline.atmosphere[0].start_time, 0.0, 'Project atmosphere starts at 0.0s');
-assertCloseTo(timeline.atmosphere[timeline.atmosphere.length - 1].end_time, timeline.totalDuration, 0.01, 'Atmosphere covers total duration seamlessly');
-
-// 6.6 HTML DOM Contract for Atmosphere Inspector
-const htmlContent = fs.readFileSync(path.join(__dirname, 'src/renderer/index.html'), 'utf8');
-assert.ok(htmlContent.includes('id="tab-btn-atmosphere"'), 'HTML contains tab-btn-atmosphere button');
-assert.ok(htmlContent.includes('id="tab-atmosphere"'), 'HTML contains tab-atmosphere panel');
-assert.ok(htmlContent.includes('id="atm-state-input"'), 'HTML contains atm-state-input');
-assert.ok(htmlContent.includes('id="atm-title-input"'), 'HTML contains atm-title-input');
-assert.ok(htmlContent.includes('id="atm-in-display"'), 'HTML contains atm-in-display');
-assert.ok(htmlContent.includes('id="atm-out-display"'), 'HTML contains atm-out-display');
-assert.ok(htmlContent.includes('id="atm-colortemp-select"'), 'HTML contains atm-colortemp-select');
-assert.ok(htmlContent.includes('id="atm-prompt-input"'), 'HTML contains atm-prompt-input');
-assert.ok(htmlContent.includes('id="btn-add-atmosphere"'), 'HTML contains btn-add-atmosphere');
-assert.ok(htmlContent.includes('id="btn-delete-atmosphere"'), 'HTML contains btn-delete-atmosphere');
-
-// 6.7 Dynamic Atmosphere Tracking Under Moving Playhead
-let dynamicAtmDispatched = null;
-timeline.onAtmosphereSelect((atm, source) => {
-  dynamicAtmDispatched = { id: atm.id, source };
-});
-
-// Move playhead into atm_1 range (0.0 .. 61.94s)
-timeline.setPlayhead(15.0);
-assert.strictEqual(timeline.activeAtmosphereId, 'atm_1', 'Playhead at 15s activates atm_1');
-const lookup1 = timeline.getAtmosphereAtTime(15.0);
-assert.strictEqual(lookup1.id, 'atm_1', 'Lookup at 15s returns atm_1');
-
-// Move playhead into atm_2 range (61.94 .. 185.81s)
-timeline.setPlayhead(85.0);
-assert.strictEqual(timeline.activeAtmosphereId, 'atm_2', 'Playhead at 85s automatically activates atm_2');
-assert.strictEqual(dynamicAtmDispatched.id, 'atm_2', 'onAtmosphereSelect fired with atm_2 on playhead movement');
-
-// Move playhead into atm_3 range (185.81 .. 270.52s)
-timeline.setPlayhead(220.0);
-assert.strictEqual(timeline.activeAtmosphereId, 'atm_3', 'Playhead at 220s automatically activates atm_3');
-assert.strictEqual(dynamicAtmDispatched.id, 'atm_3', 'onAtmosphereSelect fired with atm_3 on playhead movement');
-
-// Scrub back to start
-timeline.setPlayhead(5.0);
-assert.strictEqual(timeline.activeAtmosphereId, 'atm_1', 'Scrubbing backwards to 5s restores atm_1');
-
-// 6.8 Score Section Tracking & Border Highlighting Under Pointer / Playhead
+// 6.1 Score Section Tracking & Border Highlighting Under Pointer / Playhead
 const scoreSec0 = timeline.getScoreSectionIndexAtTime(5.0);
 assert.strictEqual(scoreSec0, 0, 'Time 5.0s is in Intro (section index 0)');
 timeline.setPlayhead(5.0);
@@ -516,7 +426,7 @@ const cssContent = fs.readFileSync(path.join(__dirname, 'src/renderer/styles.css
 assert.ok(cssContent.includes('.score-section-block:hover'), 'CSS contains .score-section-block:hover');
 assert.ok(cssContent.includes('.score-section-block.active'), 'CSS contains .score-section-block.active');
 
-console.log('✓ Atmosphere and score track selection, updates, rolling trims, splitting, deletion, DOM controls, and dynamic playhead/pointer tracking verified.');
+console.log('✓ Score track selection, section tracking, DOM controls, and dynamic playhead/pointer tracking verified.');
 
 console.log('\n====================================================');
 console.log('ALL 6 MILESTONE 2 TEST SUITES PASSED PERFECTLY!');

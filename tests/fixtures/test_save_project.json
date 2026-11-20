@@ -40,16 +40,6 @@
     "fps": 30.0,
     "bpm": 110.0
   },
-  "atmosphere": [
-    {
-      "id": "atm_1",
-      "start_time": 0.0,
-      "end_time": 45.0,
-      "state": "ESTADO_01",
-      "color_temp": "5500K",
-      "prompt": "Iluminación natural balanceada."
-    }
-  ],
   "subtitles": [
     {
       "start_time": 15.0,

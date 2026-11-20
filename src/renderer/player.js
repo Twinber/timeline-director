@@ -786,9 +786,6 @@ class DualPlayerEngine {
       currentBar: Math.floor(this.currentTime / ((60.0 / this.bpm) * 4.0)) + 1,
       activeShotId: (this.shots[this.activeShotIndex] ? this.shots[this.activeShotIndex].id : 1),
       shots: JSON.parse(JSON.stringify(this.shots)),
-      atmosphere: (window.timelineEngine && Array.isArray(window.timelineEngine.atmosphere))
-        ? JSON.parse(JSON.stringify(window.timelineEngine.atmosphere))
-        : [],
       cast: (window.castManager && window.castManager.cast)
         ? JSON.parse(JSON.stringify(window.castManager.cast))
         : {},
@@ -5986,13 +5983,6 @@ class DualPlayerEngine {
     const barDuration = (60.0 / this.bpm) * 4.0;
     const currentBar = Math.min(105, Math.floor(this.currentTime / barDuration) + 1);
 
-    const activeAtmosphere = (typeof window !== 'undefined' && window.timelineEngine && typeof window.timelineEngine.getAtmosphereAtTime === 'function')
-      ? window.timelineEngine.getAtmosphereAtTime(this.currentTime)
-      : null;
-    const atmosphere = (typeof window !== 'undefined' && window.timelineEngine && Array.isArray(window.timelineEngine.atmosphere))
-      ? window.timelineEngine.atmosphere
-      : [];
-
     return {
       project_name: this.projectName || "Sin Título",
       projectName: this.projectName || "Sin Título",
@@ -6013,8 +6003,6 @@ class DualPlayerEngine {
       currentBar,
       activeShotId: activeShot ? activeShot.id : null,
       activeShot: activeShot || null,
-      activeAtmosphere: activeAtmosphere || null,
-      atmosphere,
       shots: this.shots,
       cast: (typeof window !== 'undefined' && window.castManager && window.castManager.cast) ? window.castManager.cast : {},
       subtitles: (typeof window !== 'undefined' && window.timelineEngine && Array.isArray(window.timelineEngine.subtitles))

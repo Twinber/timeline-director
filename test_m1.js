@@ -200,7 +200,6 @@ assert(fs.existsSync(canonicalProjPath), `Canonical project must exist at ${cano
 const rawProj = JSON.parse(fs.readFileSync(canonicalProjPath, 'utf8'));
 assert.strictEqual(rawProj.project_name, 'Awaken The Lyre');
 assert.strictEqual(rawProj.shots.length, 14);
-assert.ok(Array.isArray(rawProj.atmosphere) && rawProj.atmosphere.length >= 3);
 assert.ok(rawProj.media && rawProj.media.bpm === 93);
 
 // Mock DOM for DualPlayerEngine testing
@@ -267,9 +266,6 @@ const customProject = {
   bpm: 100.0,
   shots: [
     { id: 1, name: 'P1', title: 'Plano 1', start_time: 0, end_time: 120, duration: 120, has_singing: false }
-  ],
-  atmosphere: [
-    { id: 'atm_1', start_time: 0, end_time: 120, state: 'ESTADO_01', color_temp: '5500K' }
   ],
   media: { duration_seconds: 120.0, fps: 24.0, bpm: 100.0 }
 };

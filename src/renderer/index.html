@@ -197,7 +197,6 @@
         <nav class="inspector-tabs">
           <button id="tab-btn-shot" class="tab-btn active" data-tab="tab-shot">Plano</button>
           <button id="tab-btn-voice" class="tab-btn" data-tab="tab-voice">🎤 Voces</button>
-          <button id="tab-btn-atmosphere" class="tab-btn" data-tab="tab-atmosphere" style="display:none;">Atmósfera</button>
           <button id="tab-btn-runpod" class="tab-btn" data-tab="tab-runpod">RunPod / Latent</button>
           <button id="tab-btn-cast" class="tab-btn" data-tab="tab-cast">Reparto</button>
         </nav>
@@ -322,24 +321,6 @@
             </div>
             
             <button id="btn-request-keyframe" style="display:none;"></button>
-          </div>
-
-          <!-- Hidden Atmosphere Inspector Contract for backward compatibility -->
-          <div id="tab-atmosphere" class="tab-pane" style="display:none;">
-            <input id="atm-state-input" type="hidden" value="ESTADO_01_NOCHE_PENUMBRA">
-            <input id="atm-title-input" type="hidden" value="Noche Penumbra (4200K)">
-            <div id="atm-in-display" style="display:none;">00:00:00:00</div>
-            <div id="atm-out-display" style="display:none;">00:01:01:28</div>
-            <select id="atm-colortemp-select" style="display:none;">
-              <option value="4200K">4200K</option>
-            </select>
-            <input id="atm-colortemp-input" type="hidden" value="4200K">
-            <select id="atm-theme-select" style="display:none;">
-              <option value="atm-noche">Noche Penumbra</option>
-            </select>
-            <textarea id="atm-prompt-input" style="display:none;"></textarea>
-            <button id="btn-add-atmosphere" style="display:none;"></button>
-            <button id="btn-delete-atmosphere" style="display:none;"></button>
           </div>
           
           <!-- Tab 2: RunPod / LatentSync Settings -->

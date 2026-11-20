@@ -136,7 +136,7 @@ function createRpcSession(args = []) {
     assert.strictEqual(listRes.jsonrpc, '2.0');
     const tools = listRes.result.tools;
     assert.ok(Array.isArray(tools), 'tools must be an array');
-    assert.strictEqual(tools.length, 24, 'Must expose exactly 24 MCP tools');
+    assert.strictEqual(tools.length, 20, 'Must expose exactly 20 MCP tools');
 
     const expectedTools = [
       'director_get_state',
@@ -151,10 +151,6 @@ function createRpcSession(args = []) {
       'director_split_voice',
       'director_add_voice',
       'director_export_manifest',
-      'director_get_atmosphere',
-      'director_update_atmosphere',
-      'director_split_atmosphere',
-      'director_delete_atmosphere',
       'director_open_project',
       'director_save_project',
       'director_new_project',
@@ -173,7 +169,7 @@ function createRpcSession(args = []) {
       assert.strictEqual(t.inputSchema.type, 'object', `Tool ${exp} inputSchema must be type object`);
     }
 
-    console.log('✓ Handshake initialize and tools/list returned exactly 24 tools with full schemas.');
+    console.log('✓ Handshake initialize and tools/list returned exactly 20 tools with full schemas.');
 
     // ========================================================================
     // Suite 3: All 10 MCP Tools Execution
@@ -188,8 +184,6 @@ function createRpcSession(args = []) {
     assert.strictEqual(stateJson.media.bpm, 93);
     assert.ok(Array.isArray(stateJson.shots));
     assert.ok(stateJson.shots.length >= 14);
-    assert.ok(Array.isArray(stateJson.atmosphere), 'director_get_state exposes atmosphere track');
-    assert.ok(stateJson.activeAtmosphere !== undefined, 'director_get_state resolves activeAtmosphere');
 
     // Tool 2: director_seek
     const seekRes = await session.call('tools/call', { name: 'director_seek', arguments: { time: 84.0 } });
@@ -230,21 +224,6 @@ function createRpcSession(args = []) {
     assert.strictEqual(updateRes.result.isError, false);
     const updateData = JSON.parse(updateRes.result.content[0].text);
     assert.strictEqual(updateData.shot.title, 'Interludio Armónico Modificado');
-
-    // Tool 4 Parity: atmosphere update via director_update_shot
-    const atmUpdateRes = await session.call('tools/call', {
-      name: 'director_update_shot',
-      arguments: {
-        shot_id: 'atm_1',
-        patch: {
-          color_temp: '4300K',
-          prompt: 'Niebla fría y penumbra con sutil resplandor de mercurio'
-        }
-      }
-    });
-    assert.strictEqual(atmUpdateRes.result.isError, false);
-    const atmUpdateData = JSON.parse(atmUpdateRes.result.content[0].text);
-    assert.strictEqual(atmUpdateData.atmosphere.color_temp, '4300K');
 
     // Tool 5: director_set_shot_image
     const imgRes = await session.call('tools/call', {
@@ -323,55 +302,6 @@ function createRpcSession(args = []) {
     assert.strictEqual(manifestJson.project, 'Awaken The Lyre');
     assert.ok(manifestJson.shots.length >= 14);
     fs.unlinkSync(tempManifest);
-
-    // Tool 11: director_get_atmosphere
-    const getAtmRes = await session.call('tools/call', {
-      name: 'director_get_atmosphere',
-      arguments: { time: 5.0 }
-    });
-    assert.strictEqual(getAtmRes.result.isError, false);
-    const getAtmData = JSON.parse(getAtmRes.result.content[0].text);
-    assert.ok(getAtmData.activeAtmosphere && getAtmData.activeAtmosphere.id === 'atm_1');
-    assert.ok(Array.isArray(getAtmData.atmosphere) && getAtmData.atmosphere.length >= 3);
-
-    // Tool 12: director_update_atmosphere
-    const updAtmRes = await session.call('tools/call', {
-      name: 'director_update_atmosphere',
-      arguments: {
-        atmosphere_id: 'atm_1',
-        title: 'Noche Penumbra (Master Gótico)',
-        prompt: 'Iluminación azul-cian con veladuras de polvo suspendido y sombras afiladas'
-      }
-    });
-    assert.strictEqual(updAtmRes.result.isError, false);
-    const updAtmData = JSON.parse(updAtmRes.result.content[0].text);
-    assert.strictEqual(updAtmData.atmosphere.title, 'Noche Penumbra (Master Gótico)');
-
-    // Tool 13: director_split_atmosphere
-    const splitAtmRes = await session.call('tools/call', {
-      name: 'director_split_atmosphere',
-      arguments: {
-        time: 25.0,
-        state: 'ESTADO_01_SOLO_INICIAL',
-        title: 'Solo de Piano en Foco',
-        color_temp: '3800K',
-        prompt: 'Haz cenital blanco cálido sobre el teclado'
-      }
-    });
-    assert.strictEqual(splitAtmRes.result.isError, false);
-    const splitAtmData = JSON.parse(splitAtmRes.result.content[0].text);
-    const createdAtmId = splitAtmData.newAtmosphere.id;
-    assert.ok(createdAtmId.startsWith('atm_'));
-    assert.strictEqual(splitAtmData.newAtmosphere.title, 'Solo de Piano en Foco');
-
-    // Tool 14: director_delete_atmosphere
-    const delAtmRes = await session.call('tools/call', {
-      name: 'director_delete_atmosphere',
-      arguments: { atmosphere_id: createdAtmId }
-    });
-    assert.strictEqual(delAtmRes.result.isError, false);
-    const delAtmData = JSON.parse(delAtmRes.result.content[0].text);
-    assert.ok(!delAtmData.atmosphere.some(a => a.id === createdAtmId));
 
     // Tool 15: director_save_project
     const tmpSavePath = path.join(projectRoot, 'tests', 'fixtures', 'test_save_project.json');

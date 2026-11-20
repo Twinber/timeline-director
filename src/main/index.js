@@ -479,16 +479,6 @@ function setupIPC() {
         fps: 30.0,
         bpm: 120.0
       },
-      atmosphere: [
-        {
-          id: "atm_1",
-          start_time: 0.0,
-          end_time: 60.0,
-          state: "ESTADO_01",
-          color_temp: "5500K",
-          prompt: "Iluminación natural balanceada."
-        }
-      ],
       subtitles: []
     };
   }
