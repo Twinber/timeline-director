@@ -49,12 +49,102 @@
   class CastManager {
     /**
      * @param {object|null} initialCast Custom cast dictionary or null for empty cast.
+     * @param {object|null} initialLibrary Optional shared library dictionary.
      */
-    constructor(initialCast = null) {
+    constructor(initialCast = null, initialLibrary = null) {
       this.cast = {};
+      this.library = {};
       if (initialCast && typeof initialCast === 'object') {
         this.loadCast(initialCast);
       }
+      if (initialLibrary && typeof initialLibrary === 'object') {
+        this.loadLibrary(initialLibrary);
+      }
+    }
+
+    /**
+     * Loads the shared character library.
+     * @param {object} libraryData
+     */
+    loadLibrary(libraryData = {}) {
+      this.library = {};
+      if (!libraryData || typeof libraryData !== 'object') return;
+      Object.entries(libraryData).forEach(([name, data]) => {
+        if (!data || typeof data !== 'object') return;
+        this.library[name] = {
+          id: (data.id || name).toLowerCase(),
+          name: data.name || name,
+          role: data.role || 'Personaje',
+          tag: data.tag || 'REPARTO',
+          color: normalizeHexColor(data.color),
+          is_singer: Boolean(data.is_singer),
+          character_sheet: data.character_sheet || '',
+          native_sheet: data.native_sheet || '',
+          avatar: data.avatar || ''
+        };
+      });
+    }
+
+    /**
+     * Returns the shared library dictionary.
+     * @returns {object}
+     */
+    getLibrary() {
+      return { ...this.library };
+    }
+
+    /**
+     * Returns an array of library characters.
+     * @returns {Array<object>}
+     */
+    getLibraryList() {
+      return Object.values(this.library);
+    }
+
+    /**
+     * Retrieves a character from the shared library by name (case-insensitive).
+     * @param {string} name
+     * @returns {object|null}
+     */
+    getLibraryCharacter(name) {
+      if (!name || typeof name !== 'string') return null;
+      const lower = name.trim().toLowerCase();
+      const matchKey = Object.keys(this.library).find(k => k.toLowerCase() === lower);
+      return matchKey ? this.library[matchKey] : null;
+    }
+
+    /**
+     * Saves or updates a character in the shared library.
+     * @param {object} charData
+     * @returns {object|null}
+     */
+    saveToLibrary(charData) {
+      if (!charData || !charData.name) return null;
+      const name = charData.name.trim();
+      const entry = {
+        id: (charData.id || name).toLowerCase(),
+        name: name,
+        role: charData.role || 'Personaje',
+        tag: charData.tag || 'REPARTO',
+        color: normalizeHexColor(charData.color),
+        is_singer: Boolean(charData.is_singer),
+        character_sheet: charData.character_sheet || '',
+        native_sheet: charData.native_sheet || '',
+        avatar: charData.avatar || ''
+      };
+      this.library[name] = entry;
+      return entry;
+    }
+
+    /**
+     * Imports a character from the shared library into the active project cast.
+     * @param {string} name
+     * @returns {object|null}
+     */
+    importFromLibrary(name) {
+      const char = this.getLibraryCharacter(name);
+      if (!char) return null;
+      return this.addCharacter(char.name, { ...char });
     }
 
     /**

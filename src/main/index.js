@@ -580,6 +580,66 @@ function setupIPC() {
     return { data: createProjectTemplate() };
   });
 
+  // Shared Cast Assets Library
+  const CAST_LIBRARY_PATH = path.join(
+    app && app.getPath ? app.getPath('userData') : path.join(process.env.HOME || '/home/twinber', '.config', 'timeline-director'),
+    'cast_library.json'
+  );
+
+  function loadCastLibrary() {
+    try {
+      if (fs.existsSync(CAST_LIBRARY_PATH)) {
+        return JSON.parse(fs.readFileSync(CAST_LIBRARY_PATH, 'utf8'));
+      }
+    } catch (err) {
+      console.warn('[CastLibrary] Error reading user cast library:', err.message);
+    }
+    const seedPath = path.join(__dirname, '..', '..', 'cast_library.json');
+    try {
+      if (fs.existsSync(seedPath)) {
+        const seedCast = JSON.parse(fs.readFileSync(seedPath, 'utf8'));
+        saveCastLibrary(seedCast);
+        return seedCast;
+      }
+    } catch (e) {}
+    return {};
+  }
+
+  function saveCastLibrary(library) {
+    try {
+      const dir = path.dirname(CAST_LIBRARY_PATH);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(CAST_LIBRARY_PATH, JSON.stringify(library, null, 2), 'utf8');
+      return true;
+    } catch (err) {
+      console.error('[CastLibrary] Error saving cast library:', err.message);
+      return false;
+    }
+  }
+
+  ipcMain.handle('cast:getLibrary', async () => {
+    return loadCastLibrary();
+  });
+
+  ipcMain.handle('cast:saveToLibrary', async (_event, charData) => {
+    if (!charData || !charData.name) return false;
+    const lib = loadCastLibrary();
+    lib[charData.name] = { ...charData };
+    saveCastLibrary(lib);
+    return true;
+  });
+
+  ipcMain.handle('cast:removeFromLibrary', async (_event, charName) => {
+    if (!charName) return false;
+    const lib = loadCastLibrary();
+    if (lib[charName]) {
+      delete lib[charName];
+      saveCastLibrary(lib);
+      return true;
+    }
+    return false;
+  });
+
   ipcMain.handle('dialog:openImage', async (_event, options = {}) => {
     if (!mainWindow) return { canceled: true };
     const initialDir = (options && options.defaultPath) || DEFAULT_PROJECTS_DIR;

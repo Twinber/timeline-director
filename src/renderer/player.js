@@ -499,6 +499,13 @@ class DualPlayerEngine {
     if (window.CastManager && !window.castManager) {
       window.castManager = new window.CastManager();
     }
+    if (window.castManager && window.electronAPI && typeof window.electronAPI.getCastLibrary === 'function') {
+      window.electronAPI.getCastLibrary().then(lib => {
+        if (lib && window.castManager) {
+          window.castManager.loadLibrary(lib);
+        }
+      }).catch(err => console.warn('Could not load cast library:', err));
+    }
     if (window.SubtitleEditor && !window.subtitleEditor) {
       window.subtitleEditor = new window.SubtitleEditor();
     }
@@ -3558,6 +3565,20 @@ class DualPlayerEngine {
       });
     }
 
+    // Modal Navigation Tabs
+    const tabBtnLib = document.getElementById('tab-btn-char-library');
+    if (tabBtnLib) {
+      tabBtnLib.addEventListener('click', () => this.switchCharacterModalTab('library'));
+    }
+    const tabBtnCustom = document.getElementById('tab-btn-char-custom');
+    if (tabBtnCustom) {
+      tabBtnCustom.addEventListener('click', () => this.switchCharacterModalTab('custom'));
+    }
+    const btnSwitchCustom = document.getElementById('btn-switch-to-custom-char');
+    if (btnSwitchCustom) {
+      btnSwitchCustom.addEventListener('click', () => this.switchCharacterModalTab('custom'));
+    }
+
     // Modal Close buttons
     const btnClose = document.getElementById('btn-close-char-modal');
     if (btnClose) {
@@ -3702,11 +3723,173 @@ class DualPlayerEngine {
     }
   }
 
+  switchCharacterModalTab(tabName) {
+    if (typeof document === 'undefined') return;
+    this.currentActiveCharModalTab = tabName;
+
+    const btnLib = document.getElementById('tab-btn-char-library');
+    const btnCustom = document.getElementById('tab-btn-char-custom');
+    const paneLib = document.getElementById('char-pane-library');
+    const paneCustom = document.getElementById('char-pane-custom');
+    const btnSwitchCustom = document.getElementById('btn-switch-to-custom-char');
+    const btnSave = document.getElementById('btn-save-char');
+
+    if (tabName === 'library') {
+      if (btnLib) btnLib.classList.add('active');
+      if (btnCustom) btnCustom.classList.remove('active');
+      if (paneLib) paneLib.classList.add('active');
+      if (paneCustom) paneCustom.classList.remove('active');
+      if (btnSwitchCustom) btnSwitchCustom.style.display = 'inline-block';
+      if (btnSave) btnSave.style.display = 'none';
+      this.renderCharacterLibraryGrid();
+    } else {
+      if (btnLib) btnLib.classList.remove('active');
+      if (btnCustom) btnCustom.classList.add('active');
+      if (paneLib) paneLib.classList.remove('active');
+      if (paneCustom) paneCustom.classList.add('active');
+      if (btnSwitchCustom) btnSwitchCustom.style.display = 'none';
+      if (btnSave) btnSave.style.display = 'inline-block';
+      const nameInput = document.getElementById('char-name-input');
+      if (nameInput) nameInput.focus();
+    }
+  }
+
+  renderCharacterLibraryGrid() {
+    if (typeof document === 'undefined') return;
+    const grid = document.getElementById('char-library-grid');
+    if (!grid) return;
+
+    grid.innerHTML = '';
+
+    const library = (window.castManager && typeof window.castManager.getLibrary === 'function')
+      ? window.castManager.getLibrary()
+      : {};
+
+    const libChars = Object.values(library || {});
+
+    if (libChars.length === 0) {
+      grid.innerHTML = `
+        <div class="char-library-empty">
+          <div style="font-size: 28px; margin-bottom: 8px;">🎭</div>
+          <div style="font-weight: 600; color: var(--text-primary); margin-bottom: 4px;">Galería compartida vacía</div>
+          <div style="font-size: 12px; color: var(--text-muted); max-width: 320px; line-height: 1.4;">
+            No hay personajes guardados aún. Cambia a la pestaña <strong>"✨ Definir Personaje"</strong> para crear el primero y guardarlo en la biblioteca global.
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    for (const char of libChars) {
+      const card = document.createElement('div');
+      card.className = 'char-lib-card';
+      const color = char.color || '#00f0ff';
+      card.style.borderLeft = `3px solid ${color}`;
+
+      // Header row with avatar and basic info
+      const cardHeader = document.createElement('div');
+      cardHeader.className = 'char-lib-header';
+
+      // Avatar thumb
+      const avatarWrap = document.createElement('div');
+      avatarWrap.className = 'char-lib-avatar-thumb';
+      avatarWrap.style.borderColor = color;
+
+      const avatarPath = char.avatar || char.character_sheet || '';
+      if (avatarPath) {
+        const img = document.createElement('img');
+        img.className = 'char-lib-avatar-img';
+        img.src = toMedia(avatarPath);
+        img.alt = char.name;
+        avatarWrap.appendChild(img);
+        avatarWrap.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.openImagePreviewModal(avatarPath, `Avatar: ${char.name}`);
+        });
+      } else {
+        const fb = document.createElement('span');
+        fb.className = 'char-avatar-fallback';
+        fb.textContent = (char.name || 'P')[0].toUpperCase();
+        fb.style.color = color;
+        avatarWrap.appendChild(fb);
+      }
+      cardHeader.appendChild(avatarWrap);
+
+      // Info
+      const infoWrap = document.createElement('div');
+      infoWrap.className = 'char-lib-info';
+
+      const nameRow = document.createElement('div');
+      nameRow.className = 'char-lib-name-row';
+
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'char-lib-name';
+      nameSpan.textContent = char.name;
+      nameRow.appendChild(nameSpan);
+
+      const tagSpan = document.createElement('span');
+      tagSpan.className = 'cast-tag';
+      tagSpan.textContent = char.tag || 'REPARTO';
+      tagSpan.style.color = color;
+      tagSpan.style.background = `${color}22`;
+      nameRow.appendChild(tagSpan);
+      infoWrap.appendChild(nameRow);
+
+      const roleSpan = document.createElement('div');
+      roleSpan.className = 'char-lib-role';
+      roleSpan.textContent = char.role || 'Personaje del proyecto';
+      infoWrap.appendChild(roleSpan);
+
+      cardHeader.appendChild(infoWrap);
+      card.appendChild(cardHeader);
+
+      // Footer action
+      const cardFooter = document.createElement('div');
+      cardFooter.className = 'char-lib-footer';
+
+      const inProject = window.castManager && window.castManager.hasCharacter(char.name);
+
+      if (inProject) {
+        const badge = document.createElement('span');
+        badge.className = 'char-already-added-badge';
+        badge.innerHTML = '✓ En el proyecto';
+        cardFooter.appendChild(badge);
+      } else {
+        const btnImport = document.createElement('button');
+        btnImport.type = 'button';
+        btnImport.className = 'btn-primary btn-char-import';
+        btnImport.innerHTML = '+ Añadir al Proyecto';
+        btnImport.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (window.castManager && typeof window.castManager.importFromLibrary === 'function') {
+            window.castManager.importFromLibrary(char.name);
+            this.setDirty(true);
+            this.renderCastInspector();
+            if (window.timelineEngine && typeof window.timelineEngine.renderTrackSubtitles === 'function') {
+              window.timelineEngine.renderTrackSubtitles();
+            }
+            this.refreshVoiceInspector();
+            if (this.currentShot) {
+              this.renderReferenceImages(this.currentShot);
+            }
+            this.broadcastState();
+            this.renderCharacterLibraryGrid();
+          }
+        });
+        cardFooter.appendChild(btnImport);
+      }
+
+      card.appendChild(cardFooter);
+      grid.appendChild(card);
+    }
+  }
+
   openCharacterModal(charName = null) {
     if (typeof document === 'undefined') return;
     const modal = document.getElementById('character-modal');
     if (!modal) return;
 
+    const nav = document.getElementById('char-modal-nav');
     const titleElem = document.getElementById('character-modal-title');
     const origIdInput = document.getElementById('char-orig-id');
     const nameInput = document.getElementById('char-name-input');
@@ -3716,6 +3899,7 @@ class DualPlayerEngine {
     const sheetInput = document.getElementById('char-sheet-input');
     const avatarInput = document.getElementById('char-avatar-input');
     const singerInput = document.getElementById('char-singer-input');
+    const saveToLibInput = document.getElementById('char-save-to-library-input');
 
     const sheetImg = document.getElementById('char-sheet-preview-img');
     const sheetPh = document.getElementById('char-sheet-placeholder');
@@ -3725,6 +3909,7 @@ class DualPlayerEngine {
     const char = (charName && window.castManager) ? window.castManager.getCharacter(charName) : null;
 
     if (char) {
+      if (nav) nav.style.display = 'none';
       if (titleElem) titleElem.textContent = `Editar Personaje: ${char.name}`;
       if (origIdInput) origIdInput.value = char.name;
       if (nameInput) nameInput.value = char.name || '';
@@ -3734,8 +3919,11 @@ class DualPlayerEngine {
       if (sheetInput) sheetInput.value = char.character_sheet || '';
       if (avatarInput) avatarInput.value = char.avatar || char.native_sheet || '';
       if (singerInput) singerInput.checked = Boolean(char.is_singer);
+      if (saveToLibInput) saveToLibInput.checked = true;
+      this.switchCharacterModalTab('custom');
     } else {
-      if (titleElem) titleElem.textContent = 'Añadir Nuevo Personaje';
+      if (nav) nav.style.display = 'flex';
+      if (titleElem) titleElem.textContent = 'Gestión de Personajes (Reparto)';
       if (origIdInput) origIdInput.value = '';
       if (nameInput) nameInput.value = '';
       if (tagInput) tagInput.value = '';
@@ -3744,13 +3932,25 @@ class DualPlayerEngine {
       if (sheetInput) sheetInput.value = '';
       if (avatarInput) avatarInput.value = '';
       if (singerInput) singerInput.checked = true; // Default new character to singer
+      if (saveToLibInput) saveToLibInput.checked = true;
+
+      // Always reload latest shared library from disk if available
+      if (window.electronAPI && typeof window.electronAPI.getCastLibrary === 'function' && window.castManager) {
+        window.electronAPI.getCastLibrary().then(lib => {
+          if (lib && window.castManager) {
+            window.castManager.loadLibrary(lib);
+            this.renderCharacterLibraryGrid();
+          }
+        }).catch(() => {});
+      }
+
+      this.switchCharacterModalTab('library');
     }
 
     this.updateModalAssetPreview(sheetInput ? sheetInput.value : '', sheetImg, sheetPh);
     this.updateModalAssetPreview(avatarInput ? avatarInput.value : '', avatarImg, avatarPh);
 
     modal.style.display = 'flex';
-    if (nameInput) nameInput.focus();
   }
 
   closeCharacterModal() {
@@ -3790,6 +3990,17 @@ class DualPlayerEngine {
       window.castManager.updateCharacter(origId, charData);
     } else {
       window.castManager.addCharacter(name, charData);
+    }
+
+    // Save to global shared library if checkbox is checked
+    const saveToLib = document.getElementById('char-save-to-library-input');
+    if (saveToLib && saveToLib.checked) {
+      if (typeof window.castManager.saveToLibrary === 'function') {
+        window.castManager.saveToLibrary(charData);
+      }
+      if (window.electronAPI && typeof window.electronAPI.saveToCastLibrary === 'function') {
+        window.electronAPI.saveToCastLibrary(charData).catch(err => console.warn('Could not persist to cast library:', err));
+      }
     }
 
     this.closeCharacterModal();

@@ -93,6 +93,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getKeyframeQueue: () => ipcRenderer.invoke('queue:getKeyframeQueue'),
 
   /**
+   * Shared Cast Assets Library APIs
+   */
+  getCastLibrary: () => ipcRenderer.invoke('cast:getLibrary'),
+  saveToCastLibrary: (charData) => ipcRenderer.invoke('cast:saveToLibrary', charData),
+  removeFromCastLibrary: (charName) => ipcRenderer.invoke('cast:removeFromLibrary', charName),
+
+  /**
    * Video Preview Versions & Local Generator APIs (FFmpeg without RunPod)
    */
   listPreviewVersions: (options) => ipcRenderer.invoke('preview:listVersions', options),

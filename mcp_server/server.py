@@ -1059,14 +1059,45 @@ class ProjectStateManager:
         self.state = new_state
         return self.state
 
-    def get_cast(self):
+    def _get_cast_library(self):
+        lib_path = os.path.expanduser("~/.config/timeline-director/cast_library.json")
+        try:
+            if os.path.exists(lib_path):
+                with open(lib_path, "r", encoding="utf-8") as f:
+                    return json.load(f)
+        except Exception:
+            pass
+        repo_seed = os.path.join(os.path.dirname(__file__), "..", "cast_library.json")
+        try:
+            if os.path.exists(repo_seed):
+                with open(repo_seed, "r", encoding="utf-8") as f:
+                    return json.load(f)
+        except Exception:
+            pass
+        return {}
+
+    def _save_to_cast_library(self, char_obj):
+        lib_path = os.path.expanduser("~/.config/timeline-director/cast_library.json")
+        try:
+            lib = self._get_cast_library()
+            lib[char_obj["name"]] = char_obj
+            os.makedirs(os.path.dirname(lib_path), exist_ok=True)
+            with open(lib_path, "w", encoding="utf-8") as f:
+                json.dump(lib, f, indent=2, ensure_ascii=False)
+        except Exception:
+            pass
+
+    def get_cast(self, include_library=False):
         cast = self.state.get("cast", {})
         if not isinstance(cast, dict):
             cast = {}
-        return {
+        res = {
             "cast": cast,
             "list": [{"name": k, **v} if isinstance(v, dict) else {"name": k} for k, v in cast.items()]
         }
+        if include_library:
+            res["library"] = self._get_cast_library()
+        return res
 
     def add_character(self, name, role=None, tag=None, color=None, character_sheet=None, avatar=None):
         if not name:
@@ -1074,17 +1105,20 @@ class ProjectStateManager:
         if "cast" not in self.state or not isinstance(self.state["cast"], dict):
             self.state["cast"] = {}
 
+        lib_entry = self._get_cast_library().get(name, {})
+
         char_obj = {
             "id": name.lower(),
             "name": name,
-            "role": role or "Personaje",
-            "tag": tag or "REPARTO",
-            "color": color or "#00f0ff",
-            "character_sheet": character_sheet or "",
-            "avatar": avatar or ""
+            "role": role or lib_entry.get("role") or "Personaje",
+            "tag": tag or lib_entry.get("tag") or "REPARTO",
+            "color": color or lib_entry.get("color") or "#00f0ff",
+            "character_sheet": character_sheet or lib_entry.get("character_sheet") or "",
+            "avatar": avatar or lib_entry.get("avatar") or ""
         }
         self.state["cast"][name] = char_obj
         self._atomic_save()
+        self._save_to_cast_library(char_obj)
         return {"status": "ok", "character": char_obj, "cast": self.state["cast"]}
 
     def update_character(self, name, **kwargs):
@@ -1100,6 +1134,7 @@ class ProjectStateManager:
             del self.state["cast"][name]
             self.state["cast"][new_n] = char
         self._atomic_save()
+        self._save_to_cast_library(char)
         return {"status": "ok", "character": char, "cast": self.state["cast"]}
 
     def delete_character(self, name):

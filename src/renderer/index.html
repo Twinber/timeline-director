@@ -508,97 +508,131 @@
   <div id="character-modal" class="image-modal-backdrop" style="display: none;">
     <div class="character-modal-dialog">
       <div class="image-modal-header">
-        <span id="character-modal-title" class="modal-title">Editar Personaje</span>
+        <span id="character-modal-title" class="modal-title">Gestión de Personajes</span>
         <button type="button" id="btn-close-char-modal" class="btn-modal-close" title="Cerrar (Esc)">×</button>
       </div>
-      <div class="character-modal-body">
-        <input type="hidden" id="char-orig-id" value="">
-        
-        <div class="form-row">
-          <div class="form-group half">
-            <label for="char-name-input">Nombre del Personaje</label>
-            <input type="text" id="char-name-input" class="input-dark" placeholder="Ej: Vega, Nova...">
-          </div>
-          <div class="form-group half">
-            <label for="char-tag-input">Etiqueta / Tag (Badge)</label>
-            <input type="text" id="char-tag-input" class="input-dark" placeholder="Ej: SOPRANO, CONTRALTO, CREADOR...">
-          </div>
-        </div>
 
-        <div class="form-row">
-          <div class="form-group half">
-            <label for="char-role-input">Rol / Función Escénica</label>
-            <input type="text" id="char-role-input" class="input-dark" placeholder="Ej: Voz lírica etérea · Armónicos celestiales">
+      <!-- Character Modal Navigation Tabs -->
+      <nav id="char-modal-nav" class="char-modal-nav">
+        <button type="button" id="tab-btn-char-library" class="char-nav-btn active" data-tab="char-pane-library">
+          <span>📚</span> Galería Compartida
+        </button>
+        <button type="button" id="tab-btn-char-custom" class="char-nav-btn" data-tab="char-pane-custom">
+          <span>✨</span> Definir Personaje
+        </button>
+      </nav>
+
+      <!-- Pane 1: Shared Character Library -->
+      <div id="char-pane-library" class="char-modal-pane active">
+        <div class="char-library-intro">
+          <span class="char-library-intro-title">Biblioteca de Personajes Compartidos</span>
+          <span class="char-library-intro-desc">Personajes creados previamente en tus proyectos. Añádelos a este proyecto con un solo clic:</span>
+        </div>
+        <div id="char-library-grid" class="char-library-grid">
+          <!-- Populated dynamically with library cards -->
+        </div>
+      </div>
+
+      <!-- Pane 2: Custom / Edit Character Form -->
+      <div id="char-pane-custom" class="char-modal-pane">
+        <div class="character-modal-body">
+          <input type="hidden" id="char-orig-id" value="">
+          
+          <div class="form-row">
+            <div class="form-group half">
+              <label for="char-name-input">Nombre del Personaje</label>
+              <input type="text" id="char-name-input" class="input-dark" placeholder="Ej: Vega, Nova...">
+            </div>
+            <div class="form-group half">
+              <label for="char-tag-input">Etiqueta / Tag (Badge)</label>
+              <input type="text" id="char-tag-input" class="input-dark" placeholder="Ej: SOPRANO, CONTRALTO, CREADOR...">
+            </div>
           </div>
-          <div class="form-group half">
-            <label>Color Identificativo</label>
-            <div class="char-color-picker-group">
-              <input type="color" id="char-color-input" class="color-picker-native" value="#00f0ff">
-              <div class="char-color-presets">
-                <button type="button" class="btn-color-preset" data-color="#00f0ff" style="background:#00f0ff;" title="Cian"></button>
-                <button type="button" class="btn-color-preset" data-color="#fc84c0" style="background:#fc84c0;" title="Magenta"></button>
-                <button type="button" class="btn-color-preset" data-color="#ffd700" style="background:#ffd700;" title="Dorado"></button>
-                <button type="button" class="btn-color-preset" data-color="#a855f7" style="background:#a855f7;" title="Púrpura"></button>
-                <button type="button" class="btn-color-preset" data-color="#10b981" style="background:#10b981;" title="Esmeralda"></button>
-                <button type="button" class="btn-color-preset" data-color="#f59e0b" style="background:#f59e0b;" title="Ámbar"></button>
-                <button type="button" class="btn-color-preset" data-color="#ef4444" style="background:#ef4444;" title="Carmesí"></button>
+
+          <div class="form-row">
+            <div class="form-group half">
+              <label for="char-role-input">Rol / Función Escénica</label>
+              <input type="text" id="char-role-input" class="input-dark" placeholder="Ej: Voz lírica etérea · Armónicos celestiales">
+            </div>
+            <div class="form-group half">
+              <label>Color Identificativo</label>
+              <div class="char-color-picker-group">
+                <input type="color" id="char-color-input" class="color-picker-native" value="#00f0ff">
+                <div class="char-color-presets">
+                  <button type="button" class="btn-color-preset" data-color="#00f0ff" style="background:#00f0ff;" title="Cian"></button>
+                  <button type="button" class="btn-color-preset" data-color="#fc84c0" style="background:#fc84c0;" title="Magenta"></button>
+                  <button type="button" class="btn-color-preset" data-color="#ffd700" style="background:#ffd700;" title="Dorado"></button>
+                  <button type="button" class="btn-color-preset" data-color="#a855f7" style="background:#a855f7;" title="Púrpura"></button>
+                  <button type="button" class="btn-color-preset" data-color="#10b981" style="background:#10b981;" title="Esmeralda"></button>
+                  <button type="button" class="btn-color-preset" data-color="#f59e0b" style="background:#f59e0b;" title="Ámbar"></button>
+                  <button type="button" class="btn-color-preset" data-color="#ef4444" style="background:#ef4444;" title="Carmesí"></button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <!-- Singer Checkbox -->
-        <div class="form-group" style="margin: 10px 0; padding: 8px 12px; background: rgba(0, 240, 255, 0.05); border: 1px dashed rgba(0, 240, 255, 0.25); border-radius: 6px;">
-          <label class="checkbox-label" style="display: flex; align-items: center; gap: 10px; color: #ffffff; cursor: pointer; user-select: none;">
-            <input type="checkbox" id="char-singer-input" style="accent-color: var(--accent-cyan); width: 17px; height: 17px; cursor: pointer;">
-            <span>🎤 <strong>Pista de voz</strong> (genera carril en la pista de voces)</span>
-          </label>
-        </div>
+          <!-- Singer Checkbox -->
+          <div class="form-group" style="margin: 10px 0; padding: 8px 12px; background: rgba(0, 240, 255, 0.05); border: 1px dashed rgba(0, 240, 255, 0.25); border-radius: 6px;">
+            <label class="checkbox-label" style="display: flex; align-items: center; gap: 10px; color: #ffffff; cursor: pointer; user-select: none;">
+              <input type="checkbox" id="char-singer-input" style="accent-color: var(--accent-cyan); width: 17px; height: 17px; cursor: pointer;">
+              <span>🎤 <strong>Pista de voz</strong> (genera carril en la pista de voces)</span>
+            </label>
+          </div>
 
-        <!-- Character Sheet Asset Row -->
-        <div class="form-group char-asset-group">
-          <label>Hoja de Personaje (Character Sheet / Model Sheet)</label>
-          <div class="char-asset-row">
-            <div class="char-preview-thumb-box" id="char-sheet-preview-box" title="Clic para ampliar en lightbox">
-              <img id="char-sheet-preview-img" class="char-thumb-img" style="display:none;" alt="Sheet">
-              <div id="char-sheet-placeholder" class="char-thumb-empty">Sin Hoja</div>
-            </div>
-            <div class="char-asset-controls">
-              <input type="text" id="char-sheet-input" class="input-dark" placeholder="Ruta o nombre de archivo de la hoja...">
-              <div class="char-btn-actions">
-                <button type="button" id="btn-browse-sheet" class="btn-subtle">
-                  <span>📂</span> Seleccionar Archivo...
-                </button>
-                <button type="button" id="btn-clear-sheet" class="btn-subtle" title="Quitar asignación">✕ Quitar</button>
+          <!-- Character Sheet Asset Row -->
+          <div class="form-group char-asset-group">
+            <label>Hoja de Personaje (Character Sheet / Model Sheet)</label>
+            <div class="char-asset-row">
+              <div class="char-preview-thumb-box" id="char-sheet-preview-box" title="Clic para ampliar en lightbox">
+                <img id="char-sheet-preview-img" class="char-thumb-img" style="display:none;" alt="Sheet">
+                <div id="char-sheet-placeholder" class="char-thumb-empty">Sin Hoja</div>
+              </div>
+              <div class="char-asset-controls">
+                <input type="text" id="char-sheet-input" class="input-dark" placeholder="Ruta o nombre de archivo de la hoja...">
+                <div class="char-btn-actions">
+                  <button type="button" id="btn-browse-sheet" class="btn-subtle">
+                    <span>📂</span> Seleccionar Archivo...
+                  </button>
+                  <button type="button" id="btn-clear-sheet" class="btn-subtle" title="Quitar asignación">✕ Quitar</button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <!-- Avatar Asset Row -->
-        <div class="form-group char-asset-group">
-          <label>Imagen Asociada / Retrato / Avatar</label>
-          <div class="char-asset-row">
-            <div class="char-preview-thumb-box" id="char-avatar-preview-box" title="Clic para ampliar en lightbox">
-              <img id="char-avatar-preview-img" class="char-thumb-img" style="display:none;" alt="Avatar">
-              <div id="char-avatar-placeholder" class="char-thumb-empty">Sin Avatar</div>
-            </div>
-            <div class="char-asset-controls">
-              <input type="text" id="char-avatar-input" class="input-dark" placeholder="Ruta o nombre de archivo del avatar...">
-              <div class="char-btn-actions">
-                <button type="button" id="btn-browse-avatar" class="btn-subtle">
-                  <span>📂</span> Seleccionar Archivo...
-                </button>
-                <button type="button" id="btn-clear-avatar" class="btn-subtle" title="Quitar asignación">✕ Quitar</button>
+          <!-- Avatar Asset Row -->
+          <div class="form-group char-asset-group">
+            <label>Imagen Asociada / Retrato / Avatar</label>
+            <div class="char-asset-row">
+              <div class="char-preview-thumb-box" id="char-avatar-preview-box" title="Clic para ampliar en lightbox">
+                <img id="char-avatar-preview-img" class="char-thumb-img" style="display:none;" alt="Avatar">
+                <div id="char-avatar-placeholder" class="char-thumb-empty">Sin Avatar</div>
+              </div>
+              <div class="char-asset-controls">
+                <input type="text" id="char-avatar-input" class="input-dark" placeholder="Ruta o nombre de archivo del avatar...">
+                <div class="char-btn-actions">
+                  <button type="button" id="btn-browse-avatar" class="btn-subtle">
+                    <span>📂</span> Seleccionar Archivo...
+                  </button>
+                  <button type="button" id="btn-clear-avatar" class="btn-subtle" title="Quitar asignación">✕ Quitar</button>
+                </div>
               </div>
             </div>
+          </div>
+
+          <!-- Save to Library Option -->
+          <div class="form-group" style="margin-top: 10px;">
+            <label class="checkbox-label" style="display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 11px; cursor: pointer;">
+              <input type="checkbox" id="char-save-to-library-input" checked style="accent-color: var(--accent-purple); width: 15px; height: 15px;">
+              <span>💾 <strong>Guardar también en la Galería Global</strong> (disponible para todos los proyectos)</span>
+            </label>
           </div>
         </div>
       </div>
 
       <div class="character-modal-footer">
         <button type="button" id="btn-cancel-char-modal" class="btn-subtle">Cancelar</button>
-        <button type="button" id="btn-save-char" class="btn-cta-purple">💾 Guardar Personaje</button>
+        <button type="button" id="btn-switch-to-custom-char" class="btn-primary" style="display:inline-block;">✨ Crear Nuevo Personaje</button>
+        <button type="button" id="btn-save-char" class="btn-cta-purple" style="display:none;">💾 Guardar Personaje</button>
       </div>
     </div>
   </div>

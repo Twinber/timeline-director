@@ -176,7 +176,56 @@ assert.strictEqual(kaelRef.tag, 'SOLISTA');
 castManager.removeCharacter('Kael');
 assert.strictEqual(castManager.hasCharacter('Kael'), false);
 
-console.log('✓ Project Cast Manager methods, characters, validation, tags, character sheets, and voice stems verified.');
+// 1.10 Shared Cast Library (Cross-project persistent character repository)
+const freshProjectCast = new CastManager(); // Empty project
+assert.strictEqual(freshProjectCast.getCast().length, 0, 'New project has 0 characters');
+
+freshProjectCast.loadLibrary({
+  Nova: {
+    id: 'nova',
+    name: 'Nova',
+    role: 'Soprano lírica cibernética',
+    tag: 'SOPRANO',
+    color: '#00f0ff',
+    character_sheet: 'Nova_Character_Sheet_Native_Gemini.png',
+    avatar: 'nova_avatar_canonico.png',
+    is_singer: true
+  },
+  Vega: {
+    id: 'vega',
+    name: 'Vega',
+    role: 'Contralto profunda de metal sinfónico',
+    tag: 'CONTRALTO',
+    color: '#fc84c0',
+    character_sheet: 'Vega_Character_Sheet_Native_Gemini.png',
+    avatar: 'vega_avatar_canonico.png',
+    is_singer: true
+  }
+});
+
+const lib = freshProjectCast.getLibrary();
+assert.ok(lib.Nova, 'Library must contain Nova');
+assert.ok(lib.Vega, 'Library must contain Vega');
+assert.strictEqual(freshProjectCast.getLibraryCharacter('nova').name, 'Nova');
+assert.strictEqual(freshProjectCast.getCast().length, 0, 'Loading library must not automatically populate project cast until imported');
+
+// Import Nova into fresh project
+const importedNova = freshProjectCast.importFromLibrary('Nova');
+assert.strictEqual(importedNova.name, 'Nova');
+assert.strictEqual(freshProjectCast.hasCharacter('Nova'), true, 'Nova must now exist in project cast');
+assert.strictEqual(freshProjectCast.hasCharacter('Vega'), false, 'Vega was not imported yet');
+
+// Save a new character to library
+freshProjectCast.saveToLibrary({
+  name: 'Orion',
+  role: 'Sintetizador Cósmico',
+  tag: 'SYNTH',
+  color: '#38bdf8'
+});
+assert.ok(freshProjectCast.getLibraryCharacter('orion'), 'Orion must now be in shared library');
+assert.strictEqual(freshProjectCast.getLibraryCharacter('orion').color, '#38bdf8');
+
+console.log('✓ Project Cast Manager methods, characters, validation, tags, character sheets, and shared cast library verified.');
 
 // ============================================================================
 // Suite 2: ASS Subtitle Editor (`src/renderer/subtitle_editor.js`)
@@ -516,9 +565,13 @@ assert.ok(htmlContent.includes('id="btn-add-character"'), 'index.html must conta
 assert.ok(htmlContent.includes('id="cast-count-badge"'), 'index.html must contain #cast-count-badge');
 assert.ok(htmlContent.includes('id="cast-roster"'), 'index.html must contain #cast-roster');
 assert.ok(htmlContent.includes('id="character-modal"'), 'index.html must contain #character-modal');
+assert.ok(htmlContent.includes('id="tab-btn-char-library"'), 'index.html must contain #tab-btn-char-library');
+assert.ok(htmlContent.includes('id="tab-btn-char-custom"'), 'index.html must contain #tab-btn-char-custom');
+assert.ok(htmlContent.includes('id="char-library-grid"'), 'index.html must contain #char-library-grid');
 assert.ok(htmlContent.includes('id="char-name-input"'), 'index.html must contain #char-name-input');
 assert.ok(htmlContent.includes('id="char-tag-input"'), 'index.html must contain #char-tag-input');
 assert.ok(htmlContent.includes('id="char-sheet-input"'), 'index.html must contain #char-sheet-input');
+assert.ok(htmlContent.includes('id="char-save-to-library-input"'), 'index.html must contain #char-save-to-library-input');
 assert.ok(htmlContent.includes('id="btn-browse-sheet"'), 'index.html must contain #btn-browse-sheet');
 assert.ok(htmlContent.includes('id="btn-save-char"'), 'index.html must contain #btn-save-char');
 
@@ -535,6 +588,10 @@ assert.ok(cssContent.includes('.cast-sheet-bar'), 'styles.css must style .cast-s
 assert.ok(cssContent.includes('.cast-avatar-bar'), 'styles.css must style .cast-avatar-bar');
 assert.ok(cssContent.includes('.btn-cast-sheet-pick'), 'styles.css must style .btn-cast-sheet-pick');
 assert.ok(cssContent.includes('.character-modal-dialog'), 'styles.css must style .character-modal-dialog');
+assert.ok(cssContent.includes('.char-modal-nav'), 'styles.css must style .char-modal-nav');
+assert.ok(cssContent.includes('.char-lib-card'), 'styles.css must style .char-lib-card');
+assert.ok(cssContent.includes('.btn-char-import'), 'styles.css must style .btn-char-import');
+assert.ok(cssContent.includes('.char-already-added-badge'), 'styles.css must style .char-already-added-badge');
 
 // 6.3 Syntax checks on all renderer JS files
 const filesToCheck = [
