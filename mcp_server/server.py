@@ -907,6 +907,33 @@ class ProjectStateManager:
         self._atomic_save()
         return {"status": "ok", "subtitle_index": idx, "subtitle": sub}
 
+    def add_voice(self, start_time=None, end_time=None, duration=None, singer=None, text=None):
+        subtitles = self.state.setdefault("subtitles", [])
+        st = float(start_time) if start_time is not None else float(self.state.get("currentTime", 0.0))
+        dur = float(duration) if duration is not None else (float(end_time) - st if end_time is not None else 3.0)
+        dur = max(0.5, dur)
+        et = float(end_time) if end_time is not None else st + dur
+        s_name = singer or "Voz"
+        txt = text if text is not None else "Nuevo tramo de voz o locución..."
+        new_seg = {
+            "start_time": round(st, 2),
+            "end_time": round(et, 2),
+            "singer": s_name,
+            "text": txt
+        }
+        insert_idx = -1
+        for i, s in enumerate(subtitles):
+            if float(s.get("start_time", 0.0)) > st:
+                insert_idx = i
+                break
+        if insert_idx == -1:
+            subtitles.append(new_seg)
+            insert_idx = len(subtitles) - 1
+        else:
+            subtitles.insert(insert_idx, new_seg)
+        self._atomic_save()
+        return {"status": "ok", "index": insert_idx, "segment": new_seg, "subtitles_count": len(subtitles)}
+
     def split_voice(self, time=None):
         split_time = float(time) if time is not None else float(self.state.get("currentTime", 0.0))
         subtitles = self.state.setdefault("subtitles", [])
@@ -1348,6 +1375,20 @@ MCP_TOOLS = [
         }
     },
     {
+        "name": "director_add_voice",
+        "description": "Add a new vocal or voiceover segment at a specific timestamp (or current playhead).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "start_time": {"type": "number", "description": "Start timestamp in seconds"},
+                "end_time": {"type": "number", "description": "End timestamp in seconds"},
+                "duration": {"type": "number", "description": "Duration in seconds (default 3.0s)"},
+                "singer": {"type": "string", "description": "Singer or speaker name"},
+                "text": {"type": "string", "description": "Dialogue, lyrics or spoken line"}
+            }
+        }
+    },
+    {
         "name": "director_split_voice",
         "description": "Split a vocal segment into two parts at a specific timestamp (or current playhead). Used to reassign verses between singers.",
         "inputSchema": {
@@ -1662,6 +1703,16 @@ class MCPServer:
             elif tool_name == "director_update_subtitle":
                 res = self.disk.update_subtitle(
                     subtitle_index=args.get("subtitle_index"),
+                    singer=args.get("singer"),
+                    text=args.get("text")
+                )
+                return json.dumps(res, ensure_ascii=False), False
+
+            elif tool_name == "director_add_voice":
+                res = self.disk.add_voice(
+                    start_time=args.get("start_time"),
+                    end_time=args.get("end_time"),
+                    duration=args.get("duration"),
                     singer=args.get("singer"),
                     text=args.get("text")
                 )

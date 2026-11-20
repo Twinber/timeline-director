@@ -274,6 +274,51 @@ assert.ok(optsWithTwinber.includes('Twinber'), 'Twinber should appear when is_si
 assert.deepStrictEqual(optsWithTwinber, ['Vega', 'Nova', 'Twinber', 'Dúo']);
 console.log('✓ Voice Inspector singer selector strictly excludes non-singers, Instrumental, and duplicate entries');
 
+// ============================================================================
+// Test 13: engine.addVoiceSegment() on existing and empty projects
+// ============================================================================
+console.log('\n--- Test 13: addVoiceSegment() functionality ---');
+
+// Add to current engine
+const initialCount = engine.subtitles.length;
+const added1 = engine.addVoiceSegment({
+  start_time: 15.0,
+  duration: 4.0,
+  singer: 'Nova',
+  text: 'Frase de prueba 1'
+});
+assert.strictEqual(engine.subtitles.length, initialCount + 1);
+assert.strictEqual(added1.start_time, 15.0);
+assert.strictEqual(added1.end_time, 19.0);
+assert.strictEqual(added1.singer, 'Nova');
+assert.strictEqual(added1.text, 'Frase de prueba 1');
+
+// Verify chronological ordering
+for (let i = 0; i < engine.subtitles.length - 1; i++) {
+  assert.ok(engine.subtitles[i].start_time <= engine.subtitles[i + 1].start_time, 'Subtitles must remain sorted');
+}
+
+// Test on project starting with 0 subtitles (e.g. voiceover only project)
+const emptyEngine = new TimelineEngine({
+  totalDuration: 120.0,
+  fps: 30,
+  bpm: 120,
+  shots: [{ id: 1, start_time: 0, end_time: 10 }],
+  subtitles: []
+});
+assert.strictEqual(emptyEngine.subtitles.length, 0);
+const emptyAdded = emptyEngine.addVoiceSegment({
+  start_time: 5.5,
+  duration: 3.5,
+  singer: 'Locutor',
+  text: 'Bienvenido a la narración'
+});
+assert.strictEqual(emptyEngine.subtitles.length, 1);
+assert.strictEqual(emptyEngine.subtitles[0].singer, 'Locutor');
+assert.strictEqual(emptyEngine.subtitles[0].start_time, 5.5);
+assert.strictEqual(emptyEngine.subtitles[0].end_time, 9.0);
+console.log('✓ addVoiceSegment() verified with sorting, duration calculation, and zero-subtitle initial projects');
+
 // Clean up global.window mock
 delete global.window;
 

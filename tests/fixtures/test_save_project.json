@@ -50,5 +50,12 @@
       "prompt": "Iluminación natural balanceada."
     }
   ],
-  "subtitles": []
+  "subtitles": [
+    {
+      "start_time": 15.0,
+      "end_time": 19.0,
+      "singer": "Nova",
+      "text": "Línea de voz creada vía MCP stdio"
+    }
+  ]
 }

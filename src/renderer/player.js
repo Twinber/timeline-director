@@ -429,8 +429,10 @@ class DualPlayerEngine {
     this.voxTextInput = document.getElementById('voice-text-input');
     this.voxInDisplay = document.getElementById('vox-in-display');
     this.voxOutDisplay = document.getElementById('vox-out-display');
+    this.btnVoxAdd = document.getElementById('btn-vox-add');
     this.btnVoxSplit = document.getElementById('btn-vox-split');
     this.btnVoxDelete = document.getElementById('btn-vox-delete');
+    this.btnAddVoice = document.getElementById('btn-add-voice');
 
     // Lyrics HUD Elements
     this.lyricsOverlay = document.getElementById('lyrics-overlay');
@@ -2124,6 +2126,24 @@ class DualPlayerEngine {
     }).join('');
   }
 
+  addVoiceSegment(params = {}) {
+    this.pushHistory('Añadir tramo de voz');
+    let newSeg = null;
+    if (typeof window !== 'undefined' && window.timelineEngine && typeof window.timelineEngine.addVoiceSegment === 'function') {
+      newSeg = window.timelineEngine.addVoiceSegment(params);
+      this.setDirty(true);
+      this.switchInspectorTab('tab-voice');
+      this.updateLyricsOverlay(this.currentTime);
+      if (this.voxTextInput) {
+        this.voxTextInput.focus();
+        this.voxTextInput.select();
+      }
+      this.showHistoryToast(newSeg ? `🎤 Frase de ${newSeg.singer} añadida` : '🎤 Frase de voz añadida');
+      this.broadcastState();
+    }
+    return newSeg;
+  }
+
   splitVoiceAtCurrentTime() {
     if (window.timelineEngine && typeof window.timelineEngine.splitVoiceSegment === 'function') {
       this.pushHistory('Dividir Tramo Vocal (Cuchilla)');
@@ -2425,6 +2445,16 @@ class DualPlayerEngine {
         }
       });
     }
+    if (this.btnVoxAdd) {
+      this.btnVoxAdd.addEventListener('click', () => {
+        this.addVoiceSegment();
+      });
+    }
+    if (this.btnAddVoice) {
+      this.btnAddVoice.addEventListener('click', () => {
+        this.addVoiceSegment();
+      });
+    }
     if (this.btnVoxSplit) {
       this.btnVoxSplit.addEventListener('click', () => {
         this.splitVoiceAtCurrentTime();
@@ -2504,6 +2534,12 @@ class DualPlayerEngine {
           return;
         }
 
+        if (e.shiftKey && e.code === 'KeyN' && !e.ctrlKey && !e.metaKey) {
+          e.preventDefault();
+          this.addBlankShot();
+          return;
+        }
+
         switch (e.code) {
           case 'Space':
             e.preventDefault();
@@ -2539,6 +2575,10 @@ class DualPlayerEngine {
           case 'KeyC':
             e.preventDefault();
             this.splitVoiceAtCurrentTime();
+            break;
+          case 'KeyV':
+            e.preventDefault();
+            this.addVoiceSegment();
             break;
         }
       });
@@ -5265,6 +5305,15 @@ class DualPlayerEngine {
           result.data = { status: 'ok', selectedIndex: idx, time: (sub && sub.start_time) };
         } else {
           result = { status: 'error', error: 'Missing index', requestId };
+        }
+        break;
+
+      case 'director_add_voice':
+        if (window.timelineEngine && typeof window.timelineEngine.addVoiceSegment === 'function') {
+          const added = this.addVoiceSegment(params || {});
+          result.data = { status: 'ok', segment: added, subtitles: window.timelineEngine.subtitles };
+        } else {
+          result = { status: 'error', error: 'timelineEngine.addVoiceSegment unavailable', requestId };
         }
         break;
 

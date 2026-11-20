@@ -2740,7 +2740,34 @@ input, textarea, select, button {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  padding: 0 2px;
+  padding: 0 4px;
+}
+
+.vox-lane-add-mini-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: var(--text-secondary);
+  border-radius: 3px;
+  width: 14px;
+  height: 14px;
+  font-size: 11px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  margin-left: auto;
+  padding: 0;
+  transition: all 0.15s ease;
+  opacity: 0.5;
+}
+
+.vox-header-lane:hover .vox-lane-add-mini-btn,
+.vox-lane-add-mini-btn:hover {
+  opacity: 1;
+  background: var(--accent-cyan);
+  border-color: var(--accent-cyan);
+  color: #0b0c14;
 }
 
 .vox-lane-dot {

@@ -136,7 +136,7 @@ function createRpcSession(args = []) {
     assert.strictEqual(listRes.jsonrpc, '2.0');
     const tools = listRes.result.tools;
     assert.ok(Array.isArray(tools), 'tools must be an array');
-    assert.strictEqual(tools.length, 23, 'Must expose exactly 23 MCP tools');
+    assert.strictEqual(tools.length, 24, 'Must expose exactly 24 MCP tools');
 
     const expectedTools = [
       'director_get_state',
@@ -149,6 +149,7 @@ function createRpcSession(args = []) {
       'director_set_note',
       'director_update_subtitle',
       'director_split_voice',
+      'director_add_voice',
       'director_export_manifest',
       'director_get_atmosphere',
       'director_update_atmosphere',
@@ -172,7 +173,7 @@ function createRpcSession(args = []) {
       assert.strictEqual(t.inputSchema.type, 'object', `Tool ${exp} inputSchema must be type object`);
     }
 
-    console.log('✓ Handshake initialize and tools/list returned exactly 23 tools with full schemas.');
+    console.log('✓ Handshake initialize and tools/list returned exactly 24 tools with full schemas.');
 
     // ========================================================================
     // Suite 3: All 10 MCP Tools Execution
@@ -464,8 +465,24 @@ function createRpcSession(args = []) {
     assert.strictEqual(queueData.status, 'ok');
     assert.ok(Array.isArray(queueData.queue));
 
+    // Tool 24: director_add_voice
+    const addVoxRes = await session.call('tools/call', {
+      name: 'director_add_voice',
+      arguments: {
+        start_time: 15.0,
+        duration: 4.0,
+        singer: 'Nova',
+        text: 'Línea de voz creada vía MCP stdio'
+      }
+    });
+    assert.strictEqual(addVoxRes.result.isError, false);
+    const addVoxData = JSON.parse(addVoxRes.result.content[0].text);
+    assert.strictEqual(addVoxData.status, 'ok');
+    assert.strictEqual(addVoxData.segment.singer, 'Nova');
+    assert.strictEqual(addVoxData.segment.start_time, 15.0);
+
     session.close();
-    console.log('✓ All 23 MCP tools executed successfully over stdio with verified payloads.');
+    console.log('✓ All 24 MCP tools executed successfully over stdio with verified payloads.');
 
     // ========================================================================
     // Suite 4: Offline Disk Fallback & Boundary Error Handling
@@ -614,8 +631,8 @@ function createRpcSession(args = []) {
       encoding: 'utf8'
     });
     assert.strictEqual(clientRun.status, 0, `mcp_server/test_client.py failed: ${clientRun.stderr}`);
-    assert.ok(clientRun.stdout.includes('ALL 30 MCP CLIENT VERIFICATION TESTS PASSED'), 'test_client.py must pass all 30 tests');
-    console.log('✓ python3 mcp_server/test_client.py passed all 30 tests cleanly.');
+    assert.ok(clientRun.stdout.includes('ALL 31 MCP CLIENT VERIFICATION TESTS PASSED'), 'test_client.py must pass all 31 tests');
+    console.log('✓ python3 mcp_server/test_client.py passed all 31 tests cleanly.');
 
     console.log('\n====================================================');
     console.log('ALL 7 MILESTONE 4 TEST SUITES PASSED PERFECTLY!');

@@ -124,12 +124,13 @@ def run_tests():
             "director_update_character",
             "director_delete_character",
             "director_split_voice",
+            "director_add_voice",
             "director_get_keyframe_queue"
         ]
-        assert len(tools) == 23, f"Expected 23 tools, found {len(tools)}"
+        assert len(tools) == 24, f"Expected 24 tools, found {len(tools)}"
         for exp in expected_tools:
             assert exp in tool_names, f"Missing tool: {exp}"
-        print(f"✓ All 23 tools exposed with valid schemas: {tool_names}")
+        print(f"✓ All 24 tools exposed with valid schemas: {tool_names}")
 
         # --- Test 3: director_get_state ---
         print("\n--- Test 3: Tool director_get_state ---")
@@ -509,8 +510,27 @@ def run_tests():
         assert isinstance(queue_data.get("queue"), list)
         print("✓ Keyframe queue queried cleanly via MCP")
 
+        # --- Test 31: director_add_voice ---
+        print("\n--- Test 31: Tool director_add_voice ---")
+        add_vox_res = call_rpc("tools/call", {
+            "name": "director_add_voice",
+            "arguments": {
+                "start_time": 10.0,
+                "duration": 4.0,
+                "singer": "Nova",
+                "text": "Locución o frase vocal de prueba"
+            }
+        })
+        assert add_vox_res.get("result", {}).get("isError") is False
+        add_vox_data = json.loads(add_vox_res["result"]["content"][0]["text"])
+        assert add_vox_data.get("status") == "ok"
+        assert add_vox_data.get("segment", {}).get("singer") == "Nova"
+        assert add_vox_data.get("segment", {}).get("start_time") == 10.0
+        assert add_vox_data.get("segment", {}).get("end_time") == 14.0
+        print("✓ Voice segment added cleanly via MCP")
+
         print("\n====================================================")
-        print("ALL 30 MCP CLIENT VERIFICATION TESTS PASSED!")
+        print("ALL 31 MCP CLIENT VERIFICATION TESTS PASSED!")
         print("====================================================")
 
     finally:

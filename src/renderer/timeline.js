@@ -1076,7 +1076,9 @@
       if (!this.laneSubtitles) return;
       this.laneSubtitles.innerHTML = '';
 
-      if (!Array.isArray(this.subtitles) || this.subtitles.length === 0) return;
+      if (!Array.isArray(this.subtitles)) {
+        this.subtitles = [];
+      }
 
       // 1. Identify distinct vocal lanes (GANTT multi-track)
       const lanes = this.getVoiceLanes();
@@ -1094,6 +1096,27 @@
         laneGuide.style.height = `${laneHeight}px`;
         laneGuide.dataset.laneIndex = String(l);
         laneGuide.dataset.singer = lanes[l];
+        laneGuide.title = `Doble clic para añadir frase vocal de ${lanes[l]} aquí`;
+
+        // Double click on empty lane space adds voice segment for this singer at that exact second
+        laneGuide.addEventListener('dblclick', (e) => {
+          e.stopPropagation();
+          const clickTime = this.getTimeFromEvent(e);
+          if (typeof window !== 'undefined' && window.player && typeof window.player.addVoiceSegment === 'function') {
+            window.player.addVoiceSegment({
+              start_time: clickTime,
+              singer: lanes[l],
+              duration: 3.0
+            });
+          } else {
+            this.addVoiceSegment({
+              start_time: clickTime,
+              singer: lanes[l],
+              duration: 3.0
+            });
+          }
+        });
+
         this.laneSubtitles.appendChild(laneGuide);
       }
 
@@ -1107,14 +1130,29 @@
             ${lanes.map((singer) => {
               const color = this.getSingerColor(singer);
               return `
-                <div class="vox-header-lane" style="height:${laneHeight}px; color:${color};" title="${escapeHtml(singer)}">
+                <div class="vox-header-lane" style="height:${laneHeight}px; color:${color};" title="Añadir frase para ${escapeHtml(singer)} en el cabezal" data-singer="${escapeHtml(singer)}">
                   <span class="vox-lane-dot" style="background:${color};"></span>
                   <span class="vox-lane-name">${escapeHtml(singer)}</span>
+                  <button type="button" class="vox-lane-add-mini-btn" title="Añadir frase de ${escapeHtml(singer)} en el cabezal">+</button>
                 </div>
               `;
             }).join('')}
           </div>
         `;
+
+        const addBtns = headerEl.querySelectorAll('.vox-lane-add-mini-btn');
+        addBtns.forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const parentLane = btn.closest('.vox-header-lane');
+            const targetSinger = parentLane ? parentLane.dataset.singer : '';
+            if (typeof window !== 'undefined' && window.player && typeof window.player.addVoiceSegment === 'function') {
+              window.player.addVoiceSegment({ singer: targetSinger });
+            } else {
+              this.addVoiceSegment({ singer: targetSinger });
+            }
+          });
+        });
       }
 
       // 4. Render Voice Segment Blocks
@@ -1285,6 +1323,57 @@
       this._emitVoiceChange();
       this.selectVoice(idx + 1);
       return true;
+    }
+
+    addVoiceSegment(params = {}) {
+      if (!Array.isArray(this.subtitles)) {
+        this.subtitles = [];
+      }
+
+      const rawStart = (params.start_time !== undefined)
+        ? Number(params.start_time)
+        : ((params.startTime !== undefined) ? Number(params.startTime) : this.currentTime);
+      const startTime = Math.max(0.0, Math.min(Math.max(0.0, this.totalDuration - 0.5), Number(rawStart) || 0.0));
+
+      const rawDur = (params.duration !== undefined)
+        ? Number(params.duration)
+        : ((params.end_time !== undefined) ? Number(params.end_time) - startTime : 3.0);
+      const duration = Math.max(0.5, Number(rawDur) || 3.0);
+      const endTime = Math.min(this.totalDuration, startTime + duration);
+
+      let singer = params.singer || '';
+      if (!singer) {
+        const lanes = this.getVoiceLanes();
+        singer = lanes.length > 0 ? lanes[0] : 'Voz';
+      }
+
+      const text = (params.text !== undefined && params.text !== null)
+        ? String(params.text)
+        : 'Nuevo tramo de voz o locución...';
+
+      const newSegment = {
+        start_time: Number(startTime.toFixed(2)),
+        end_time: Number(endTime.toFixed(2)),
+        singer: singer,
+        text: text
+      };
+
+      let insertIdx = this.subtitles.findIndex(s => {
+        const sStart = typeof s.start_time === 'number' ? s.start_time : 0.0;
+        return sStart > newSegment.start_time;
+      });
+
+      if (insertIdx === -1) {
+        this.subtitles.push(newSegment);
+        insertIdx = this.subtitles.length - 1;
+      } else {
+        this.subtitles.splice(insertIdx, 0, newSegment);
+      }
+
+      this.renderTrackSubtitles();
+      this._emitVoiceChange();
+      this.selectVoice(insertIdx, true);
+      return newSegment;
     }
 
     deleteVoiceSegment(index) {

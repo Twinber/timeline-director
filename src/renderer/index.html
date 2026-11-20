@@ -415,8 +415,11 @@
             <div class="form-group" style="margin-top: 14px;">
               <label>Herramientas de Edición Vocal</label>
               <div class="vox-action-buttons">
+                <button type="button" id="btn-vox-add" class="btn-primary-ghost btn-vox-action" title="Añadir un nuevo tramo de voz o locución en el cabezal (Tecla V)">
+                  <span>🎤</span> + Añadir (V)
+                </button>
                 <button type="button" id="btn-vox-split" class="btn-subtle btn-vox-action" title="Partir este tramo en la posición del cabezal (Tecla C)">
-                  <span>✂️</span> Partir en Cabezal (C)
+                  <span>✂️</span> Partir (C)
                 </button>
                 <button type="button" id="btn-vox-delete" class="btn-danger btn-vox-action" title="Eliminar este tramo de voz">
                   <span>🗑️</span> Eliminar
@@ -426,7 +429,7 @@
 
             <div class="voice-tab-footer-hint" style="margin-top: 16px; padding: 10px; background: rgba(0, 240, 255, 0.05); border: 1px dashed rgba(0, 240, 255, 0.2); border-radius: 6px; font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 8px;">
               <span class="hint-icon">💡</span>
-              <span>Puedes pulsar <strong>C</strong> en cualquier momento para cortar en el cabezal, y cambiar la voz o intérprete al vuelo.</span>
+              <span>Pulsa <strong>V</strong> para añadir una frase de voz en el cabezal, o <strong>C</strong> para cortar el tramo activo.</span>
             </div>
           </div>
         </div>
@@ -436,8 +439,9 @@
     <!-- Bottom Timeline Multitrack Container (Placeholder for M2) -->
     <footer id="bottom-timeline">
       <div class="timeline-toolbar">
-        <div class="toolbar-left">
+        <div class="toolbar-left" style="display: flex; gap: 8px;">
           <button id="btn-add-shot" class="btn-subtle">+ Nuevo Plano (Shift+N)</button>
+          <button id="btn-add-voice" class="btn-subtle" title="Añadir tramo de voz o locución en el cabezal (Tecla V)">🎤 + Añadir Voz (V)</button>
         </div>
         
         <div class="toolbar-center">
