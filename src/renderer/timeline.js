@@ -22,10 +22,16 @@
 })(typeof self !== 'undefined' ? self : this, function (ScoreParser) {
   'use strict';
 
+  const _TimecodeUtils = (typeof window !== 'undefined' && window.TimecodeUtils)
+    ? window.TimecodeUtils
+    : (typeof require !== 'undefined' ? (function () { try { return require('./timecode_utils.js'); } catch (_) { return null; } })() : null);
+
   function formatSMPTE(seconds, fps = 30.0) {
-    const totalFrames = Math.floor(Math.max(0, Number(seconds) || 0) * fps + 0.0001);
-    const ff = totalFrames % 30;
-    const totalSeconds = Math.floor(totalFrames / 30);
+    if (_TimecodeUtils) return _TimecodeUtils.formatSMPTE(seconds, fps);
+    const safeFps = Number(fps) || 30.0;
+    const totalFrames = Math.floor(Math.max(0, Number(seconds) || 0) * safeFps + 0.0001);
+    const ff = totalFrames % Math.round(safeFps);
+    const totalSeconds = Math.floor(totalFrames / Math.round(safeFps));
     const ss = totalSeconds % 60;
     const totalMinutes = Math.floor(totalSeconds / 60);
     const mm = totalMinutes % 60;

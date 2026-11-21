@@ -4,100 +4,55 @@
  */
 
 // ============================================================================
-// 1. Frame-Accurate SMPTE Timecode Math (30.0 fps)
+// 1. Frame-Accurate SMPTE Timecode Math (Delegated to TimecodeUtils)
 // ============================================================================
 
-/**
- * Convert seconds to SMPTE Timecode HH:MM:SS:FF at specified FPS.
- * Uses an epsilon guard to prevent precision truncation artifacts.
- * @param {number} seconds
- * @param {number} [fps=30.0]
- * @returns {string} Formatted SMPTE string "HH:MM:SS:FF"
- */
-function secondsToSMPTE(seconds, fps = 30.0) {
-  if (typeof seconds !== 'number' || isNaN(seconds) || seconds < 0) {
-    seconds = 0;
-  }
-  const totalFrames = Math.floor(seconds * fps + 0.0001);
-  const fph = Math.round(fps * 3600);
-  const fpm = Math.round(fps * 60);
-  const framesPerSec = Math.round(fps);
+const _TimecodeUtils = (typeof window !== 'undefined' && window.TimecodeUtils)
+  ? window.TimecodeUtils
+  : (typeof require !== 'undefined' ? require('./timecode_utils.js') : null);
 
+const secondsToSMPTE = _TimecodeUtils ? _TimecodeUtils.secondsToSMPTE : function (seconds, fps = 30.0) {
+  if (typeof seconds !== 'number' || isNaN(seconds) || seconds < 0) seconds = 0;
+  const safeFps = Number(fps) || 30.0;
+  const totalFrames = Math.floor(seconds * safeFps + 0.0001);
+  const fph = Math.round(safeFps * 3600);
+  const fpm = Math.round(safeFps * 60);
+  const framesPerSec = Math.round(safeFps);
   const hh = Math.floor(totalFrames / fph);
   const remH = totalFrames % fph;
   const mm = Math.floor(remH / fpm);
   const remM = remH % fpm;
   const ss = Math.floor(remM / framesPerSec);
   const ff = remM % framesPerSec;
-
   const pad = (n) => String(n).padStart(2, '0');
   return `${pad(hh)}:${pad(mm)}:${pad(ss)}:${pad(ff)}`;
-}
+};
 
-/**
- * Escape HTML to prevent XSS in dynamic DOM string templates.
- */
-function escapeHtml(str) {
-  if (typeof str !== 'string') return '';
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
-
-/**
- * Convert SMPTE Timecode HH:MM:SS:FF or flexible time string to seconds.
- * Supports:
- * - "HH:MM:SS:FF" (4 parts)
- * - "MM:SS:FF" or "HH:MM:SS" (3 parts)
- * - "MM:SS" (2 parts)
- * - Plain seconds string or number (e.g. "65.5", "65s", 65)
- * @param {string|number} timeInput
- * @param {number} [fps=30.0]
- * @returns {number} Time in seconds
- */
-function parseTimeToSeconds(timeInput, fps = 30.0) {
-  if (typeof timeInput === 'number') {
-    return isNaN(timeInput) ? 0 : Math.max(0, timeInput);
-  }
+const formatSMPTE = _TimecodeUtils ? _TimecodeUtils.formatSMPTE : secondsToSMPTE;
+const parseTimeToSeconds = _TimecodeUtils ? _TimecodeUtils.parseTimeToSeconds : function (timeInput, fps = 30.0) {
+  if (typeof timeInput === 'number') return isNaN(timeInput) ? 0 : Math.max(0, timeInput);
   if (typeof timeInput !== 'string') return 0;
   const clean = timeInput.trim();
   if (!clean) return 0;
-
+  const safeFps = Number(fps) || 30.0;
   if (clean.includes(':')) {
-    const parts = clean.split(':').map(p => parseFloat(p) || 0);
-    if (parts.length === 4) {
-      const [hh, mm, ss, ff] = parts;
-      return (((hh * 3600) + (mm * 60) + ss) * fps + ff) / fps;
-    }
-    if (parts.length === 3) {
-      const [p1, p2, p3] = parts;
-      if (p1 >= 1 && p1 <= 60 && p2 < 60 && p3 < fps) {
-        return (((p1 * 60) + p2) * fps + p3) / fps;
-      }
-      return (p1 * 3600) + (p2 * 60) + p3;
-    }
-    if (parts.length === 2) {
-      const [mm, ss] = parts;
-      return (mm * 60) + ss;
-    }
+    const parts = clean.split(':').map((p) => parseFloat(p) || 0);
+    if (parts.length === 4) return (((parts[0] * 3600) + (parts[1] * 60) + parts[2]) * safeFps + parts[3]) / safeFps;
+    if (parts.length === 3) return (parts[0] * 3600) + (parts[1] * 60) + parts[2];
+    if (parts.length === 2) return (parts[0] * 60) + parts[1];
   }
-
   const num = parseFloat(clean.replace(/[^\d.-]/g, ''));
   return isNaN(num) ? 0 : Math.max(0, num);
-}
+};
 
-/**
- * Convert SMPTE Timecode HH:MM:SS:FF string to seconds.
- * @param {string} smpte
- * @param {number} [fps=30.0]
- * @returns {number} Time in seconds
- */
-function smpteToSeconds(smpte, fps = 30.0) {
+const smpteToSeconds = _TimecodeUtils ? _TimecodeUtils.smpteToSeconds : function (smpte, fps = 30.0) {
   return parseTimeToSeconds(smpte, fps);
-}
+};
+
+const escapeHtml = _TimecodeUtils ? _TimecodeUtils.escapeHtml : function (str) {
+  if (typeof str !== 'string') return '';
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+};
 
 // ============================================================================
 // 2. Canonical Initial Project Manifest & Dynamic Project Loader
@@ -6953,6 +6908,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     secondsToSMPTE,
     smpteToSeconds,
+    TimecodeUtils: _TimecodeUtils,
     CANONICAL_SHOTS,
     DualPlayerEngine,
     DualPlaybackEngine: DualPlayerEngine
