@@ -581,15 +581,7 @@ class DualPlayerEngine {
         }
       });
 
-      // 4. Timeline atmosphere selection updates atmosphere inspector
-      window.timelineEngine.onAtmosphereSelect((atm, source) => {
-        this.updateAtmosphereInspector(atm);
-        if (source === 'user_click') {
-          this.switchInspectorTab('tab-atmosphere');
-        }
-      });
-
-      // 5. Timeline voice selection updates voice inspector and lyrics HUD
+      // 4. Timeline voice selection updates voice inspector and lyrics HUD
       if (typeof window.timelineEngine.onVoiceSelect === 'function') {
         window.timelineEngine.onVoiceSelect((seg, idx, source) => {
           this.updateVoiceInspector(seg, idx);
@@ -627,11 +619,6 @@ class DualPlayerEngine {
         this.setDirty(true);
         this.broadcastState();
       });
-
-      const initialAtm = window.timelineEngine.getActiveAtmosphere();
-      if (initialAtm) {
-        this.updateAtmosphereInspector(initialAtm);
-      }
     }
   }
 
@@ -744,9 +731,6 @@ class DualPlayerEngine {
       window.timelineEngine.fps = this.fps;
       window.timelineEngine.bpm = this.bpm;
       window.timelineEngine.shots = JSON.parse(JSON.stringify(this.shots));
-      if (Array.isArray(projectData.atmosphere)) {
-        window.timelineEngine.atmosphere = JSON.parse(JSON.stringify(projectData.atmosphere));
-      }
       if (Array.isArray(projectData.subtitles)) {
         window.timelineEngine.subtitles = JSON.parse(JSON.stringify(projectData.subtitles));
       }
@@ -773,10 +757,6 @@ class DualPlayerEngine {
       }
       if (typeof window.timelineEngine.render === 'function') {
         window.timelineEngine.render();
-      }
-      const initialAtm = window.timelineEngine.getActiveAtmosphere();
-      if (initialAtm) {
-        this.updateAtmosphereInspector(initialAtm);
       }
     }
 
@@ -1812,14 +1792,6 @@ class DualPlayerEngine {
       this.updateActiveShot(shot);
     }
 
-    // Dynamic atmosphere sync under playhead
-    if (window.timelineEngine && typeof window.timelineEngine.getAtmosphereAtTime === 'function') {
-      const atm = window.timelineEngine.getAtmosphereAtTime(time);
-      if (atm) {
-        this.updateAtmosphereInspector(atm);
-      }
-    }
-
     // Dynamic lyrics HUD update in viewer stage
     this.updateLyricsOverlay(time);
 
@@ -2045,35 +2017,6 @@ class DualPlayerEngine {
     tabPanes.forEach((pane) => {
       pane.classList.toggle('active', pane.id === tabId);
     });
-  }
-
-  updateAtmosphereInspector(atm) {
-    if (!atm || typeof document === 'undefined') return;
-    if (this.atmStateInput && document.activeElement !== this.atmStateInput) {
-      this.atmStateInput.value = atm.state || '';
-    }
-    if (this.atmTitleInput && document.activeElement !== this.atmTitleInput) {
-      this.atmTitleInput.value = atm.title || atm.state || '';
-    }
-    if (this.atmInDisplay) {
-      this.atmInDisplay.textContent = secondsToSMPTE(atm.start_time, this.fps);
-    }
-    if (this.atmOutDisplay) {
-      this.atmOutDisplay.textContent = secondsToSMPTE(atm.end_time, this.fps);
-    }
-    if (this.atmColorTempInput && document.activeElement !== this.atmColorTempInput) {
-      this.atmColorTempInput.value = atm.color_temp || '';
-    }
-    if (this.atmColorTempSelect && this.atmColorTempSelect.options) {
-      const match = Array.from(this.atmColorTempSelect.options).some(o => o.value === atm.color_temp);
-      this.atmColorTempSelect.value = match ? atm.color_temp : 'custom';
-    }
-    if (this.atmThemeSelect && document.activeElement !== this.atmThemeSelect) {
-      this.atmThemeSelect.value = atm.css_class || 'atm-noche';
-    }
-    if (this.atmPromptInput && document.activeElement !== this.atmPromptInput) {
-      this.atmPromptInput.value = atm.prompt || '';
-    }
   }
 
   updateVoiceInspector(seg, idx) {
@@ -2355,18 +2298,7 @@ class DualPlayerEngine {
       }
     }
 
-    // 2. Atmosphere segment if selected
-    if (window.timelineEngine && window.timelineEngine.selectedAtmosphereId && Array.isArray(window.timelineEngine.atmosphere) && window.timelineEngine.atmosphere.length > 1) {
-      const atmId = window.timelineEngine.selectedAtmosphereId;
-      this.pushHistory(`Eliminar atmósfera ${atmId}`);
-      window.timelineEngine.deleteAtmosphere(atmId);
-      this.setDirty(true);
-      this.showHistoryToast('🗑️ Bloque de atmósfera eliminado');
-      this.broadcastState();
-      return true;
-    }
-
-    // 3. Selected shot
+    // 2. Selected shot
     const selectedShotId = (window.timelineEngine && window.timelineEngine.selectedShotId) || (this.currentShot ? this.currentShot.id : null);
     if (selectedShotId) {
       if (this.shots.length <= 1) {
@@ -2532,94 +2464,13 @@ class DualPlayerEngine {
     tabButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
         this.switchInspectorTab(btn.dataset.tab);
-        if (btn.dataset.tab === 'tab-atmosphere' && window.timelineEngine) {
-          const atm = window.timelineEngine.getActiveAtmosphere();
-          if (atm) {
-            this.updateAtmosphereInspector(atm);
-          }
-        } else if (btn.dataset.tab === 'tab-cast') {
+        if (btn.dataset.tab === 'tab-cast') {
           this.renderCastInspector();
         } else if (btn.dataset.tab === 'tab-voice') {
           this.refreshVoiceInspector();
         }
       });
     });
-
-    // Atmosphere Inspector Form Events
-    if (this.atmStateInput) {
-      this.atmStateInput.addEventListener('input', () => {
-        if (window.timelineEngine) {
-          window.timelineEngine.updateActiveAtmosphere({ state: this.atmStateInput.value });
-          this.setDirty(true);
-        }
-      });
-    }
-    if (this.atmTitleInput) {
-      this.atmTitleInput.addEventListener('input', () => {
-        if (window.timelineEngine) {
-          window.timelineEngine.updateActiveAtmosphere({ title: this.atmTitleInput.value });
-          this.setDirty(true);
-        }
-      });
-    }
-    if (this.atmColorTempInput) {
-      this.atmColorTempInput.addEventListener('input', () => {
-        if (window.timelineEngine) {
-          window.timelineEngine.updateActiveAtmosphere({ color_temp: this.atmColorTempInput.value });
-          this.setDirty(true);
-        }
-      });
-    }
-    if (this.atmColorTempSelect) {
-      this.atmColorTempSelect.addEventListener('change', () => {
-        if (this.atmColorTempSelect.value !== 'custom') {
-          if (this.atmColorTempInput) this.atmColorTempInput.value = this.atmColorTempSelect.value;
-          if (window.timelineEngine) {
-            window.timelineEngine.updateActiveAtmosphere({ color_temp: this.atmColorTempSelect.value });
-            this.setDirty(true);
-          }
-        }
-      });
-    }
-    if (this.atmThemeSelect) {
-      this.atmThemeSelect.addEventListener('change', () => {
-        if (window.timelineEngine) {
-          window.timelineEngine.updateActiveAtmosphere({ css_class: this.atmThemeSelect.value });
-          this.setDirty(true);
-        }
-      });
-    }
-    if (this.atmPromptInput) {
-      this.atmPromptInput.addEventListener('input', () => {
-        if (window.timelineEngine) {
-          window.timelineEngine.updateActiveAtmosphere({ prompt: this.atmPromptInput.value });
-          this.setDirty(true);
-        }
-      });
-    }
-    if (this.btnAddAtmosphere) {
-      this.btnAddAtmosphere.addEventListener('click', () => {
-        if (window.timelineEngine) {
-          const res = window.timelineEngine.splitAtmosphereAtTime(this.currentTime);
-          if (res.success && res.newAtmosphere) {
-            this.updateAtmosphereInspector(res.newAtmosphere);
-            this.setDirty(true);
-          }
-        }
-      });
-    }
-    if (this.btnDeleteAtmosphere) {
-      this.btnDeleteAtmosphere.addEventListener('click', () => {
-        if (window.timelineEngine) {
-          const res = window.timelineEngine.deleteAtmosphere();
-          if (res.success) {
-            const active = window.timelineEngine.getActiveAtmosphere();
-            if (active) this.updateAtmosphereInspector(active);
-            this.setDirty(true);
-          }
-        }
-      });
-    }
 
     // Voice Inspector Form Events
     if (this.voxSingerSelect) {
@@ -4973,16 +4824,6 @@ class DualPlayerEngine {
         fps: fps,
         bpm: bpm
       },
-      atmosphere: [
-        {
-          id: 'atm_1',
-          start_time: 0.0,
-          end_time: duration,
-          state: 'ESTADO_01',
-          color_temp: '5500K',
-          prompt: 'Iluminación cinematográfica balanceada.'
-        }
-      ],
       subtitles: []
     };
 
@@ -6349,18 +6190,6 @@ class DualPlayerEngine {
 
       case 'director_update_shot':
         if (params && params.shot_id !== undefined) {
-          const rawId = String(params.shot_id);
-          if (rawId.startsWith('atm_') && typeof window !== 'undefined' && window.timelineEngine) {
-            const patch = params.patch || params.updates || {};
-            const atm = window.timelineEngine.updateAtmosphere(rawId, patch);
-            if (atm) {
-              this.updateAtmosphereInspector(atm);
-              result.data = { status: 'ok', atmosphere: atm };
-            } else {
-              result = { status: 'error', error: `Atmosphere ID ${params.shot_id} not found`, requestId };
-            }
-            break;
-          }
           const sid = Number(params.shot_id);
           const s = this.shots.find(sh => sh.id === sid);
           if (s) {
@@ -6597,72 +6426,6 @@ class DualPlayerEngine {
           output_path: (params && params.output_path) || 'runpod_manifest.json',
           total_shots: this.shots.length
         };
-        break;
-
-      case 'director_get_atmosphere':
-        if (typeof window !== 'undefined' && window.timelineEngine) {
-          const t = (params && typeof params.time === 'number') ? params.time : this.currentTime;
-          const active = window.timelineEngine.getAtmosphereAtTime(t);
-          result.data = {
-            currentTime: this.currentTime,
-            queryTime: t,
-            activeAtmosphere: active,
-            atmosphere: window.timelineEngine.atmosphere || []
-          };
-        } else {
-          result.data = { atmosphere: [], activeAtmosphere: null };
-        }
-        break;
-
-      case 'director_update_atmosphere':
-        if (params && params.atmosphere_id) {
-          if (typeof window !== 'undefined' && window.timelineEngine) {
-            const patch = params.patch || params.updates || params;
-            if (patch.new_boundary !== undefined) {
-              window.timelineEngine.trimAtmosphereRolling(params.atmosphere_id, patch.new_boundary);
-            }
-            const atm = window.timelineEngine.updateAtmosphere(params.atmosphere_id, patch);
-            if (atm) {
-              this.updateAtmosphereInspector(atm);
-              result.data = { status: 'ok', atmosphere: atm, all_atmosphere: window.timelineEngine.atmosphere };
-            } else {
-              result = { status: 'error', error: `Atmosphere ID ${params.atmosphere_id} not found`, requestId };
-            }
-          }
-        } else {
-          result = { status: 'error', error: 'Missing atmosphere_id', requestId };
-        }
-        break;
-
-      case 'director_split_atmosphere':
-        if (typeof window !== 'undefined' && window.timelineEngine) {
-          const splitTime = params && typeof params.time === 'number' ? params.time : this.currentTime;
-          const splitRes = window.timelineEngine.splitAtmosphereAtTime(splitTime, params || {});
-          if (splitRes && splitRes.success) {
-            this.updateAtmosphereInspector(splitRes.newAtmosphere);
-            result.data = { status: 'ok', newAtmosphere: splitRes.newAtmosphere, atmosphere: splitRes.atmosphere };
-          } else {
-            result = { status: 'error', error: (splitRes && splitRes.error) || 'Failed to split atmosphere', requestId };
-          }
-        }
-        break;
-
-      case 'director_delete_atmosphere':
-        if (params && params.atmosphere_id) {
-          if (typeof window !== 'undefined' && window.timelineEngine) {
-            const delRes = window.timelineEngine.deleteAtmosphere(params.atmosphere_id);
-            if (delRes && delRes.success) {
-              const active = window.timelineEngine.getActiveAtmosphere();
-              if (active) this.updateAtmosphereInspector(active);
-              this.setDirty(true);
-              result.data = { status: 'ok', atmosphere: delRes.atmosphere };
-            } else {
-              result = { status: 'error', error: (delRes && delRes.error) || 'Failed to delete atmosphere segment', requestId };
-            }
-          }
-        } else {
-          result = { status: 'error', error: 'Missing atmosphere_id', requestId };
-        }
         break;
 
       case 'director_open_project':

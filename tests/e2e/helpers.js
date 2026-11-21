@@ -145,11 +145,6 @@ function createMockProject(overrides = {}) {
         { bar_number: 4, start_time: 7.7419, end_time: 10.3226, duration: 2.5806, section: 'Intro' }
       ]
     },
-    atmosphere: [
-      { id: 'atm_1', start_time: 0.0, end_time: 61.94, state: 'ESTADO_01_NOCHE_PENUMBRA', color_temp: '4200K' },
-      { id: 'atm_2', start_time: 61.94, end_time: 126.45, state: 'ESTADO_02_RUPTURA_DROP', color_temp: '6500K/2800K' },
-      { id: 'atm_3', start_time: 126.45, end_time: 270.52, state: 'ESTADO_03_ALBA_RESONANCIA', color_temp: '5500K' }
-    ],
     shots: [
       {
         id: 1,
@@ -233,14 +228,20 @@ function createMockProject(overrides = {}) {
 function createMockCast() {
   return {
     Vega: {
+      name: 'Vega',
+      role: 'cyberpunk lyre singer',
       color: '#fc84c0',
       character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png'
     },
     Nova: {
+      name: 'Nova',
+      role: 'Soprano lírica',
       color: '#00f0ff',
       character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_Native_Gemini.png'
     },
     Twinber: {
+      name: 'Twinber',
+      role: 'Director y compositor',
       color: '#ffd700',
       character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_Native_Gemini.png'
     }

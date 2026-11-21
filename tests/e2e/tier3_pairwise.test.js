@@ -222,11 +222,11 @@ describe('Tier 3: Cross-Feature Pairwise (20 Tests)', () => {
       }]
     });
     const manifest = compileRunPodManifest(project);
-    assert.ok(manifest.shots[0].wan21.prompt.includes('Vega, cyberpunk lyre singer'));
+    assert.ok(manifest.shots[0].wan21.prompt.includes('Vega (cyberpunk lyre singer)'));
     assert.ok(manifest.shots[0].wan21.prompt.includes('Framing: Left angle'));
   });
 
-  test('T3-14: F15 (MCP Add Shot) ↔ F6 (5 Multitrack Tracks): Adding shot via MCP aligns across Score and Atmosphere tracks', () => {
+  test('T3-14: F15 (MCP Add Shot) ↔ F6 (Multitrack Tracks): Adding shot via MCP aligns across Score and Musical Sections', () => {
     const project = createMockProject();
     const manager = new StoryboardManager(project.shots, 270.52);
     const added = manager.createBlankShot({ startTime: 10.5, duration: 9.5, section: 'Intro' });
@@ -234,7 +234,7 @@ describe('Tier 3: Cross-Feature Pairwise (20 Tests)', () => {
     assert.strictEqual(added.start_time, 10.5);
     assert.strictEqual(added.end_time, 20.0);
     assert.strictEqual(added.section, 'Intro');
-    assert.ok(project.atmosphere.some((a) => added.start_time >= a.start_time && added.start_time <= a.end_time));
+    assert.ok(project.score.sections.some((s) => added.start_time >= s.start_time && added.start_time <= s.end_time));
   });
 
   test('T3-15: F15 (MCP Server) ↔ F4 (WebSocket Fallback): Disconnected WebSocket triggers transparent read/write to project file', () => {
@@ -287,11 +287,8 @@ describe('Tier 3: Cross-Feature Pairwise (20 Tests)', () => {
     assert.strictEqual(manifest.shots[0].end_time, manifest.shots[1].start_time);
   });
 
-  test('T3-19: F6 (Atmosphere Track) ↔ F17 (RunPod Compiler): Lighting macro-blocks inject color temperature into Wan 2.1', () => {
+  test('T3-19: F6 (Prompt Injection) ↔ F17 (RunPod Compiler): Shot visual ambient descriptors pass into Wan 2.1 prompt', () => {
     const project = createMockProject({
-      atmosphere: [
-        { id: 'atm_1', start_time: 0.0, end_time: 60.0, state: 'NOCHE_PENUMBRA', color_temp: '4200K' }
-      ],
       shots: [
         { id: 1, start_time: 0.0, end_time: 10.0, prompt: 'Dark hallway, 4200K ambient' }
       ]

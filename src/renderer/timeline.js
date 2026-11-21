@@ -2,12 +2,11 @@
  * Timeline Director Suite — Interactive Multitrack Timeline Engine
  * Universal Module (Node.js & Browser)
  *
- * Implements 5 synchronized tracks:
+ * Implements synchronized multitrack editing:
  *   Track 1: Musical Score & Bars (1..105 at 93 BPM)
- *   Track 2: Atmosphere & Etalonaje (Noche, Ruptura, Alba)
- *   Track 3: Shots & Storyboard (Trim handles, Seam handles, Day Zero procedural cards)
- *   Track 4: Subtitles & Vocals (Singer color-coded: Vega, Nova, Duo, Instrumental)
- *   Track 5: Direction Pins (RunPod & LatentSync markers)
+ *   Track 2: Shots & Storyboard (Trim handles, Seam handles, Day Zero procedural cards)
+ *   Track 3: Subtitles & Vocals (Singer color-coded: Vega, Nova, Duo, Instrumental)
+ *   Track 4: Direction Pins (RunPod & LatentSync markers)
  *
  * Edit Modes: Selection [V], Rolling Edit [N], Ripple Edit [R]
  * Snapping: Magnetic BPM snapping to bars/beats with [B] toggle and Shift-key bypass.
@@ -161,39 +160,6 @@
     };
   }
 
-  const DEFAULT_ATMOSPHERE = [
-    {
-      id: 'atm_1',
-      start_time: 0.0,
-      end_time: 61.94,
-      state: 'ESTADO_01_NOCHE_PENUMBRA',
-      title: 'Noche Penumbra (4200K)',
-      color_temp: '4200K',
-      css_class: 'atm-noche',
-      prompt: 'Gothic cathedral gloom, cool 4200K ambient, dim overhead key light on grand piano, faint purple and cyan bioluminescence, obsidian floor reflections'
-    },
-    {
-      id: 'atm_2',
-      start_time: 61.94,
-      end_time: 185.81,
-      state: 'ESTADO_02_RUPTURA_DROP',
-      title: 'Ruptura Drop-D (6500K / 2800K)',
-      color_temp: '6500K / 2800K',
-      css_class: 'atm-ruptura',
-      prompt: 'Symphonic metal concert breakdown, violent cold 6500K strobe flashes, warm 2800K tube amp glow, golden pyrotechnics, celestial rose window in violet and gold'
-    },
-    {
-      id: 'atm_3',
-      start_time: 185.81,
-      end_time: 270.52,
-      state: 'ESTADO_03_ALBA_RESONANCIA',
-      title: 'Alba Resonancia (Luz Dorada)',
-      color_temp: '5500K',
-      css_class: 'atm-alba',
-      prompt: 'Dawn resonance, majestic golden morning rays breaking through high stained glass, volumetric haze, ethereal sunrise over obsidian mirror floor'
-    }
-  ];
-
   const DEFAULT_SCORE_SECTIONS = [
     { name: 'Intro', start_bar: 1, end_bar: 9, start_time: 0.0, end_time: 23.226, color: '#4338ca' },
     { name: 'Verse', start_bar: 10, end_bar: 25, start_time: 23.226, end_time: 64.516, color: '#7e22ce' },
@@ -222,7 +188,6 @@
       this.bpmSnapEnabled = options.bpmSnapEnabled !== undefined ? options.bpmSnapEnabled : true;
       this.currentTime = 0.0;
       this.activeShotId = 1;
-      this.activeAtmosphereId = 'atm_1';
       this.activeScoreSectionIndex = -1;
       this.scoreSections = (options.scoreData && options.scoreData.sections)
         ? JSON.parse(JSON.stringify(options.scoreData.sections))
@@ -231,14 +196,12 @@
       // Project datasets
       this.shots = options.shots ? JSON.parse(JSON.stringify(options.shots)) : [];
       this.scoreData = options.scoreData || null;
-      this.atmosphere = options.atmosphere ? JSON.parse(JSON.stringify(options.atmosphere)) : JSON.parse(JSON.stringify(DEFAULT_ATMOSPHERE));
       this.subtitles = options.subtitles ? JSON.parse(JSON.stringify(options.subtitles)) : [];
       this.pins = options.pins ? JSON.parse(JSON.stringify(options.pins)) : [];
 
       // Callbacks
       this.onSeekCallbacks = [];
       this.onShotSelectCallbacks = [];
-      this.onAtmosphereSelectCallbacks = [];
       this.onVoiceSelectCallbacks = [];
       this.onVoiceChangeCallbacks = [];
       this.onProjectChangeCallbacks = [];
@@ -261,7 +224,6 @@
       this.rulerPlayheadBadge = typeof document !== 'undefined' ? document.getElementById('ruler-playhead-badge') : null;
       this.trackLanes = typeof document !== 'undefined' ? document.getElementById('track-lanes') : null;
       this.laneScore = typeof document !== 'undefined' ? document.getElementById('lane-score-content') : null;
-      this.laneAtmosphere = typeof document !== 'undefined' ? document.getElementById('lane-atmosphere-content') : null;
       this.laneShots = typeof document !== 'undefined' ? document.getElementById('lane-shots-content') : null;
       this.laneSubtitles = typeof document !== 'undefined' ? document.getElementById('lane-subtitles-content') : null;
       this.lanePins = typeof document !== 'undefined' ? document.getElementById('lane-pins-content') : null;
@@ -328,9 +290,6 @@
     init(projectData = {}, scoreData = null) {
       if (projectData.shots && projectData.shots.length > 0) {
         this.shots = JSON.parse(JSON.stringify(projectData.shots));
-      }
-      if (projectData.atmosphere && projectData.atmosphere.length > 0) {
-        this.atmosphere = JSON.parse(JSON.stringify(projectData.atmosphere));
       }
       if (projectData.subtitles && projectData.subtitles.length > 0) {
         this.subtitles = JSON.parse(JSON.stringify(projectData.subtitles));
@@ -512,13 +471,6 @@
       this.renderTrackScore();
     }
 
-    setAtmosphere(atmosphere) {
-      if (Array.isArray(atmosphere)) {
-        this.atmosphere = JSON.parse(JSON.stringify(atmosphere));
-        if (this.laneAtmosphere) this.renderTrackAtmosphere();
-      }
-    }
-
     setSubtitles(subtitles) {
       if (Array.isArray(subtitles)) {
         this.subtitles = JSON.parse(JSON.stringify(subtitles));
@@ -694,16 +646,6 @@
         this.currentBarDisplay.textContent = `COMPÁS ${currentBar} / 105`;
       }
 
-      // Dynamic atmosphere tracking under playhead
-      const atmAtTime = this.getAtmosphereAtTime(t);
-      if (atmAtTime && atmAtTime.id !== this.activeAtmosphereId) {
-        this.activeAtmosphereId = atmAtTime.id;
-        this.updateActiveAtmosphereHighlight();
-        for (const cb of this.onAtmosphereSelectCallbacks) {
-          cb(atmAtTime, source);
-        }
-      }
-
       // Dynamic score section tracking under playhead
       const secIdx = this.getScoreSectionIndexAtTime(t);
       if (secIdx !== -1 && secIdx !== this.activeScoreSectionIndex) {
@@ -755,7 +697,6 @@
     render() {
       this.renderRuler();
       this.renderTrackScore();
-      if (this.laneAtmosphere) this.renderTrackAtmosphere();
       if (this.timelineMode === 'takes') {
         this.renderTrackTakes();
       } else {
@@ -893,76 +834,6 @@
           tick.appendChild(lbl);
         }
         this.laneScore.appendChild(tick);
-      }
-    }
-
-    renderTrackAtmosphere() {
-      if (!this.laneAtmosphere) return;
-      this.laneAtmosphere.innerHTML = '';
-
-      for (let i = 0; i < this.atmosphere.length; i++) {
-        const atm = this.atmosphere[i];
-        const leftPercent = (atm.start_time / this.totalDuration) * 100;
-        const widthPercent = ((atm.end_time - atm.start_time) / this.totalDuration) * 100;
-
-        const block = document.createElement('div');
-        block.className = `atmosphere-block ${atm.css_class || 'atm-noche'}`;
-        if (atm.id === this.activeAtmosphereId) {
-          block.classList.add('selected');
-        }
-        block.dataset.atmId = atm.id;
-        block.style.left = `${leftPercent}%`;
-        block.style.width = `${Math.max(1.0, widthPercent)}%`;
-
-        // Left trim handle
-        const handleLeft = document.createElement('div');
-        handleLeft.className = 'trim-handle trim-left';
-        handleLeft.title = 'Recortar inicio de atmósfera';
-        handleLeft.addEventListener('mousedown', (e) => {
-          e.stopPropagation();
-          this.startDrag(e, 'trim-atm-left', atm.id);
-        });
-        block.appendChild(handleLeft);
-
-        // Right trim handle
-        const handleRight = document.createElement('div');
-        handleRight.className = 'trim-handle trim-right';
-        handleRight.title = 'Recortar fin de atmósfera';
-        handleRight.addEventListener('mousedown', (e) => {
-          e.stopPropagation();
-          this.startDrag(e, 'trim-atm-right', atm.id);
-        });
-        block.appendChild(handleRight);
-
-        // Rolling seam handle (between atm i and atm i+1)
-        if (i < this.atmosphere.length - 1) {
-          const seam = document.createElement('div');
-          seam.className = 'seam-handle';
-          seam.title = 'Rolling Edit frontera de atmósfera';
-          seam.addEventListener('mousedown', (e) => {
-            e.stopPropagation();
-            this.startDrag(e, 'seam-atm', atm.id);
-          });
-          block.appendChild(seam);
-        }
-
-        const label = document.createElement('span');
-        label.className = 'atm-block-label';
-        label.textContent = `${atm.title || atm.state} (${atm.color_temp || ''})`;
-        block.appendChild(label);
-
-        block.title = `${atm.title || atm.state} [${atm.color_temp || ''}] ${atm.start_time.toFixed(1)}s - ${atm.end_time.toFixed(1)}s`;
-
-        // Click to select & seek
-        block.addEventListener('click', (e) => {
-          e.stopPropagation();
-          if (this._justScrubbed) return;
-          this.selectAtmosphere(atm.id, 'user_click');
-          const clickTime = this.getTimeFromEvent(e);
-          this.seekTo(clickTime);
-        });
-
-        this.laneAtmosphere.appendChild(block);
       }
     }
 
@@ -1752,12 +1623,6 @@
         }
       } else if (this.dragType === 'seam') {
         this.trimRolling(this.activeDragShotId, candidateTime, { shiftKey: e.shiftKey });
-      } else if (this.dragType === 'trim-atm-left') {
-        this.trimAtmosphereStandard(this.activeDragShotId, 'left', candidateTime, { shiftKey: e.shiftKey });
-      } else if (this.dragType === 'trim-atm-right') {
-        this.trimAtmosphereStandard(this.activeDragShotId, 'right', candidateTime, { shiftKey: e.shiftKey });
-      } else if (this.dragType === 'seam-atm') {
-        this.trimAtmosphereRolling(this.activeDragShotId, candidateTime, { shiftKey: e.shiftKey });
       } else if (this.dragType === 'trim-vox-left') {
         const vIdx = this.activeDragVoiceIdx !== null ? this.activeDragVoiceIdx : this.activeDragShotId;
         this.trimVoice(vIdx, 'left', candidateTime, { shiftKey: e.shiftKey });
@@ -1987,7 +1852,7 @@
     }
 
     // =========================================================================
-    // Atmosphere & Lighting Track Management & Editing
+    // Musical Score Track Management
     // =========================================================================
 
     getScoreSectionIndexAtTime(seconds) {
@@ -2012,204 +1877,6 @@
         block.classList.toggle('active', isCurrent);
         block.classList.toggle('selected', isCurrent);
       });
-    }
-
-    getAtmosphereAtTime(seconds) {
-      const t = Math.max(0.0, Math.min(this.totalDuration, Number(seconds) || 0.0));
-      return this.atmosphere.find(a => t >= a.start_time && t < a.end_time) ||
-             this.atmosphere[this.atmosphere.length - 1] || null;
-    }
-
-    updateActiveAtmosphereHighlight() {
-      if (!this.laneAtmosphere) return;
-      const blocks = this.laneAtmosphere.querySelectorAll('.atmosphere-block');
-      blocks.forEach((block) => {
-        const isCurrent = (block.dataset.atmId === this.activeAtmosphereId);
-        block.classList.toggle('selected', isCurrent);
-      });
-    }
-
-    onAtmosphereSelect(callback) {
-      if (typeof callback === 'function') {
-        this.onAtmosphereSelectCallbacks.push(callback);
-      }
-    }
-
-    selectAtmosphere(atmId, source = 'user') {
-      this.activeAtmosphereId = String(atmId);
-      this.updateActiveAtmosphereHighlight();
-      const atm = this.getActiveAtmosphere();
-      if (atm) {
-        for (const cb of this.onAtmosphereSelectCallbacks) {
-          cb(atm, source);
-        }
-      }
-      return atm;
-    }
-
-    getActiveAtmosphere() {
-      return this.atmosphere.find((a) => a.id === this.activeAtmosphereId) || this.atmosphere[0] || null;
-    }
-
-    updateAtmosphere(atmId, fields = {}) {
-      const atm = this.atmosphere.find((a) => a.id === atmId);
-      if (!atm) return null;
-      if (fields.new_boundary !== undefined && typeof fields.new_boundary === 'number') {
-        this.trimAtmosphereRolling(atmId, fields.new_boundary);
-      }
-      if (fields.state !== undefined) atm.state = String(fields.state);
-      if (fields.title !== undefined) atm.title = String(fields.title);
-      if (fields.color_temp !== undefined) atm.color_temp = String(fields.color_temp);
-      if (fields.css_class !== undefined) atm.css_class = String(fields.css_class);
-      if (fields.prompt !== undefined) atm.prompt = String(fields.prompt);
-      if (this.laneAtmosphere) this.renderTrackAtmosphere();
-      this.notifyProjectChange();
-      return atm;
-    }
-
-    updateActiveAtmosphere(fields = {}) {
-      return this.updateAtmosphere(this.activeAtmosphereId, fields);
-    }
-
-    trimAtmosphereRolling(atmId, newBoundary, options = {}) {
-      const idx = this.atmosphere.findIndex((a) => a.id === atmId);
-      if (idx === -1 || idx === this.atmosphere.length - 1) {
-        return { success: false, error: 'Cannot roll last atmosphere boundary', atmosphere: this.atmosphere };
-      }
-
-      const atmA = this.atmosphere[idx];
-      const atmB = this.atmosphere[idx + 1];
-
-      let targetSeam = Number(this.snapTime(newBoundary, options));
-
-      // Clamp left
-      if (targetSeam - atmA.start_time < this.minDuration) {
-        targetSeam = atmA.start_time + this.minDuration;
-      }
-      // Clamp right
-      if (atmB.end_time - targetSeam < this.minDuration) {
-        targetSeam = atmB.end_time - this.minDuration;
-      }
-
-      atmA.end_time = Number(targetSeam.toFixed(6));
-      atmB.start_time = Number(targetSeam.toFixed(6));
-
-      if (this.laneAtmosphere) this.renderTrackAtmosphere();
-      const active = this.getActiveAtmosphere();
-      if (active) {
-        for (const cb of this.onAtmosphereSelectCallbacks) {
-          cb(active);
-        }
-      }
-      this.notifyProjectChange();
-      return { success: true, atmosphere: this.atmosphere };
-    }
-
-    trimAtmosphereStandard(atmId, handle, candidateTime, options = {}) {
-      const idx = this.atmosphere.findIndex((a) => a.id === atmId);
-      if (idx === -1) return { success: false, error: 'Atmosphere not found', atmosphere: this.atmosphere };
-
-      const atm = this.atmosphere[idx];
-      const snappedTime = this.snapTime(candidateTime, options);
-
-      if (handle === 'left') {
-        const lowerBound = idx === 0 ? 0.0 : this.atmosphere[idx - 1].end_time;
-        const upperBound = atm.end_time - this.minDuration;
-        const clampedStart = Math.min(upperBound, Math.max(lowerBound, snappedTime));
-        atm.start_time = Number(clampedStart.toFixed(6));
-        if (idx > 0) {
-          this.atmosphere[idx - 1].end_time = atm.start_time;
-        }
-      } else if (handle === 'right') {
-        const lowerBound = atm.start_time + this.minDuration;
-        const upperBound = idx === this.atmosphere.length - 1 ? this.totalDuration : this.atmosphere[idx + 1].start_time;
-        const clampedEnd = Math.min(upperBound, Math.max(lowerBound, snappedTime));
-        atm.end_time = Number(clampedEnd.toFixed(6));
-        if (idx < this.atmosphere.length - 1) {
-          this.atmosphere[idx + 1].start_time = atm.end_time;
-        }
-      }
-
-      if (this.laneAtmosphere) this.renderTrackAtmosphere();
-      const active = this.getActiveAtmosphere();
-      if (active) {
-        for (const cb of this.onAtmosphereSelectCallbacks) {
-          cb(active);
-        }
-      }
-      this.notifyProjectChange();
-      return { success: true, atmosphere: this.atmosphere };
-    }
-
-    splitAtmosphereAtTime(splitTime, fields = {}) {
-      const t = splitTime !== undefined && splitTime !== null ? Number(splitTime) : this.currentTime;
-      let idx = this.atmosphere.findIndex((a) => t > a.start_time + this.minDuration && t < a.end_time - this.minDuration);
-      if (idx === -1) {
-        const active = this.getActiveAtmosphere();
-        if (!active) return { success: false, error: 'No atmosphere to split' };
-        idx = this.atmosphere.findIndex((a) => a.id === active.id);
-        if (idx === -1) return { success: false, error: 'Active atmosphere not found' };
-      }
-
-      const target = this.atmosphere[idx];
-      let splitPoint = t;
-      if (splitPoint <= target.start_time + this.minDuration || splitPoint >= target.end_time - this.minDuration) {
-        splitPoint = (target.start_time + target.end_time) / 2;
-      }
-
-      const snappedSplit = this.snapTime(splitPoint);
-      const newEnd = Number(snappedSplit.toFixed(6));
-      const oldEnd = target.end_time;
-
-      target.end_time = newEnd;
-
-      const newId = fields.id || `atm_${Date.now()}`;
-      const newAtm = {
-        id: newId,
-        start_time: newEnd,
-        end_time: oldEnd,
-        state: fields.state || `${target.state}_VAR`,
-        title: fields.title || `${target.title || target.state} (Variación)`,
-        color_temp: fields.color_temp || target.color_temp || '5000K',
-        css_class: fields.css_class || target.css_class || 'atm-noche',
-        prompt: fields.prompt !== undefined ? String(fields.prompt) : (target.prompt || '')
-      };
-
-      this.atmosphere.splice(idx + 1, 0, newAtm);
-      this.selectAtmosphere(newId);
-      if (this.laneAtmosphere) this.renderTrackAtmosphere();
-      this.notifyProjectChange();
-      return { success: true, newAtmosphere: newAtm, atmosphere: this.atmosphere };
-    }
-
-    deleteAtmosphere(atmId = null) {
-      const idToDelete = atmId || this.activeAtmosphereId;
-      if (this.atmosphere.length <= 1) {
-        return { success: false, error: 'Cannot delete the only atmosphere track segment' };
-      }
-
-      const idx = this.atmosphere.findIndex((a) => a.id === idToDelete);
-      if (idx === -1) return { success: false, error: 'Atmosphere not found' };
-
-      const target = this.atmosphere[idx];
-      if (idx > 0) {
-        this.atmosphere[idx - 1].end_time = target.end_time;
-        this.activeAtmosphereId = this.atmosphere[idx - 1].id;
-      } else {
-        this.atmosphere[1].start_time = target.start_time;
-        this.activeAtmosphereId = this.atmosphere[1].id;
-      }
-
-      this.atmosphere.splice(idx, 1);
-      if (this.laneAtmosphere) this.renderTrackAtmosphere();
-      const active = this.getActiveAtmosphere();
-      if (active) {
-        for (const cb of this.onAtmosphereSelectCallbacks) {
-          cb(active);
-        }
-      }
-      this.notifyProjectChange();
-      return { success: true, atmosphere: this.atmosphere };
     }
 
     notifyProjectChange() {

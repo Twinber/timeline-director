@@ -685,16 +685,6 @@ class ProjectStateManager:
 
     def update_shot(self, shot_id, patch=None, updates=None):
         data = patch or updates or {}
-        raw_id = str(shot_id)
-        if raw_id.startswith("atm_"):
-            for a in self.state.get("atmosphere", []):
-                if a.get("id") == raw_id:
-                    for k, v in data.items():
-                        a[k] = v
-                    self._atomic_save()
-                    return {"status": "ok", "atmosphere": a}
-            raise KeyError(f"Atmosphere ID {shot_id} not found in project")
-
         try:
             target_id = int(shot_id)
         except (ValueError, TypeError):
@@ -1226,7 +1216,7 @@ MCP_TOOLS = [
     },
     {
         "name": "director_open_project",
-        "description": "Carga un proyecto completo de Timeline Director desde su archivo JSON/TLPROJ, actualizando pistas, planos, reparto, atmósfera y medios.",
+        "description": "Carga un proyecto completo de Timeline Director desde su archivo JSON/TLPROJ, actualizando pistas, planos, reparto y medios.",
         "inputSchema": {
             "type": "object",
             "required": ["project_path"],
@@ -1247,7 +1237,7 @@ MCP_TOOLS = [
     },
     {
         "name": "director_new_project",
-        "description": "Crea un nuevo proyecto en blanco en Timeline Director con estructura inicial de pistas, plantilla de plano 01 y atmósfera limpia.",
+        "description": "Crea un nuevo proyecto en blanco en Timeline Director con estructura inicial de pistas y plantilla de plano 01.",
         "inputSchema": {
             "type": "object",
             "properties": {

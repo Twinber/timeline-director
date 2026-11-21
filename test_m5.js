@@ -322,7 +322,7 @@ print(json.dumps({"m24": m24, "m60": m60}))
     // 5.1 Base prompt + Single Cast
     const shotVega = manifest.shots.find((s) => s.shot_id === 2);
     assert.ok(shotVega, 'Shot 2 must exist');
-    assert.ok(shotVega.wan21.prompt.includes('Plano medio de Vega'));
+    assert.ok(shotVega.wan21.prompt.includes('Vega is already in active, soaring ethereal vocalise'));
     assert.ok(shotVega.wan21.prompt.includes('Cast: Vega (Contralto profunda'));
 
     // 5.2 Duo Cast Concatenation

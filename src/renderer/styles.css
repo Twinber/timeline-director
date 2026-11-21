@@ -3419,52 +3419,6 @@ button {
   z-index: 5 !important;
 }
 
-.atmosphere-block {
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  border-radius: 4px;
-  padding: 4px 8px;
-  font-size: 10px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: pointer;
-  user-select: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, outline 0.15s ease, filter 0.15s ease;
-}
-
-.atmosphere-block:hover {
-  filter: brightness(1.2);
-  outline: 1px solid var(--accent-cyan);
-  box-shadow: 0 0 8px rgba(56, 189, 248, 0.3);
-}
-
-.atmosphere-block.selected {
-  outline: 2px solid var(--accent-cyan);
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
-  z-index: 5;
-}
-
-.atm-noche {
-  background: rgba(30, 41, 59, 0.5);
-  border: 1px solid rgba(100, 116, 139, 0.4);
-  color: #94a3b8;
-}
-
-.atm-ruptura {
-  background: rgba(245, 158, 11, 0.15);
-  border: 1px solid rgba(245, 158, 11, 0.4);
-  color: #fbbf24;
-}
-
-.atm-alba {
-  background: rgba(56, 189, 248, 0.15);
-  border: 1px solid rgba(56, 189, 248, 0.4);
-  color: #38bdf8;
-}
-
 .btn-subtle-danger {
   background: rgba(239, 68, 68, 0.12);
   border: 1px solid rgba(239, 68, 68, 0.35);

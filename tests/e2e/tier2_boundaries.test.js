@@ -306,9 +306,8 @@ describe('Tier 2: Boundary & Corner Cases (90 Tests)', () => {
   // ---------------------------------------------------------------------------
   describe('Feature 6: 5 Multitrack Timeline Tracks Boundaries', () => {
     test('T2-F06-01: Empty Project State Rendering', () => {
-      const emptyProject = createMockProject({ shots: [], atmosphere: [] });
+      const emptyProject = createMockProject({ shots: [] });
       assert.strictEqual(emptyProject.shots.length, 0);
-      assert.strictEqual(emptyProject.atmosphere.length, 0);
     });
 
     test('T2-F06-02: High-Density Shot Volume Performance (100+ Shots)', () => {

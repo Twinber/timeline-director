@@ -321,11 +321,10 @@ describe('Tier 1: Feature Coverage (90 Tests)', () => {
       assert.ok(Array.isArray(project.score.sections));
     });
 
-    test('T1-F06-02: Track 2 (Atmosphere) Lighting State Blocks', () => {
-      assert.ok(Array.isArray(project.atmosphere));
-      assert.strictEqual(project.atmosphere.length, 3);
-      assert.strictEqual(project.atmosphere[0].state, 'ESTADO_01_NOCHE_PENUMBRA');
-      assert.strictEqual(project.atmosphere[0].color_temp, '4200K');
+    test('T1-F06-02: Track 2 (Storyboard Shots) Temporal Layout', () => {
+      assert.ok(Array.isArray(project.shots));
+      assert.ok(project.shots.length > 0);
+      assert.strictEqual(project.shots[0].start_time, 0.0);
     });
 
     test('T1-F06-03: Track 3 (Shots / Storyboard) Blocks with Thumbnails', () => {
@@ -658,7 +657,7 @@ describe('Tier 1: Feature Coverage (90 Tests)', () => {
     });
 
     test('T1-F12-02: Character Attribute Validation', () => {
-      const castManager = new CastManager();
+      const castManager = new CastManager(createMockCast());
       const vega = castManager.getCharacter('Vega');
       assert.strictEqual(vega.color, '#fc84c0');
       assert.strictEqual(vega.name, 'Vega');
@@ -841,11 +840,9 @@ describe('Tier 1: Feature Coverage (90 Tests)', () => {
           'director_load_score',
           'director_set_note',
           'director_update_subtitle',
+          'director_add_voice',
+          'director_split_voice',
           'director_export_manifest',
-          'director_get_atmosphere',
-          'director_update_atmosphere',
-          'director_split_atmosphere',
-          'director_delete_atmosphere',
           'director_open_project',
           'director_save_project',
           'director_new_project',
@@ -857,7 +854,7 @@ describe('Tier 1: Feature Coverage (90 Tests)', () => {
         ];
 
         const exposedNames = res.result.tools.map((t) => t.name);
-        assert.strictEqual(exposedNames.length, 22, 'Must expose exactly 22 MCP tools');
+        assert.strictEqual(exposedNames.length, 20, 'Must expose exactly 20 MCP tools');
         for (const tool of requiredTools) {
           assert.ok(exposedNames.includes(tool), `Missing required MCP tool: ${tool}`);
         }
@@ -936,7 +933,7 @@ describe('Tier 1: Feature Coverage (90 Tests)', () => {
       assertValidRunPodManifest(manifest);
     });
 
-    test('T1-F15-06: Atmosphere Management MCP Tools (get, update, split, delete)', async () => {
+    test('T1-F15-06: Direction Notes and Queue MCP Tools over Stdio', async () => {
       const serverScript = path.resolve(__dirname, '../../mcp_server/server.py');
       const child = spawn('python3', [serverScript, '--offline'], {
         cwd: path.resolve(__dirname, '../..'),
@@ -970,39 +967,26 @@ describe('Tier 1: Feature Coverage (90 Tests)', () => {
           });
         }
 
-        // 1. get_atmosphere
-        const getRes = await callRpc('tools/call', { name: 'director_get_atmosphere', arguments: { time: 10.0 } });
-        assert.strictEqual(getRes.result.isError, false);
-        const getData = JSON.parse(getRes.result.content[0].text);
-        assert.ok(getData.activeAtmosphere && getData.activeAtmosphere.id === 'atm_1');
+        // 1. director_get_cast
+        const castRes = await callRpc('tools/call', { name: 'director_get_cast', arguments: {} });
+        assert.strictEqual(castRes.result.isError, false);
+        const castData = JSON.parse(castRes.result.content[0].text);
+        assert.ok(castData.cast);
 
-        // 2. update_atmosphere
-        const updRes = await callRpc('tools/call', {
-          name: 'director_update_atmosphere',
-          arguments: { atmosphere_id: 'atm_1', prompt: 'Prompt actualizado para Wan 2.1' }
+        // 2. director_set_note
+        const noteRes = await callRpc('tools/call', {
+          name: 'director_set_note',
+          arguments: { shot_id: 1, note: 'Nota de dirección de prueba' }
         });
-        assert.strictEqual(updRes.result.isError, false);
-        const updData = JSON.parse(updRes.result.content[0].text);
-        assert.strictEqual(updData.atmosphere.prompt, 'Prompt actualizado para Wan 2.1');
+        assert.strictEqual(noteRes.result.isError, false);
+        const noteData = JSON.parse(noteRes.result.content[0].text);
+        assert.strictEqual(noteData.status, 'ok');
 
-        // 3. split_atmosphere
-        const splitRes = await callRpc('tools/call', {
-          name: 'director_split_atmosphere',
-          arguments: { time: 35.0, title: 'Tramo Cenital Claraboya' }
-        });
-        assert.strictEqual(splitRes.result.isError, false);
-        const splitData = JSON.parse(splitRes.result.content[0].text);
-        const newId = splitData.newAtmosphere.id;
-        assert.ok(newId.startsWith('atm_'));
-
-        // 4. delete_atmosphere
-        const delRes = await callRpc('tools/call', {
-          name: 'director_delete_atmosphere',
-          arguments: { atmosphere_id: newId }
-        });
-        assert.strictEqual(delRes.result.isError, false);
-        const delData = JSON.parse(delRes.result.content[0].text);
-        assert.ok(!delData.atmosphere.some(a => a.id === newId));
+        // 3. director_get_keyframe_queue
+        const qRes = await callRpc('tools/call', { name: 'director_get_keyframe_queue', arguments: {} });
+        assert.strictEqual(qRes.result.isError, false);
+        const qData = JSON.parse(qRes.result.content[0].text);
+        assert.ok(Array.isArray(qData.queue));
       } finally {
         child.kill('SIGTERM');
       }
