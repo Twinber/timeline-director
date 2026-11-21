@@ -16,6 +16,8 @@
     root.smpteToSeconds = utils.smpteToSeconds;
     root.parseTimeToSeconds = utils.parseTimeToSeconds;
     root.formatSMPTE = utils.formatSMPTE;
+    root.toMediaUrl = utils.toMediaUrl;
+    root.toMedia = utils.toMediaUrl;
   }
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
@@ -179,6 +181,27 @@
       .replace(/'/g, '&#039;');
   }
 
+  /**
+   * Convert an absolute local file path to a streaming media-file:// URL.
+   * Uses electronAPI.toMediaUrl when available.
+   * @param {string} filePath
+   * @returns {string}
+   */
+  function toMediaUrl(filePath) {
+    if (!filePath || typeof filePath !== 'string') return '';
+    const trimmed = filePath.trim();
+    if (!trimmed) return '';
+    if (typeof window !== 'undefined' && window.electronAPI && typeof window.electronAPI.toMediaUrl === 'function') {
+      return window.electronAPI.toMediaUrl(trimmed);
+    }
+    if (trimmed.startsWith('media-file://') || trimmed.startsWith('media://') || trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('file://') || trimmed.startsWith('blob:') || trimmed.startsWith('data:')) {
+      return trimmed;
+    }
+    const clean = trimmed.replace(/\\/g, '/');
+    const pathWithSlash = clean.startsWith('/') ? clean : '/' + clean;
+    return `media-file://${encodeURI(pathWithSlash)}`;
+  }
+
   return {
     secondsToSMPTE,
     formatSMPTE,
@@ -189,6 +212,7 @@
     secondsToFrames,
     framesToSeconds,
     clampTime,
-    escapeHtml
+    escapeHtml,
+    toMediaUrl
   };
 });

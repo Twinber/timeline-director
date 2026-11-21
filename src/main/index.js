@@ -27,6 +27,16 @@ if (protocol && protocol.registerSchemesAsPrivileged) {
         bypassCSP: true,
         stream: true
       }
+    },
+    {
+      scheme: 'media',
+      privileges: {
+        secure: true,
+        standard: true,
+        supportFetchAPI: true,
+        bypassCSP: true,
+        stream: true
+      }
     }
   ]);
 }
@@ -261,13 +271,13 @@ function parseRangeHeader(rangeHeader, fileSize) {
   };
 }
 
-// 3. Register media-file:// protocol handler with full Byte-Range (HTTP 206) support
+// 3. Register media-file:// and media:// protocol handlers with full Byte-Range (HTTP 206) support
 function registerMediaProtocol() {
-  protocol.handle('media-file', async (request) => {
+  const handleMediaRequest = async (request) => {
     try {
       const urlObj = new URL(request.url);
       let filePath = decodeURIComponent(urlObj.pathname);
-      // Handle host if present (e.g., media-file://path/to/file)
+      // Handle host if present (e.g., media-file://path/to/file or media:///path)
       if (urlObj.host && urlObj.host !== 'localhost' && !filePath.startsWith('/' + urlObj.host)) {
         filePath = '/' + urlObj.host + filePath;
       }
@@ -319,10 +329,13 @@ function registerMediaProtocol() {
         });
       }
     } catch (err) {
-      console.error('[Protocol] Failed to load media-file URL:', request.url, err.message);
+      console.error('[Protocol] Failed to load media URL:', request.url, err.message);
       return new Response(`Media file error: ${err.message}`, { status: 500 });
     }
-  });
+  };
+
+  protocol.handle('media-file', handleMediaRequest);
+  protocol.handle('media', handleMediaRequest);
 }
 
 // 4. Setup IPC communication

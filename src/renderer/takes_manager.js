@@ -21,12 +21,23 @@
   'use strict';
 
   function toMediaUrl(filePath) {
-    if (!filePath) return '';
-    if (filePath.startsWith('media://') || filePath.startsWith('http://') || filePath.startsWith('https://') || filePath.startsWith('file://')) {
-      return filePath;
+    if (!filePath || typeof filePath !== 'string') return '';
+    const trimmed = filePath.trim();
+    if (!trimmed) return '';
+    if (typeof window !== 'undefined') {
+      if (typeof window.toMedia === 'function') {
+        return window.toMedia(trimmed);
+      }
+      if (window.electronAPI && typeof window.electronAPI.toMediaUrl === 'function') {
+        return window.electronAPI.toMediaUrl(trimmed);
+      }
     }
-    const clean = filePath.replace(/\\/g, '/');
-    return `media://${encodeURI(clean)}`;
+    if (trimmed.startsWith('media-file://') || trimmed.startsWith('media://') || trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('file://') || trimmed.startsWith('blob:') || trimmed.startsWith('data:')) {
+      return trimmed;
+    }
+    const clean = trimmed.replace(/\\/g, '/');
+    const pathWithSlash = clean.startsWith('/') ? clean : '/' + clean;
+    return `media-file://${encodeURI(pathWithSlash)}`;
   }
 
   function extractCleanTitle(rawTitle, id) {
