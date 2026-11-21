@@ -25,7 +25,9 @@ const {
   calculateBarDuration,
   calculateBpmGrid,
   snapToBpm,
-  calculateLatentSyncMargins,
+  splitVoiceSegment,
+  calculateNextPreviewVersion,
+  buildFFmpegAnimaticCommand,
   isPortInUse,
   waitForPort,
   sendWebSocketCommand,
@@ -42,11 +44,9 @@ const {
   DualPlaybackEngine,
   CastManager,
   StoryboardManager,
-  compileRunPodManifest,
   buildFFmpegSliceCommand,
   assertCloseTo,
   assertValidTimecode,
-  assertValidRunPodManifest,
   assertValidProject
 } = require('./helpers.js');
 
@@ -185,45 +185,46 @@ describe('Tier 3: Cross-Feature Pairwise (20 Tests)', () => {
     assert.deepStrictEqual(shot.cast, ['Vega']);
   });
 
-  test('T3-11: F14 (ASS Remap) ↔ F13 (LatentSync Inspector): Singer assignment triggers LatentSync margin calculation', () => {
-    const shot = { id: 3, start_time: 20.0, end_time: 41.0, has_singing: false };
-    const initialMargins = calculateLatentSyncMargins(shot, 270.52, 30.0);
-    assert.strictEqual(initialMargins.pre_roll_sec, 0.0);
+  test('T3-11: F14 (ASS Remap) ↔ F13 (Vocal Track Split): Remapped voice segment splits cleanly and preserves singer styles', () => {
+    const raw = createMockSubtitleASS([{ start: '0:01:00.00', end: '0:01:20.00', style: 'Default', text: 'Singing duet' }]);
+    const parsed = parseASS(raw);
+    remapSinger(parsed.events[0], '1'); // Vega
+    assert.strictEqual(parsed.events[0].Style, 'Vega');
 
-    // Singer assigned
-    shot.has_singing = true;
-    const vocalMargins = calculateLatentSyncMargins(shot, 270.52, 30.0);
-    assertCloseTo(vocalMargins.pre_roll_sec, 0.166667, 0.0001);
-    assertCloseTo(vocalMargins.post_roll_sec, 0.266667, 0.0001);
+    const voiceSegment = { id: 'seg-1', start: 60.0, end: 80.0, singer: parsed.events[0].Style, text: parsed.events[0].Text };
+    const [left, right] = splitVoiceSegment(voiceSegment, 70.0);
+
+    assert.strictEqual(left.singer, 'Vega');
+    assert.strictEqual(right.singer, 'Vega');
+    assert.strictEqual(left.duration, 10.0);
+    assert.strictEqual(right.duration, 10.0);
+    assert.strictEqual(left.duration + right.duration, voiceSegment.end - voiceSegment.start);
   });
 
-  test('T3-12: F13 (LatentSync Margins) ↔ F18 (FFmpeg Slicer): LatentSync audio margins clamped at audio boundaries', () => {
+  test('T3-12: F13 (Vocal Track Timing) ↔ F18 (FFmpeg Slicer): Audio slice boundaries clamped cleanly to timeline boundaries', () => {
     const shot1 = { id: 1, start_time: 0.0, end_time: 10.5, has_singing: true };
     const shot14 = { id: 14, start_time: 245.0, end_time: 270.518667, has_singing: true };
 
     const cmd1 = buildFFmpegSliceCommand(shot1, 'master.wav', 'out1.wav', 270.518667, 30.0);
     assert.strictEqual(parseFloat(cmd1[3]), 0.0); // Clamped at 0.0
+    assertCloseTo(parseFloat(cmd1[5]), 10.5, 0.001);
 
     const cmd14 = buildFFmpegSliceCommand(shot14, 'master.wav', 'out14.wav', 270.518667, 30.0);
-    assertCloseTo(parseFloat(cmd14[3]), 244.833333, 0.001);
-    assertCloseTo(parseFloat(cmd14[5]), 25.685334, 0.001); // Clamped at 270.518667
+    assertCloseTo(parseFloat(cmd14[3]), 245.0, 0.001);
+    assertCloseTo(parseFloat(cmd14[5]), 25.518667, 0.001); // Clamped at 270.518667
   });
 
-  test('T3-13: F12 (Cast Descriptors) ↔ F17 (RunPod Compiler): Compiler joins shot prompt, character sheet, and Wan 2.1 descriptors', () => {
-    const project = createMockProject({
-      shots: [{
-        id: 1,
-        title: 'Shot 01',
-        start_time: 0.0,
-        end_time: 10.0,
-        prompt: 'Cathedral view',
-        cast: ['Vega'],
-        runpod_notes: { spatial_anchor: 'Left angle' }
-      }]
-    });
-    const manifest = compileRunPodManifest(project);
-    assert.ok(manifest.shots[0].wan21.prompt.includes('Vega (cyberpunk lyre singer)'));
-    assert.ok(manifest.shots[0].wan21.prompt.includes('Framing: Left angle'));
+  test('T3-13: F11 (Keyframe Injection) ↔ F17 (Animatic Generator): Injected shot keyframes assemble into FFmpeg concat filter command', () => {
+    const shots = [
+      { id: 1, duration: 5.0, image_path: 'shot_01.png' },
+      { id: 2, duration: 8.0, image_path: 'shot_02.png' }
+    ];
+    const cmd = buildFFmpegAnimaticCommand(shots, 'master.wav', 'preview_v02.mp4', 30.0);
+    assert.strictEqual(cmd[0], 'ffmpeg');
+    assert.ok(cmd.includes('preview_v02.mp4'));
+    assert.ok(cmd.includes('-filter_complex'));
+    const filterArg = cmd[cmd.indexOf('-filter_complex') + 1];
+    assert.ok(filterArg.includes('concat=n=2:v=1:a=0'));
   });
 
   test('T3-14: F15 (MCP Add Shot) ↔ F6 (Multitrack Tracks): Adding shot via MCP aligns across Score and Musical Sections', () => {
@@ -266,35 +267,40 @@ describe('Tier 3: Cross-Feature Pairwise (20 Tests)', () => {
     assert.ok(serverEntry.args[0].endsWith('server.py'));
   });
 
-  test('T3-17: F17 (RunPod Compiler) ↔ CLI --test-dry-run: Dry-run mode validates manifest without disk write', () => {
-    const project = createMockProject();
-    const manifest = compileRunPodManifest(project);
-    assertValidRunPodManifest(manifest);
-    assert.strictEqual(fs.existsSync(path.join(tempDir, 'runpod_manifest.json')), false);
+  test('T3-17: F17 (Preview Versioning) ↔ Local Storage: Preview version auto-increments with existing files on disk', () => {
+    const existingPreviews = ['preview_v01.mp4', 'preview_v02.mp4'];
+    const nextVer = calculateNextPreviewVersion(existingPreviews);
+    assert.strictEqual(nextVer, 'v03');
+    const cmd = buildFFmpegAnimaticCommand([{ id: 1, duration: 10.0, image_path: 'shot1.png' }], 'master.wav', `preview_${nextVer}.mp4`);
+    assert.ok(cmd.includes('preview_v03.mp4'));
   });
 
-  test('T3-18: F8 (Rolling Edit) ↔ F17 (RunPod Manifest): Seam adjustment preserves continuous coverage in exported manifest', () => {
-    const project = createMockProject({
-      shots: [
-        { id: 1, start_time: 0.0, end_time: 10.0, duration: 10.0 },
-        { id: 2, start_time: 10.0, end_time: 20.0, duration: 10.0 }
-      ]
-    });
-    applyEdit('rolling', { shotId: 1, newBoundary: 12.0 }, project.shots);
-    const manifest = compileRunPodManifest(project);
-    assert.strictEqual(manifest.shots[0].end_time, 12.0);
-    assert.strictEqual(manifest.shots[1].start_time, 12.0);
-    assert.strictEqual(manifest.shots[0].end_time, manifest.shots[1].start_time);
+  test('T3-18: F8 (Rolling Edit) ↔ F18 (FFmpeg Slicer): Rolling edit seam adjustment preserves continuous audio slice coverage', () => {
+    const shots = [
+      { id: 1, start_time: 0.0, end_time: 10.0, duration: 10.0 },
+      { id: 2, start_time: 10.0, end_time: 20.0, duration: 10.0 }
+    ];
+    applyEdit('rolling', { shotId: 1, newBoundary: 12.0 }, shots);
+    const cmd1 = buildFFmpegSliceCommand(shots[0], 'master.wav', 'out1.wav', 20.0, 30.0);
+    const cmd2 = buildFFmpegSliceCommand(shots[1], 'master.wav', 'out2.wav', 20.0, 30.0);
+
+    assert.strictEqual(parseFloat(cmd1[3]), 0.0);
+    assert.strictEqual(parseFloat(cmd1[5]), 12.0);
+    assert.strictEqual(parseFloat(cmd2[3]), 12.0);
+    assert.strictEqual(parseFloat(cmd2[5]), 8.0);
+    assert.strictEqual(parseFloat(cmd1[3]) + parseFloat(cmd1[5]), parseFloat(cmd2[3]));
   });
 
-  test('T3-19: F6 (Prompt Injection) ↔ F17 (RunPod Compiler): Shot visual ambient descriptors pass into Wan 2.1 prompt', () => {
-    const project = createMockProject({
-      shots: [
-        { id: 1, start_time: 0.0, end_time: 10.0, prompt: 'Dark hallway, 4200K ambient' }
-      ]
-    });
-    const manifest = compileRunPodManifest(project);
-    assert.ok(manifest.shots[0].wan21.prompt.includes('4200K'));
+  test('T3-19: F17 (Animatic Generator) ↔ Audio Master: Animatic generation links master audio stream to concatenated video track', () => {
+    const shots = [
+      { id: 1, duration: 7.74, image_path: 'shot_01.png' }
+    ];
+    const cmd = buildFFmpegAnimaticCommand(shots, '/path/to/master.wav', 'out.mp4', 24.0);
+    assert.ok(cmd.includes('-i'));
+    assert.ok(cmd.includes('/path/to/master.wav'));
+    assert.ok(cmd.includes('-shortest'));
+    assert.ok(cmd.includes('-r'));
+    assert.strictEqual(cmd[cmd.indexOf('-r') + 1], '24');
   });
 
   test('T3-20: F1 (Electron Shell) ↔ F4 (WebSocket Collision): Shell survives port collision on 49152 without crashing', () => {

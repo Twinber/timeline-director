@@ -28,7 +28,9 @@ const {
   calculateBarDuration,
   calculateBpmGrid,
   snapToBpm,
-  calculateLatentSyncMargins,
+  splitVoiceSegment,
+  calculateNextPreviewVersion,
+  buildFFmpegAnimaticCommand,
   isPortInUse,
   waitForPort,
   sendWebSocketCommand,
@@ -45,12 +47,10 @@ const {
   DualPlaybackEngine,
   CastManager,
   StoryboardManager,
-  compileRunPodManifest,
   buildFFmpegSliceCommand,
   escapeHtml,
   assertCloseTo,
   assertValidTimecode,
-  assertValidRunPodManifest,
   assertValidProject
 } = require('./helpers.js');
 
@@ -578,7 +578,7 @@ describe('Tier 2: Boundary & Corner Cases (90 Tests)', () => {
       assert.strictEqual(validation.sheetExists, false);
     });
 
-    test('T2-F12-05: Wan Descriptor Special Characters & Quotes Escaping', () => {
+    test('T2-F12-05: Character Descriptor Special Characters & Quotes Escaping', () => {
       const desc = `Vega: "cyberpunk" singer, 5'7", {neon glow}`;
       const escaped = JSON.stringify({ descriptor: desc });
       const parsed = JSON.parse(escaped);
@@ -587,40 +587,34 @@ describe('Tier 2: Boundary & Corner Cases (90 Tests)', () => {
   });
 
   // ---------------------------------------------------------------------------
-  // Feature 13: LatentSync Pre/Post-roll Calculation (T2-F13)
+  // Feature 13: Vocal Tracks & Multi-Lane GANTT Razor Split Boundaries (T2-F13)
   // ---------------------------------------------------------------------------
-  describe('Feature 13: LatentSync Pre/Post-roll Calculation Boundaries', () => {
-    test('T2-F13-01: Timeline Start Boundary Clamping (Shot at 0.0s)', () => {
-      const shot1 = { start_time: 0.0, end_time: 7.74, has_singing: true };
-      const margins = calculateLatentSyncMargins(shot1, 270.52, 30.0);
-      assert.strictEqual(margins.padded_start_sec, 0.0);
-      assert.strictEqual(margins.pre_roll_clamped, true);
+  describe('Feature 13: Vocal Tracks & Multi-Lane GANTT Razor Split Boundaries', () => {
+    test('T2-F13-01: Split at exact start boundary throws error', () => {
+      const segment = { id: 1, start: 10.0, end: 20.0, singer: 'Vega' };
+      assert.throws(() => splitVoiceSegment(segment, 10.0), /Split time must be strictly between start and end/);
     });
 
-    test('T2-F13-02: Timeline EOF Boundary Clamping (Final Shot)', () => {
-      const shot14 = { start_time: 245.0, end_time: 270.52, has_singing: true };
-      const margins = calculateLatentSyncMargins(shot14, 270.52, 30.0);
-      assert.strictEqual(margins.padded_end_sec, 270.52);
-      assert.strictEqual(margins.post_roll_clamped, true);
+    test('T2-F13-02: Split at exact end boundary throws error', () => {
+      const segment = { id: 1, start: 10.0, end: 20.0, singer: 'Vega' };
+      assert.throws(() => splitVoiceSegment(segment, 20.0), /Split time must be strictly between start and end/);
     });
 
-    test('T2-F13-03: Ultra-Short Shot Padding Clamping', () => {
-      const shortShot = { start_time: 10.0, end_time: 10.10, has_singing: true };
-      const margins = calculateLatentSyncMargins(shortShot, 270.52, 30.0);
-      assert.ok(margins.padded_end_sec > margins.padded_start_sec);
-      assert.ok(margins.padded_duration_sec > 0.10);
+    test('T2-F13-03: Split time outside segment range throws error', () => {
+      const segment = { id: 1, start: 10.0, end: 20.0, singer: 'Vega' };
+      assert.throws(() => splitVoiceSegment(segment, 5.0), /Split time must be strictly between start and end/);
+      assert.throws(() => splitVoiceSegment(segment, 25.0), /Split time must be strictly between start and end/);
     });
 
-    test('T2-F13-04: Audio Master 0-Duration Edge Case', () => {
-      const margins = calculateLatentSyncMargins({ start_time: 0.0, end_time: 0.0 }, 0.0, 30.0);
-      assert.strictEqual(margins.padded_start_sec, 0.0);
-      assert.strictEqual(margins.padded_end_sec, 0.0);
+    test('T2-F13-04: Non-numeric split time throws error', () => {
+      const segment = { id: 1, start: 10.0, end: 20.0, singer: 'Vega' };
+      assert.throws(() => splitVoiceSegment(segment, 'invalid'), /Split time must be a finite number/);
+      assert.throws(() => splitVoiceSegment(segment, NaN), /Split time must be a finite number/);
     });
 
-    test('T2-F13-05: Non-Standard Frame Rate (24 fps vs 60 fps)', () => {
-      const margins24 = calculateLatentSyncMargins({ start_time: 10.0, end_time: 20.0, has_singing: true }, 270.52, 24.0);
-      assertCloseTo(margins24.pre_roll_sec, 5 / 24.0, 0.0001);
-      assertCloseTo(margins24.post_roll_sec, 8 / 24.0, 0.0001);
+    test('T2-F13-05: Non-object or invalid segment throws error', () => {
+      assert.throws(() => splitVoiceSegment(null, 15.0), /Invalid segment object/);
+      assert.throws(() => splitVoiceSegment({ start: 20, end: 10 }, 15.0), /Segment start must be strictly less than end/);
     });
   });
 
@@ -757,27 +751,21 @@ describe('Tier 2: Boundary & Corner Cases (90 Tests)', () => {
   });
 
   // ---------------------------------------------------------------------------
-  // Feature 17: RunPod Manifest Compiler (T2-F17)
+  // Feature 17: Local FFmpeg Animatic Preview Generator & Versioning Boundaries (T2-F17)
   // ---------------------------------------------------------------------------
-  describe('Feature 17: RunPod Manifest Compiler Boundaries', () => {
-    test('T2-F17-01: Zero-Shot Project Compilation', () => {
-      const project = createMockProject({ shots: [] });
-      const manifest = compileRunPodManifest(project);
-      assert.strictEqual(manifest.total_shots, 0);
-      assert.deepStrictEqual(manifest.shots, []);
+  describe('Feature 17: Local FFmpeg Animatic Preview Generator & Versioning Boundaries', () => {
+    test('T2-F17-01: Zero existing preview files defaults to next version v02', () => {
+      const nextVer = calculateNextPreviewVersion([]);
+      assert.strictEqual(nextVer, 'v02');
     });
 
-    test('T2-F17-02: Missing Media Master Audio Path Error', () => {
-      const project = createMockProject();
-      delete project.media.audio_master;
-      assert.throws(() => compileRunPodManifest(project), /Missing mandatory field: media.audio_master/);
+    test('T2-F17-02: Empty shots array in buildFFmpegAnimaticCommand throws error', () => {
+      assert.throws(() => buildFFmpegAnimaticCommand([], 'master.wav', 'out.mp4'), /No shots provided/);
     });
 
-    test('T2-F17-03: Shot Start Time Exceeding End Time Validation', () => {
-      const project = createMockProject({
-        shots: [{ id: 2, start_time: 25.0, end_time: 20.0 }]
-      });
-      assert.throws(() => compileRunPodManifest(project), /start_time >= end_time/);
+    test('T2-F17-03: Missing audio master path in buildFFmpegAnimaticCommand throws error', () => {
+      const shots = [{ id: 1, duration: 5.0, image_path: 'shot1.png' }];
+      assert.throws(() => buildFFmpegAnimaticCommand(shots, '', 'out.mp4'), /Missing audio master/);
     });
 
     test('T2-F17-04: Auto-Creation of Missing Output Directory', () => {
@@ -786,16 +774,15 @@ describe('Tier 2: Boundary & Corner Cases (90 Tests)', () => {
       assert.ok(fs.existsSync(outDir));
     });
 
-    test('T2-F17-05: Dry-Run with CLI Flags Invariance', () => {
-      const project = createMockProject();
-      const manifest = compileRunPodManifest(project);
-      assert.ok(manifest);
-      assert.strictEqual(fs.existsSync(path.join(tempDir, 'non_existent_dry_run.json')), false);
+    test('T2-F17-05: Discovery with non-mp4 or unversioned files filters correctly', () => {
+      const files = ['animatic_notes.txt', 'preview_v01.wav', 'other.mp4', 'preview_v01.mp4', 'preview_v05.mp4'];
+      const nextVer = calculateNextPreviewVersion(files);
+      assert.strictEqual(nextVer, 'v06');
     });
   });
 
   // ---------------------------------------------------------------------------
-  // Feature 18: FFmpeg Audio Slicer (+5/-8 Frames Padding) (T2-F18)
+  // Feature 18: FFmpeg Audio Slicer (T2-F18)
   // ---------------------------------------------------------------------------
   describe('Feature 18: FFmpeg Audio Slicer Boundaries', () => {
     test('T2-F18-01: Missing Source Audio File Handling', () => {
@@ -815,14 +802,14 @@ describe('Tier 2: Boundary & Corner Cases (90 Tests)', () => {
       const shot1 = { id: 1, start_time: 0.0, end_time: 10.5, has_singing: true };
       const cmd = buildFFmpegSliceCommand(shot1, 'master.wav', 'out.wav', 270.52, 30.0);
       assert.strictEqual(parseFloat(cmd[3]), 0.0);
-      assertCloseTo(parseFloat(cmd[5]), 10.766667, 0.001);
+      assertCloseTo(parseFloat(cmd[5]), 10.5, 0.001);
     });
 
     test('T2-F18-04: Boundary End Clamping Sliced Audio Verification', () => {
       const shot14 = { id: 14, start_time: 245.0, end_time: 270.518667, has_singing: true };
       const cmd = buildFFmpegSliceCommand(shot14, 'master.wav', 'out.wav', 270.518667, 30.0);
-      assertCloseTo(parseFloat(cmd[3]), 244.833333, 0.001);
-      assertCloseTo(parseFloat(cmd[5]), 25.685334, 0.001);
+      assertCloseTo(parseFloat(cmd[3]), 245.0, 0.001);
+      assertCloseTo(parseFloat(cmd[5]), 25.518667, 0.001);
     });
 
     test('T2-F18-05: Non-Singing Shot Audio Stem Slicing', () => {

@@ -1,11 +1,11 @@
 /**
- * Milestone 3 Canonical Verification Suite: M3_STORYBOARD_CAST_LATENTSYNC
+ * Milestone 3 Canonical Verification Suite: M3_STORYBOARD_CAST_PLAYBACK
  *
  * Verifies all Milestone 3 features:
  *   1. Project Cast Manager (Vega, Nova, Twinber configuration, sheet validation, custom characters, hex color fallback, voice stems)
  *   2. ASS Subtitle Editor (Parsing, Style extraction, Rapid singer remapping via keys 1, 2, 3, Serialization)
  *   3. Day Zero Storyboard & Blank Shots (Interactive creation, boundary clamping, incremental IDs, gap filling, placeholder cards)
- *   4. Clip Inspector & LatentSync Margin Calculations (Interior singing shot, start boundary clamping at 0.0s, EOF clamping, non-singing bypass, non-standard fps)
+ *   4. Clip Timing & Frame Computations (Interior singing shot, start boundary clamping at 0.0s, EOF clamping, non-standard fps)
  *   5. Automatic Keyframe Insertion & Player Projector Sync (Immediate thumbnail update, active projector frame refresh, inspector sync)
  *   6. HTML Integration & Scripts Verification (Script inclusions in index.html, DOM hooks, syntax checks)
  */

@@ -29,6 +29,9 @@ SUITES=(
   "Milestone 4 (MCP Server & Protocol):node test_m4.js"
   "MCP Python Client (17 Tool Verification Tests):python3 mcp_server/test_client.py"
   "E2E 205 Suite Runner (Tiers 1, 2, 3, 4):node tests/e2e/runner.js"
+  "Voice Track & Vocal GANTT (14 Tests):node test_voice_track.js"
+  "Keyboard Shortcuts (27 Shortcuts Validated):node test_shortcuts.js"
+  "Video Preview Versioning & Integrity:node test_preview_versions.js"
 )
 
 TOTAL_SUITES=${#SUITES[@]}

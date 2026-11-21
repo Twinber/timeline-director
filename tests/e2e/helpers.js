@@ -159,11 +159,7 @@ function createMockProject(overrides = {}) {
         reference_images: [path.join(CANONICAL_PROJECT_DIR, 'docs/character_sheets/Vega_Character_Sheet_13views.png')],
         section: 'Intro',
         cast: ['Vega'],
-        has_singing: false,
-        runpod_notes: {
-          model: 'Wan 2.1',
-          spatial_anchor: 'Vega al piano a la izquierda, arquitectura abisal'
-        }
+        has_singing: false
       },
       {
         id: 2,
@@ -176,11 +172,7 @@ function createMockProject(overrides = {}) {
         reference_images: [],
         section: 'Intro',
         cast: ['Vega'],
-        has_singing: true,
-        runpod_notes: {
-          model: 'Wan 2.1',
-          spatial_anchor: 'Vega centrado, primer plano'
-        }
+        has_singing: true
       },
       {
         id: 3,
@@ -193,11 +185,7 @@ function createMockProject(overrides = {}) {
         reference_images: [],
         section: 'Verse',
         cast: ['Vega'],
-        has_singing: true,
-        runpod_notes: {
-          model: 'Wan 2.1',
-          spatial_anchor: 'Vega cuerpo entero'
-        }
+        has_singing: true
       },
       {
         id: 14,
@@ -210,11 +198,7 @@ function createMockProject(overrides = {}) {
         reference_images: [],
         section: 'Outro',
         cast: ['Vega', 'Nova'],
-        has_singing: true,
-        runpod_notes: {
-          model: 'Wan 2.1',
-          spatial_anchor: 'Plano general cenital'
-        }
+        has_singing: true
       }
     ],
     cast: createMockCast()
@@ -502,82 +486,46 @@ function snapToBpm(timestamp, bpm = 93, threshold = 0.2, options = {}) {
 }
 
 /**
- * Calculates LatentSync phonetic pre-roll (+5 frames) and post-roll (+8 frames)
- * with strict clamping at 0.0s and total audio duration.
- * @param {object|number} shotOrStart Shot object or start_time float
- * @param {number} [endOrDuration] end_time float
- * @param {number} [totalDuration=270.52]
- * @param {number} [fps=30.0]
- * @returns {object}
+ * Splits a vocal segment cleanly at splitTime.
+ * @param {object} segment
+ * @param {number} splitTime
+ * @returns {Array<object>} [part1, part2]
  */
-function calculateLatentSyncMargins(shotOrStart, endOrDuration, totalDuration = 270.52, fps = 30.0) {
-  let startTime = 0.0;
-  let endTime = 0.0;
-  let hasSinging = true;
-  let maxDur = totalDuration;
-  let frameRate = fps;
-
-  if (typeof shotOrStart === 'object' && shotOrStart !== null) {
-    startTime = Number(shotOrStart.start_time) || 0.0;
-    endTime = Number(shotOrStart.end_time) || 0.0;
-    hasSinging = shotOrStart.has_singing !== false;
-    if (typeof endOrDuration === 'number') maxDur = endOrDuration;
-    if (typeof totalDuration === 'number' && totalDuration !== 270.52) frameRate = totalDuration;
-  } else {
-    startTime = Number(shotOrStart) || 0.0;
-    endTime = Number(endOrDuration) || 0.0;
-    maxDur = Number(totalDuration) || 270.52;
-    frameRate = Number(fps) || 30.0;
+function splitVoiceSegment(segment, splitTime) {
+  if (!segment || typeof segment !== 'object') {
+    throw new Error('Invalid segment object');
   }
-
-  if (maxDur <= 0.0) {
-    return {
-      pre_roll_sec: 0.0,
-      post_roll_sec: 0.0,
-      padded_start_sec: 0.0,
-      padded_end_sec: 0.0,
-      padded_duration_sec: 0.0,
-      duration: 0.0,
-      pre_roll_clamped: true,
-      post_roll_clamped: true
-    };
+  const t = Number(splitTime);
+  if (!Number.isFinite(t)) {
+    throw new Error('Split time must be a finite number');
   }
-
-  if (!hasSinging) {
-    const cleanStart = Math.max(0.0, Math.min(maxDur, startTime));
-    const cleanEnd = Math.max(cleanStart, Math.min(maxDur, endTime));
-    return {
-      pre_roll_sec: 0.0,
-      post_roll_sec: 0.0,
-      padded_start_sec: Number(cleanStart.toFixed(6)),
-      padded_end_sec: Number(cleanEnd.toFixed(6)),
-      padded_duration_sec: Number((cleanEnd - cleanStart).toFixed(6)),
-      duration: Number((cleanEnd - cleanStart).toFixed(6)),
-      pre_roll_clamped: false,
-      post_roll_clamped: false
-    };
+  const rawStart = segment.start_time !== undefined ? segment.start_time : segment.start;
+  const rawEnd = segment.end_time !== undefined ? segment.end_time : segment.end;
+  const start = Number(rawStart);
+  const end = Number(rawEnd);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) {
+    throw new Error('Segment start must be strictly less than end');
   }
-
-  const preRollSec = 5.0 / frameRate;
-  const postRollSec = 8.0 / frameRate;
-
-  const rawStart = startTime - preRollSec;
-  const rawEnd = endTime + postRollSec;
-
-  // Enforce two-sided clamping: paddedStart must not exceed maxDur, and paddedEnd must not precede paddedStart
-  const paddedStart = Math.max(0.0, Math.min(maxDur, rawStart));
-  const paddedEnd = Math.max(paddedStart, Math.min(maxDur, rawEnd));
-
-  return {
-    pre_roll_sec: Number(preRollSec.toFixed(6)),
-    post_roll_sec: Number(postRollSec.toFixed(6)),
-    padded_start_sec: Number(paddedStart.toFixed(6)),
-    padded_end_sec: Number(paddedEnd.toFixed(6)),
-    padded_duration_sec: Number((paddedEnd - paddedStart).toFixed(6)),
-    duration: Number((paddedEnd - paddedStart).toFixed(6)),
-    pre_roll_clamped: rawStart < 0.0 || rawStart > maxDur,
-    post_roll_clamped: rawEnd > maxDur || rawEnd < paddedStart
+  if (t <= start || t >= end) {
+    throw new Error(`Split time must be strictly between start and end [${start}, ${end}]`);
+  }
+  const part1 = {
+    ...segment,
+    start_time: start,
+    start: start,
+    end_time: Number(t.toFixed(4)),
+    end: Number(t.toFixed(4)),
+    duration: Number((t - start).toFixed(4))
   };
+  const part2 = {
+    ...segment,
+    start_time: Number(t.toFixed(4)),
+    start: Number(t.toFixed(4)),
+    end_time: end,
+    end: end,
+    duration: Number((end - t).toFixed(4))
+  };
+  return [part1, part2];
 }
 
 // =============================================================================
@@ -1316,6 +1264,15 @@ class CastManager {
     return this.cast[name] || null;
   }
 
+  getCharacterColor(name) {
+    const char = this.getCharacter(name);
+    return char && char.color ? char.color : '#CCCCCC';
+  }
+
+  getSingers() {
+    return Object.keys(this.cast).filter((k) => this.cast[k].is_singer !== false);
+  }
+
   addCharacter(name, details = {}) {
     let color = details.color || '#CCCCCC';
     if (!/^#[0-9A-Fa-f]{6}$/.test(color)) {
@@ -1426,7 +1383,6 @@ class StoryboardManager {
       prompt: shot.prompt || '',
       reference_images: shot.reference_images ? [...shot.reference_images] : [],
       aspect_ratio: '16:9',
-      model: 'Wan 2.1',
       cast: shot.cast ? [...shot.cast] : [],
       character_sheets: (shot.cast && shot.cast.length > 0) ? shot.cast.map((c) => `/sheets/${c}.png`) : []
     };
@@ -1492,8 +1448,7 @@ class StoryboardManager {
       reference_images: [],
       section: options.section || 'Intro',
       cast: options.cast || [],
-      has_singing: false,
-      runpod_notes: {}
+      has_singing: false
     };
 
     this.shots.push(newShot);
@@ -1523,74 +1478,67 @@ class StoryboardManager {
 }
 
 /**
- * Compiles project state into RunPod Manifest object.
- * @param {object} project
- * @returns {object}
+ * Calculates next version tag without collision from list of filenames.
+ * @param {Array<string>} existingFiles
+ * @returns {string} e.g. "v02"
  */
-function compileRunPodManifest(project) {
-  if (!project.media || !project.media.audio_master) {
-    throw new Error('Missing mandatory field: media.audio_master');
+function calculateNextPreviewVersion(existingFiles = []) {
+  let maxVer = 1;
+  for (const f of existingFiles) {
+    const m = String(f).match(/v(\d+)/i);
+    if (m) {
+      const num = parseInt(m[1], 10);
+      if (num > maxVer) maxVer = num;
+    }
+  }
+  return `v${String(maxVer + 1).padStart(2, '0')}`;
+}
+
+/**
+ * Builds FFmpeg command for compiling an animatic preview from shot keyframes.
+ * @param {Array<object>} shots
+ * @param {string} audioMasterPath
+ * @param {string} outputVideoPath
+ * @param {number} [fps=30]
+ * @returns {Array<string>}
+ */
+function buildFFmpegAnimaticCommand(shots, audioMasterPath, outputVideoPath, fps = 30) {
+  if (!audioMasterPath || typeof audioMasterPath !== 'string' || !audioMasterPath.trim()) {
+    throw new Error('Missing audio master');
+  }
+  if (!Array.isArray(shots) || shots.length === 0) {
+    throw new Error('No shots provided');
   }
 
-  const shots = project.shots || [];
-  const fps = project.media.fps || 30.0;
-  const audioDur = project.media.duration_seconds || 270.52;
+  const fpsStr = String(Math.round(fps) || 30);
+  const cmd = ['ffmpeg', '-y'];
 
-  const compiledShots = shots.map((s, idx) => {
-    if (s.start_time >= s.end_time) {
-      throw new Error(`Shot ${s.id || idx}: start_time >= end_time`);
-    }
-
-    const startFrame = Math.floor(s.start_time * fps);
-    const endFrame = Math.floor(s.end_time * fps);
-
-    let latentsync = null;
-    if (s.has_singing) {
-      const margins = calculateLatentSyncMargins(s, audioDur, fps);
-      latentsync = {
-        pre_roll_sec: margins.pre_roll_sec,
-        post_roll_sec: margins.post_roll_sec,
-        padded_start_sec: margins.padded_start_sec,
-        padded_end_sec: margins.padded_end_sec
-      };
-    }
-
-    // Compose wan prompt
-    let compositePrompt = s.prompt || '';
-    if (Array.isArray(s.cast) && project.cast) {
-      const castDesc = s.cast.map((c) => project.cast[c] && project.cast[c].role ? `${c} (${project.cast[c].role})` : c).join('; ');
-      if (castDesc) compositePrompt += `. Cast: ${castDesc}`;
-    }
-    if (s.runpod_notes && s.runpod_notes.spatial_anchor) {
-      compositePrompt += `. Framing: ${s.runpod_notes.spatial_anchor}`;
-    }
-
-    return {
-      shot_id: s.id || idx + 1,
-      title: s.title || `Shot ${idx + 1}`,
-      start_time: s.start_time,
-      end_time: s.end_time,
-      duration: Number((s.end_time - s.start_time).toFixed(6)),
-      start_frame: startFrame,
-      end_frame: endFrame,
-      image: s.image_path,
-      audio_slice: `output/shots/shot_${String(s.id || idx + 1).padStart(2, '0')}_audio.wav`,
-      has_singing: Boolean(s.has_singing),
-      latentsync,
-      wan21: {
-        prompt: compositePrompt,
-        negative_prompt: 'blurry, low quality, distortion, bad anatomy, artifacts',
-        aspect_ratio: '16:9'
-      }
-    };
+  // Input images for each shot
+  shots.forEach((shot) => {
+    cmd.push('-loop', '1', '-t', String(shot.duration || (shot.end_time - shot.start_time) || 1), '-i', shot.image_path || 'placeholder.png');
   });
 
-  return {
-    manifest_version: '1.0',
-    project: project.project_name || 'Timeline Director Project',
-    total_shots: compiledShots.length,
-    shots: compiledShots
-  };
+  // Audio master input
+  cmd.push('-i', audioMasterPath);
+
+  // Filter complex to concatenate images
+  const n = shots.length;
+  const filterInputs = shots.map((_, i) => `[${i}:v]`).join('');
+  const filterComplex = `${filterInputs}concat=n=${n}:v=1:a=0[v]`;
+
+  cmd.push(
+    '-filter_complex', filterComplex,
+    '-map', '[v]',
+    '-map', `${n}:a`,
+    '-c:v', 'libx264',
+    '-pix_fmt', 'yuv420p',
+    '-r', fpsStr,
+    '-c:a', 'aac',
+    '-shortest',
+    outputVideoPath
+  );
+
+  return cmd;
 }
 
 /**
@@ -1599,21 +1547,14 @@ function compileRunPodManifest(project) {
  * @param {string} masterAudioPath
  * @param {string} outputPath
  * @param {number} totalDuration
- * @param {number} fps
  * @returns {Array<string>}
  */
-function buildFFmpegSliceCommand(shot, masterAudioPath, outputPath, totalDuration = 270.52, fps = 30.0) {
-  let startTime = shot.start_time;
-  let duration = shot.end_time - shot.start_time;
-
-  if (shot.has_singing) {
-    const margins = calculateLatentSyncMargins(shot, totalDuration, fps);
-    startTime = margins.padded_start_sec;
-    duration = margins.duration;
-  }
-
-  const safeStart = Math.max(0.0, Math.min(totalDuration, Number(startTime) || 0.0));
-  const safeDuration = Math.max(0.0, Number(duration) || 0.0);
+function buildFFmpegSliceCommand(shot, masterAudioPath, outputPath, totalDuration = 270.52) {
+  const start = Number(shot.start_time) || 0.0;
+  const rawEnd = Number(shot.end_time) || (start + (Number(shot.duration) || 0.0));
+  const safeStart = Math.max(0.0, Math.min(totalDuration, start));
+  const safeEnd = Math.max(safeStart, Math.min(totalDuration, rawEnd));
+  const safeDuration = safeEnd - safeStart;
 
   return [
     'ffmpeg',
@@ -1676,29 +1617,6 @@ function assertValidTimecode(timecode) {
     /^\d{2}:\d{2}:\d{2}:\d{2}$/,
     `Expected valid SMPTE timecode (HH:MM:SS:FF), got: ${timecode}`
   );
-}
-
-/**
- * Asserts that a RunPod manifest matches the required contract.
- * @param {object} manifest
- */
-function assertValidRunPodManifest(manifest) {
-  assert.ok(manifest, 'Manifest must be defined');
-  assert.strictEqual(manifest.manifest_version, '1.0');
-  assert.ok(manifest.project, 'Manifest must contain project name');
-  assert.strictEqual(typeof manifest.total_shots, 'number');
-  assert.ok(Array.isArray(manifest.shots), 'Manifest must contain shots array');
-  assert.strictEqual(manifest.total_shots, manifest.shots.length);
-  for (const shot of manifest.shots) {
-    assert.ok(shot.shot_id, 'Shot must have shot_id');
-    assert.strictEqual(typeof shot.start_time, 'number');
-    assert.strictEqual(typeof shot.end_time, 'number');
-    assert.ok(shot.wan21, 'Shot must have wan21 config');
-    assert.strictEqual(shot.wan21.aspect_ratio, '16:9');
-    if (shot.has_singing) {
-      assert.ok(shot.latentsync, 'Singing shot must have latentsync block');
-    }
-  }
 }
 
 /**
@@ -1774,7 +1692,7 @@ module.exports = {
   calculateBarDuration,
   calculateBpmGrid,
   snapToBpm,
-  calculateLatentSyncMargins,
+  splitVoiceSegment,
 
   // Group 4
   isPortInUse,
@@ -1795,14 +1713,14 @@ module.exports = {
   DualPlaybackEngine,
   CastManager,
   StoryboardManager,
-  compileRunPodManifest,
+  calculateNextPreviewVersion,
+  buildFFmpegAnimaticCommand,
   buildFFmpegSliceCommand,
   escapeHtml,
 
   // Group 6
   assertCloseTo,
   assertValidTimecode,
-  assertValidRunPodManifest,
   assertValidProject,
   execNode,
   execPython

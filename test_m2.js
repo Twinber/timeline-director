@@ -4,7 +4,7 @@
  *   1. ABC Score Parser & Polyphonic Voice Separation (93 BPM, 105 bars, 11 sections)
  *   2. Magnetic BPM Snapping Math (Bar, Beat, Threshold, Shift-key bypass, Boundaries)
  *   3. Trimming Mechanics (Standard Trim, Rolling Edit Invariance, Ripple Edit Cascades, Collisions)
- *   4. Multitrack Data Model & Styles (5 Tracks, Atmosphere States, Singer Color-Coding, HTML Escaping)
+ *   4. Multitrack Data Model & Styles (Tracks, Singer Color-Coding, HTML Escaping)
  *   5. Player Event Hooks, Timeline Integration & Hotkey Input Guards
  */
 

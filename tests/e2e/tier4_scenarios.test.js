@@ -28,7 +28,9 @@ const {
   calculateBarDuration,
   calculateBpmGrid,
   snapToBpm,
-  calculateLatentSyncMargins,
+  splitVoiceSegment,
+  calculateNextPreviewVersion,
+  buildFFmpegAnimaticCommand,
   isPortInUse,
   waitForPort,
   sendWebSocketCommand,
@@ -45,11 +47,9 @@ const {
   DualPlaybackEngine,
   CastManager,
   StoryboardManager,
-  compileRunPodManifest,
   buildFFmpegSliceCommand,
   assertCloseTo,
   assertValidTimecode,
-  assertValidRunPodManifest,
   assertValidProject
 } = require('./helpers.js');
 
@@ -208,7 +208,7 @@ describe('Tier 4: Real-World Application Scenarios (5 Workflows)', () => {
   // ---------------------------------------------------------------------------
   // Scenario 4: Vocal Subtitle & Cast Alignment
   // ---------------------------------------------------------------------------
-  test('Scenario 4: Vocal Subtitle & Cast Alignment (ASS Sync -> Hotkey Singer Remap -> LatentSync Margin Recalculation)', () => {
+  test('Scenario 4: Vocal Subtitle & Cast Alignment (ASS Sync -> Hotkey Singer Remap -> Multi-Lane Voice Track Split)', () => {
     // 1. Load subtitles & cast
     const dialogues = [
       { start: '0:01:01.50', end: '0:01:06.50', style: 'Default', text: 'Can you hear the current rising through the dark?' },
@@ -242,19 +242,24 @@ describe('Tier 4: Real-World Application Scenarios (5 Workflows)', () => {
     castManager.assignToShot(shot5, ['Vega', 'Nova']);
     assert.deepStrictEqual(shot5.cast.sort(), ['Nova', 'Vega']);
 
-    // 5. LatentSync margin recalculation
-    const margins = calculateLatentSyncMargins(shot5, 270.52, 30.0);
-    assertCloseTo(margins.pre_roll_sec, 0.166667, 0.0001);
-    assertCloseTo(margins.post_roll_sec, 0.266667, 0.0001);
-    assertCloseTo(margins.padded_start_sec, 60.833333, 0.0001);
-    assertCloseTo(margins.padded_end_sec, 84.266667, 0.0001);
-    assertCloseTo(margins.padded_duration_sec, 23.433334, 0.0001);
+    // 5. Vocal Track Razor Split & Duration Preservation on Shot 5
+    const voiceSegment = { id: 'seg-phrase-3', start: 61.0, end: 84.0, singer: 'Vega', text: 'Awaken the lyre' };
+    const [partA, partB] = splitVoiceSegment(voiceSegment, 72.5);
+    assert.strictEqual(partA.singer, 'Vega');
+    assert.strictEqual(partB.singer, 'Vega');
+    assert.strictEqual(partA.start, 61.0);
+    assert.strictEqual(partA.end, 72.5);
+    assert.strictEqual(partB.start, 72.5);
+    assert.strictEqual(partB.end, 84.0);
+    assertCloseTo(partA.duration, 11.5, 0.001);
+    assertCloseTo(partB.duration, 11.5, 0.001);
+    assertCloseTo(partA.duration + partB.duration, voiceSegment.end - voiceSegment.start, 0.001);
   });
 
   // ---------------------------------------------------------------------------
-  // Scenario 5: RunPod Manifest Compilation & FFmpeg Slicing
+  // Scenario 5: Local Animatic Preview Generation & Audio Slicing (Plan vs Rodaje Transition)
   // ---------------------------------------------------------------------------
-  test('Scenario 5: RunPod Manifest Compilation & FFmpeg Slicing (Pre/Post-roll Stem Slicing & Boundary Clamping)', () => {
+  test('Scenario 5: Local Animatic Preview Generation & Audio Slicing (Plan vs Rodaje Transition)', () => {
     // 1. Load canonical Toma 1 project
     const project = createMockProject();
     assert.ok(project.shots.length >= 4);
@@ -271,19 +276,18 @@ describe('Tier 4: Real-World Application Scenarios (5 Workflows)', () => {
     const shot14 = project.shots.find((s) => s.id === 14);
     assert.strictEqual(shot14.has_singing, true);
 
-    // 2. Padding and Boundary Clamping Math
-    const margins1 = calculateLatentSyncMargins(shot1, 270.518667, 30.0);
-    assert.strictEqual(margins1.padded_start_sec, 0.0);
-    assert.strictEqual(margins1.padded_end_sec, 10.5);
+    // 2. Clean FFmpeg Slice Command Verification (Exact boundaries without artificial padding)
+    const cmd1 = buildFFmpegSliceCommand(shot1, 'master.wav', 'out1.wav', 270.518667, 30.0);
+    assert.strictEqual(parseFloat(cmd1[3]), 0.0);
+    assertCloseTo(parseFloat(cmd1[5]), 10.5, 0.001);
 
-    const margins2 = calculateLatentSyncMargins(shot2, 270.518667, 30.0);
-    assertCloseTo(margins2.padded_start_sec, 10.333333, 0.0001);
-    assertCloseTo(margins2.padded_end_sec, 20.266667, 0.0001);
+    const cmd2 = buildFFmpegSliceCommand(shot2, 'master.wav', 'out2.wav', 270.518667, 30.0);
+    assertCloseTo(parseFloat(cmd2[3]), 10.5, 0.001);
+    assertCloseTo(parseFloat(cmd2[5]), 9.5, 0.001);
 
-    const margins14 = calculateLatentSyncMargins(shot14, 270.518667, 30.0);
-    assertCloseTo(margins14.padded_start_sec, 244.833333, 0.0001);
-    assert.strictEqual(margins14.padded_end_sec, 270.518667); // Clamped at audio EOF!
-    assert.strictEqual(margins14.post_roll_clamped, true);
+    const cmd14 = buildFFmpegSliceCommand(shot14, 'master.wav', 'out14.wav', 270.518667, 30.0);
+    assertCloseTo(parseFloat(cmd14[3]), 245.0, 0.001);
+    assertCloseTo(parseFloat(cmd14[5]), 25.518667, 0.001); // Clamped at audio EOF!
 
     // 3. Create synthetic audio fixture and test FFmpeg slicing
     const syntheticMaster = path.join(tempDir, 'synthetic_master.wav');
@@ -317,15 +321,22 @@ describe('Tier 4: Real-World Application Scenarios (5 Workflows)', () => {
       assertCloseTo(parseFloat(probeData.format.duration), 1.0, 0.05);
     }
 
-    // 4. Compile and validate final RunPod manifest
-    const manifest = compileRunPodManifest(project);
-    assertValidRunPodManifest(manifest);
-    assert.strictEqual(manifest.manifest_version, '1.0');
-    assert.strictEqual(manifest.project, 'Awaken The Lyre');
+    // 4. Local Animatic Preview Generation and Version Auto-Increment
+    const existingPreviews = ['preview_v01.mp4', 'preview_v02.mp4'];
+    const nextVer = calculateNextPreviewVersion(existingPreviews);
+    assert.strictEqual(nextVer, 'v03');
 
-    const manifestShot2 = manifest.shots.find((s) => s.shot_id === 2);
-    assert.ok(manifestShot2.latentsync);
-    assertCloseTo(manifestShot2.latentsync.padded_start_sec, 10.333333, 0.001);
-    assertCloseTo(manifestShot2.latentsync.padded_end_sec, 20.266667, 0.001);
+    const animaticShots = [
+      { id: 1, duration: 10.5, image_path: path.join(tempDir, 'shot_01.png') },
+      { id: 2, duration: 9.5, image_path: path.join(tempDir, 'shot_02.png') }
+    ];
+    fs.writeFileSync(animaticShots[0].image_path, Buffer.alloc(10));
+    fs.writeFileSync(animaticShots[1].image_path, Buffer.alloc(10));
+
+    const previewOut = path.join(tempDir, `preview_${nextVer}.mp4`);
+    const animaticCmd = buildFFmpegAnimaticCommand(animaticShots, syntheticMaster, previewOut, 30.0);
+    assert.strictEqual(animaticCmd[0], 'ffmpeg');
+    assert.ok(animaticCmd.includes(previewOut));
+    assert.ok(animaticCmd.includes('-filter_complex'));
   });
 });
