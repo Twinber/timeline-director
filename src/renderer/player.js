@@ -3347,6 +3347,23 @@ class DualPlayerEngine {
         const dur = (params && params.duration !== undefined) ? Number(params.duration) : 60.0;
         const bpm = (params && params.bpm !== undefined) ? Number(params.bpm) : 120.0;
         const fps = (params && params.fps !== undefined) ? Number(params.fps) : 30.0;
+        let targetPath = null;
+        try {
+          const os = require('os');
+          const homedir = (os && typeof os.homedir === 'function') ? os.homedir() : (process.env.HOME || '');
+          const safeSlug = pName.replace(/[/\\?%*:|"<> ]+/g, '_').replace(/^_+|_+$/g, '') || 'nuevo_proyecto';
+          const projDir = homedir ? path.join(homedir, '.timeline-director', 'projects', safeSlug) : null;
+          if (projDir) {
+            targetPath = path.join(projDir, 'project.json');
+            if (fs) {
+              fs.mkdirSync(path.join(projDir, 'keyframes'), { recursive: true });
+              fs.mkdirSync(path.join(projDir, 'video', 'omni_renders'), { recursive: true });
+              fs.mkdirSync(path.join(projDir, 'video', 'preview'), { recursive: true });
+              fs.mkdirSync(path.join(projDir, 'docs', 'character_sheets'), { recursive: true });
+            }
+          }
+        } catch (_) {}
+
         const newProjData = {
           project_name: pName,
           version: "1.0.0",
@@ -3389,11 +3406,20 @@ class DualPlayerEngine {
           },
           subtitles: []
         };
-        this.loadProject(newProjData, null);
-        this.setDirty(false);
-        result.data = this.getFullState();
-        if (window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
-          window.electronAPI.sendMCPResponse(result);
+        this.loadProject(newProjData, targetPath);
+        if (targetPath) {
+          this.saveProject().then(() => {
+            result.data = this.getFullState();
+            if (window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
+              window.electronAPI.sendMCPResponse(result);
+            }
+          });
+        } else {
+          this.setDirty(false);
+          result.data = this.getFullState();
+          if (window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
+            window.electronAPI.sendMCPResponse(result);
+          }
         }
         return;
 

@@ -1081,38 +1081,16 @@ class MCPServer:
         if not self.force_offline and self.ws_client:
             ws_res = self.ws_client.send_action(tool_name, args)
             if ws_res and ws_res.get("status") == "ok":
-                # Successfully handled by Electron UI — keep disk state manager synchronized
-                try:
-                    if tool_name == "director_add_shot":
-                        self.disk.add_shot(
-                            start_time=args.get("start_time"),
-                            end_time=args.get("end_time"),
-                            title=args.get("title"),
-                            prompt=args.get("prompt"),
-                            character_id=args.get("character_id"),
-                            section=args.get("section")
-                        )
-                    elif tool_name == "director_update_shot":
-                        self.disk.update_shot(shot_id=args.get("shot_id"), patch=args.get("patch"), updates=args.get("updates"))
-                    elif tool_name == "director_set_shot_image":
-                        if not args.get("review"):
-                            self.disk.set_shot_image(
-                                shot_id=args.get("shot_id"),
-                                image_path=args.get("image_path"),
-                                is_end_image=args.get("is_end_image", False),
-                                end_image_path=args.get("end_image_path")
-                            )
-                    elif tool_name == "director_add_character":
-                        self.disk.add_character(**args)
-                    elif tool_name == "director_update_character":
-                        args_copy = dict(args)
-                        name = args_copy.pop("name", None)
-                        self.disk.update_character(name=name, **args_copy)
-                    elif tool_name == "director_delete_character":
-                        self.disk.delete_character(name=args.get("name"))
-                except Exception:
-                    pass
                 payload = ws_res.get("data", ws_res)
+                # Keep self.disk pointing to active project if path was returned or changed
+                if isinstance(payload, dict):
+                    active_path = (
+                        payload.get("project_path") or
+                        payload.get("projectPath") or
+                        (payload.get("paths") and payload["paths"].get("project_file"))
+                    )
+                    if active_path:
+                        self.disk.project_path = str(active_path)
                 text_content = json.dumps(payload, ensure_ascii=False) if isinstance(payload, (dict, list)) else str(payload)
                 return text_content, False
             elif ws_res and ws_res.get("status") == "error":
