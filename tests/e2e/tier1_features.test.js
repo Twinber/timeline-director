@@ -9,6 +9,7 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const { spawnSync, spawn } = require('node:child_process');
 
 const {
@@ -935,7 +936,9 @@ describe('Tier 1: Feature Coverage (90 Tests)', () => {
 
     test('T1-F15-06: Direction Notes and Queue MCP Tools over Stdio', async () => {
       const serverScript = path.resolve(__dirname, '../../mcp_server/server.py');
-      const child = spawn('python3', [serverScript, '--offline'], {
+      const tempProject = path.join(os.tmpdir(), `test_t1_f15_${Date.now()}.json`);
+      fs.copyFileSync(path.resolve(__dirname, '../../timeline_project.json'), tempProject);
+      const child = spawn('python3', [serverScript, '--offline', '--project', tempProject], {
         cwd: path.resolve(__dirname, '../..'),
         stdio: ['pipe', 'pipe', 'pipe']
       });
@@ -989,6 +992,7 @@ describe('Tier 1: Feature Coverage (90 Tests)', () => {
         assert.strictEqual(splitData.status, 'ok');
       } finally {
         child.kill('SIGTERM');
+        try { fs.unlinkSync(tempProject); } catch (_) {}
       }
     });
   });

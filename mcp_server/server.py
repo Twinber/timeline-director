@@ -489,17 +489,17 @@ class ProjectStateManager:
         if env_path and os.path.exists(env_path):
             return Path(env_path).resolve()
 
-        canonical_path = Path("/home/twinber/Nova/iaLabs/timeline_projects/05-Awaken-The-Lyre/project.json")
-        if canonical_path.exists():
-            return canonical_path.resolve()
-
         cwd = Path.cwd()
         for candidate in ["timeline_project.json", "project_state.json"]:
             p = cwd / candidate
             if p.exists():
                 return p.resolve()
 
-        return canonical_path.resolve()
+        canonical_path = Path("/home/twinber/Nova/iaLabs/timeline_projects/05-Awaken-The-Lyre/project.json")
+        if canonical_path.exists():
+            return canonical_path.resolve()
+
+        return (cwd / "timeline_project.json").resolve()
 
     def _load_or_initialize(self):
         if self.project_path and Path(self.project_path).exists():

@@ -84,6 +84,10 @@ function createRpcSession(args = []) {
 }
 
 (async () => {
+  const os = require('os');
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp_m4_'));
+  const testProjectFile = path.join(tempDir, 'timeline_project.json');
+  fs.copyFileSync(path.join(projectRoot, 'timeline_project.json'), testProjectFile);
   const projectFile = path.join(projectRoot, 'timeline_project.json');
   const projectBackup = fs.existsSync(projectFile) ? fs.readFileSync(projectFile, 'utf8') : null;
   const canonicalFile = '/home/twinber/Nova/iaLabs/timeline_projects/05-Awaken-The-Lyre/project.json';
@@ -121,7 +125,7 @@ function createRpcSession(args = []) {
     // Suite 2: MCP Protocol Handshake & Tools Listing
     // ========================================================================
     console.log('\n--- Suite 2: MCP Protocol Handshake & Tools Listing ---');
-    const session = createRpcSession(['--offline']);
+    const session = createRpcSession(['--offline', '--project', testProjectFile]);
 
     // 2.1 initialize
     const initRes = await session.call('initialize', {});
@@ -379,7 +383,7 @@ function createRpcSession(args = []) {
     // Suite 4: Offline Disk Fallback & Boundary Error Handling
     // ========================================================================
     console.log('\n--- Suite 4: Offline Disk Fallback & Error Boundaries ---');
-    const errSession = createRpcSession(['--offline']);
+    const errSession = createRpcSession(['--offline', '--project', testProjectFile]);
     await errSession.call('initialize');
 
     // 4.1 Inverted Boundaries
@@ -532,6 +536,9 @@ function createRpcSession(args = []) {
     console.error('\n✖ MILESTONE 4 SUITE FAILED:', err);
     process.exitCode = 1;
   } finally {
+    try {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    } catch (_) {}
     if (projectBackup && fs.existsSync(projectFile)) {
       fs.writeFileSync(projectFile, projectBackup, 'utf8');
     }
