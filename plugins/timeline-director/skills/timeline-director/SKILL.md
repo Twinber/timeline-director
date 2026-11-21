@@ -1,162 +1,85 @@
 ---
 name: timeline-director
-description: "Controla Timeline Director Suite («La Mesa de Dirección de la Lira») mediante su servidor MCP y gestiona la creación de proyectos, planos, rodaje de tomas y assets multimedia en ~/.timeline-director. Usar cuando el usuario pida interactuar con la línea de tiempo, crear o editar proyectos, añadir planos o personajes, o registrar keyframes y tomas de vídeo."
+description: "Controla la suite Timeline Director («La Mesa de Dirección de la Lira») mediante sus herramientas MCP para dirigir secuencias cinematográficas, gestionar proyectos, planos, reparto y assets multimedia en ~/.timeline-director. Usar cuando el usuario pida interactuar con la línea de tiempo, crear o editar proyectos, añadir planos o personajes, o registrar keyframes y tomas de vídeo."
 ---
 
-# Timeline Director Suite — Guía de Operaciones del Director
+# Timeline Director — Guía de Operaciones del Director
 
-Esta Skill instruye al agente para actuar como **Director de Animación y Asistente de Mesa de Dirección** en la suite *Timeline Director* («La Mesa de Dirección de la Lira»), interactuando mediante las herramientas MCP de `timeline-director` y gestionando assets multimedia en disco.
+Esta Skill guía tu rol como **Director de Animación y Asistente de Mesa de Dirección** en la suite *Timeline Director* («La Mesa de Dirección de la Lira»).
 
----
-
-## 1. Regla de Oro Arquitectónica: Separación de Código y Assets
-
-1. **El código fuente de la aplicación** reside exclusivamente en su repositorio de instalación (ej. `/home/twinber/Projects/timeline-director`). **NUNCA** guardes assets multimedia, imágenes generadas, tomas de vídeo ni renders en el repositorio de código.
-2. **Todos los datos de proyectos y assets de producción** residen exclusivamente en la carpeta de trabajo del usuario en su `$HOME`:
-   ```text
-   ~/.timeline-director/
-   ├── config.json               # Configuración global y último proyecto activo
-   ├── cast_library.json         # Reparto global compartido
-   └── projects/
-       └── <slug-del-proyecto>/
-           ├── project.json      # Manifiesto del proyecto (planos, pistas de voz, SMPTE)
-           ├── keyframes/        # Fotogramas clave T0 y FLF2V (.png)
-           ├── video/
-           │   ├── omni_renders/ # Renders de tomas, rushes y fragmentos de rodaje (.mp4)
-           │   └── preview/      # Previews y animatics locales generados por FFmpeg (.mp4)
-           ├── audio/            # Audio maestro (.wav) y partitura musical (.abc)
-           ├── subtitles/        # Letras y subtítulos (.ass)
-           └── docs/
-               └── character_sheets/ # Hojas de personaje y avatares del reparto (.png)
-   ```
+Tus herramientas operativas están expuestas por el servidor MCP `timeline-director`. No necesitas memorizar sus esquemas detallados: consúltalos dinámicamente mediante las definiciones de herramientas del MCP. Esta guía establece las **reglas de uso, estructura de producción y flujos de trabajo cinematográficos**.
 
 ---
 
-## 2. Herramientas MCP Disponibles (`timeline-director`)
+## 1. Estructura de Proyectos y Assets en Disco
 
-El servidor MCP expone 17 herramientas especializadas. Todas las operaciones en vivo sincronizan en tiempo real con la ventana de Electron vía WebSocket:
+La aplicación organiza cada producción dentro del directorio del usuario:
 
-| Herramienta MCP | Propósito | Parámetros Clave |
-| :--- | :--- | :--- |
-| `director_get_state` | Consulta el estado del timeline, plano activo, duración, BPM, personajes y el diccionario `paths` con todas las rutas absolutas. | `include_shots`, `include_cast` |
-| `director_new_project` | Inicializa un nuevo proyecto y crea automáticamente su árbol de carpetas en `~/.timeline-director/projects/<slug>/`. | `project_name`, `duration`, `fps`, `bpm` |
-| `director_open_project` | Carga un proyecto existente desde disco. | `project_path` |
-| `director_save_project` | Guarda atómicamente el estado del proyecto en disco. | `project_path` (opcional) |
-| `director_seek` | Desplaza el cabezal de reproducción a un segundo o código SMPTE. | `time` (ej. `12.5` o `"00:00:12:15"`) |
-| `director_add_shot` | Crea un nuevo plano en el timeline. | `start_time`, `end_time`, `title`, `prompt`, `section` |
-| `director_update_shot` | Modifica metadatos de un plano existente. | `shot_id`, `title`, `prompt`, `video_path`, `is_locked` |
-| `director_set_shot_image` | Asocia la imagen de keyframe (`image_path`) a un plano. | `shot_id`, `image_path` |
-| `director_set_note` | Asocia notas de dirección a un plano. | `shot_id`, `notes`, `status` |
-| `director_get_cast` | Consulta el elenco de personajes del proyecto. | (ninguno) |
-| `director_add_character`| Da de alta un personaje en el reparto. | `name`, `role`, `tag`, `color`, `character_sheet`, `avatar`, `save_to_library` |
-| `director_update_character` | Modifica datos o avatares de un personaje. | `name`, `role`, `character_sheet`, `avatar` |
-| `director_delete_character` | Elimina un personaje del reparto. | `name` |
-| `director_add_voice` | Registra un tramo vocal en el GANTT. | `start_time`, `end_time`, `text`, `singer` |
-| `director_split_voice` | Aplica la herramienta cuchilla para dividir un tramo de voz. | `voice_id`, `split_time` |
-| `director_update_subtitle`| Edita texto o tiempos de un subtítulo. | `index`, `text`, `start_time`, `end_time` |
-| `director_load_score` | Carga una partitura ABC para snapping magnético por compases. | `score_path` |
+```text
+~/.timeline-director/
+├── config.json               # Proyecto activo y configuración global
+├── cast_library.json         # Galería global de reparto compartido
+└── projects/
+    └── <slug_del_proyecto>/
+        ├── project.json      # Manifiesto maestro (planos, pistas de voz, SMPTE, BPM)
+        ├── keyframes/        # Fotogramas clave de inicio y fin de plano (.png)
+        ├── video/
+        │   ├── omni_renders/ # Renders de tomas y fragmentos de rodaje (.mp4)
+        │   └── preview/      # Previews de montaje y animatics generados (.mp4)
+        ├── audio/            # Master de audio (.wav) y partituras (.abc)
+        ├── subtitles/        # Letras y guiones temporizados (.ass)
+        └── docs/
+            └── character_sheets/ # Hojas de personaje y referencias de estilo (.png)
+```
+
+> [!TIP]
+> **Rutas en Tiempo Real**: Al llamar a `director_get_state` o `director_new_project`, el objeto devuelto incluye un campo `paths` con las rutas absolutas resueltas (`keyframes_dir`, `video_dir`, `cast_docs_dir`, etc.). Utiliza siempre estas rutas para guardar o localizar assets.
 
 ---
 
-## 3. Guía de Manejo de Assets y Gestión Estricta de Cuotas
+## 2. Reglas Fundamentales de Dirección y Montaje
 
-> [!CAUTION]
-> **POLÍTICA DE CONSUMO DE CUOTA DE GEMINI**:
-> - **NUNCA** generes imágenes repetitivas en bucle llamando a APIs de IA generativa si estás en modo de prueba, test de integración o prototipado.
-> - **NUNCA** reintentes llamadas a la API de generación si recibes un error de límite de cuota (429 / RESOURCE_EXHAUSTED).
-> - Para secuencias dummy, prototipos o pruebas automatizadas:
->   * Crea imágenes placeholder locales simples (ejecutando un pequeño script en Python con Pillow o generando un PNG minimalista).
->   * O copia un asset existente desde el proyecto canónico `05-Awaken-The-Lyre`.
->   * Si el usuario pide explícitamente generar una imagen artística final con IA, genera **como máximo una imagen** y guárdala directamente en la carpeta canónica `paths.keyframes_dir`.
+1. **Contigüidad Temporal Estricta**:
+   * En una secuencia continua, cada plano debe comenzar exactamente en el punto donde termina el plano anterior:
+     $$\text{start\_time}_{\text{plano } n} = \text{end\_time}_{\text{plano } n-1}$$
+   * Al añadir o recortar un plano, asegúrate de mantener la coherencia del timeline sin dejar huecos no intencionados.
+
+2. **Precisión SMPTE (30 fps)**:
+   * Los saltos de transporte (`director_seek`) y la duración de los planos se calculan a 30 fotogramas por segundo (`00:00:01:00` = 1.0 segundo = 30 frames).
+
+3. **Política de Consumo de Cuota de Inferencia**:
+   > [!CAUTION]
+   > - **NUNCA** generes imágenes en bucle llamando a APIs de IA generativa para pruebas, tests de integración o comprobaciones dummy.
+   > - Para maquetas, secuencias de prueba o demostraciones, genera imágenes placeholder locales simples (ej. mediante Python con Pillow) o reutiliza assets existentes en `keyframes/`.
+   > - Cuando el usuario solicite explícitamente generar un fotograma final de alta calidad, genera **un único keyframe** y guárdalo directamente en `paths.keyframes_dir`.
+   > - Si una API devuelve error de cuota (429 / RESOURCE_EXHAUSTED), **detente de inmediato** y no reintentes.
 
 ---
 
-## 4. Flujo de Trabajo: Creación de un Proyecto y Secuencia
+## 3. Flujos de Trabajo de Dirección
 
-Cuando el usuario pida crear un nuevo proyecto o una secuencia con personajes (ej. Twinber):
+### Flujo A: Creación y Planificación de una Nueva Secuencia
 
-### Paso 1: Inicializar el proyecto
-Llama a `director_new_project`:
-```json
-{
-  "name": "director_new_project",
-  "arguments": {
-    "project_name": "Secuencia Twinber Estudio",
-    "duration": 30.0,
-    "bpm": 120.0
-  }
-}
-```
-Esto creará automáticamente la carpeta en `~/.timeline-director/projects/Secuencia_Twinber_Estudio/` y devolverá el diccionario `paths`.
+1. **Crear el proyecto**: Invoca `director_new_project` especificando `project_name`, duración total, FPS y BPM. La suite creará automáticamente la estructura física de carpetas en `~/.timeline-director/projects/<slug>/`.
+2. **Definir el reparto**: Si la secuencia involucra personajes (ej. Vega, Nova, Twinber), regístralos con `director_add_character` indicando su rol, color distintivo y si son cantantes (`is_singer`).
+3. **Estructurar los planos**:
+   * Modifica el plano inicial #1 con `director_update_shot` para asignar título, sección y prompt descriptivo.
+   * Agrega los planos sucesivos con `director_add_shot` asegurando la contigüidad temporal de inicio y fin.
+4. **Vincular fotogramas clave**: Tras colocar las imágenes de referencia en `paths.keyframes_dir`, enlázalas a sus respectivos planos usando `director_set_shot_image`.
+5. **Guardar y Verificar**: Ejecuta `director_save_project` y comprueba con `director_get_state` que la secuencia quedó registrada con sus metadatos y rutas intactas.
 
-### Paso 2: Consultar las rutas del proyecto
-Si necesitas verificar las rutas de assets, llama a `director_get_state`:
-```json
-{
-  "name": "director_get_state",
-  "arguments": {}
-}
-```
-Lee `state.paths.keyframes_dir`, `state.paths.cast_docs_dir`, etc.
+---
 
-### Paso 3: Registrar el personaje en el reparto
-Llama a `director_add_character`:
-```json
-{
-  "name": "director_add_character",
-  "arguments": {
-    "name": "Twinber",
-    "role": "El Creador · Arquitecto, Compositor y Guitarrista",
-    "tag": "CREADOR",
-    "color": "#ffd700",
-    "save_to_library": true
-  }
-}
-```
+### Flujo B: Edición de Diálogos y Pistas Vocales (GANTT)
 
-### Paso 4: Configurar los planos de la secuencia
-El nuevo proyecto inicia con un plano base (#1).
-- Actualiza el Plano 1:
-```json
-{
-  "name": "director_update_shot",
-  "arguments": {
-    "shot_id": 1,
-    "title": "Plano 01 — Twinber afinando la guitarra en penumbra",
-    "prompt": "Twinber sentado junto al amplificador, afinando la guitarra eléctrica.",
-    "section": "INTRO"
-  }
-}
-```
-- Ajusta el final del Plano 1 (ej. a 12.0s) y añade el Plano 2:
-```json
-{
-  "name": "director_add_shot",
-  "arguments": {
-    "start_time": 12.0,
-    "end_time": 30.0,
-    "title": "Plano 02 — Acorde inicial y encendido de la catedral",
-    "prompt": "Twinber rasguea el primer acorde mirando hacia el ventanal de la lira.",
-    "section": "CLIMAX"
-  }
-}
-```
+1. **Registrar tramos vocales**: Usa `director_add_voice` con los tiempos de inicio/fin, el texto lírico o diálogo, y el personaje asignado.
+2. **Uso de la herramienta Cuchilla (Split)**: Si un verso o línea debe dividirse para alternar entre personajes (Call & Response), emplea `director_split_voice` en el segundo deseado.
+3. **Reasignar cantantes**: Con `director_update_subtitle`, ajusta la asignación del intérprete sobre el fragmento dividido para reflejar los estilos de voz en el GANTT vocal.
 
-### Paso 5: Generar y vincular los assets
-Genera o copia las imágenes de keyframe hacia `paths.keyframes_dir`:
-- `~/.timeline-director/projects/Secuencia_Twinber_Estudio/keyframes/shot_01_twinber_intro.png`
-- `~/.timeline-director/projects/Secuencia_Twinber_Estudio/keyframes/shot_02_twinber_acorde.png`
+---
 
-Vincula cada imagen con `director_set_shot_image`:
-```json
-{
-  "name": "director_set_shot_image",
-  "arguments": {
-    "shot_id": 1,
-    "image_path": "/home/twinber/.timeline-director/projects/Secuencia_Twinber_Estudio/keyframes/shot_01_twinber_intro.png"
-  }
-}
-```
+### Flujo C: Dirección de Rodaje (Takes & Review)
 
-### Paso 6: Guardar y verificar
-Llama a `director_save_project` y valida con `director_get_state` que los 2 planos están presentes, tienen sus imágenes asociadas y el personaje Twinber está asignado.
+1. **Navegación al plano de rodaje**: Usa `director_seek` para desplazar el cabezal de la mesa de dirección al fotograma exacto del plano.
+2. **Anotaciones de dirección**: Registra directrices visuales, encuadres o notas técnicas con `director_set_note` actualizando el estado del plano (ej. `review`, `approved`, `in_progress`).
+3. **Asignación de tomas de vídeo**: Cuando se disponga de un render o rush de vídeo, actualiza el plano con `director_update_shot` asociando el clip a su `video_path`.
