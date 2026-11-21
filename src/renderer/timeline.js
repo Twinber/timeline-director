@@ -6,7 +6,7 @@
  *   Track 1: Musical Score & Bars (1..105 at 93 BPM)
  *   Track 2: Shots & Storyboard (Trim handles, Seam handles, Day Zero procedural cards)
  *   Track 3: Subtitles & Vocals (Singer color-coded: Vega, Nova, Duo, Instrumental)
- *   Track 4: Direction Pins (RunPod & LatentSync markers)
+ *   Track 4: Direction Pins (Editorial Markers & Notes)
  *
  * Edit Modes: Selection [V], Rolling Edit [N], Ripple Edit [R]
  * Snapping: Magnetic BPM snapping to bars/beats with [B] toggle and Shift-key bypass.
@@ -59,105 +59,6 @@
       return `rgba(${r}, ${g}, ${b}, ${alpha})`;
     }
     return `rgba(0, 240, 255, ${alpha})`;
-  }
-
-  /**
-   * Calculates LatentSync phonetic pre-roll (+5 frames) and post-roll (+8 frames)
-   * with strict clamping at 0.0s and total audio duration.
-   * @param {object|number} shotOrStart Shot object or start_time float
-   * @param {number} [endOrDuration] end_time float
-   * @param {number} [totalDuration=270.52]
-   * @param {number} [fps=30.0]
-   * @returns {object}
-   */
-  function calculateLatentSyncMargins(shotOrStart, endOrDuration, totalDuration = 270.52, fps = 30.0) {
-    let startTime = 0.0;
-    let endTime = 0.0;
-    let hasSinging = true;
-    let maxDur = totalDuration;
-    let frameRate = fps;
-
-    if (typeof shotOrStart === 'object' && shotOrStart !== null) {
-      startTime = Number(shotOrStart.start_time) || 0.0;
-      endTime = Number(shotOrStart.end_time) || 0.0;
-      hasSinging = shotOrStart.has_singing !== false;
-      if (typeof endOrDuration === 'number') maxDur = endOrDuration;
-      if (typeof totalDuration === 'number' && totalDuration !== 270.52) frameRate = totalDuration;
-    } else {
-      startTime = Number(shotOrStart) || 0.0;
-      endTime = Number(endOrDuration) || 0.0;
-      maxDur = Number(totalDuration) || 270.52;
-      frameRate = Number(fps) || 30.0;
-    }
-
-    if (maxDur <= 0.0) {
-      return {
-        pre_roll_sec: 0.0,
-        post_roll_sec: 0.0,
-        pre_roll_frames: 0,
-        post_roll_frames: 0,
-        padded_start_sec: 0.0,
-        padded_end_sec: 0.0,
-        padded_duration_sec: 0.0,
-        duration: 0.0,
-        nominal_frames: 0,
-        padded_frames: 0,
-        pre_roll_clamped: true,
-        post_roll_clamped: true
-      };
-    }
-
-    const nominalDuration = Math.max(0.0, endTime - startTime);
-    const nominalFrames = Math.round(nominalDuration * frameRate);
-
-    if (!hasSinging) {
-      const cleanStart = Math.max(0.0, Math.min(maxDur, startTime));
-      const cleanEnd = Math.max(cleanStart, Math.min(maxDur, endTime));
-      const cleanDur = cleanEnd - cleanStart;
-      return {
-        pre_roll_sec: 0.0,
-        post_roll_sec: 0.0,
-        pre_roll_frames: 0,
-        post_roll_frames: 0,
-        padded_start_sec: Number(cleanStart.toFixed(6)),
-        padded_end_sec: Number(cleanEnd.toFixed(6)),
-        padded_duration_sec: Number(cleanDur.toFixed(6)),
-        duration: Number(cleanDur.toFixed(6)),
-        nominal_frames: nominalFrames,
-        padded_frames: Math.round(cleanDur * frameRate),
-        pre_roll_clamped: false,
-        post_roll_clamped: false
-      };
-    }
-
-    const preRollSec = 5.0 / frameRate;
-    const postRollSec = 8.0 / frameRate;
-
-    const rawStart = startTime - preRollSec;
-    const rawEnd = endTime + postRollSec;
-
-    // Enforce two-sided clamping: paddedStart must not exceed maxDur, and paddedEnd must not precede paddedStart
-    const paddedStart = Math.max(0.0, Math.min(maxDur, rawStart));
-    const paddedEnd = Math.max(paddedStart, Math.min(maxDur, rawEnd));
-    const paddedDuration = paddedEnd - paddedStart;
-
-    const preRollFrames = Math.round(Math.min(5, Math.max(0, Math.floor(startTime * frameRate))));
-    const postRollFrames = Math.round(Math.min(8, Math.max(0, Math.floor((maxDur - endTime) * frameRate))));
-
-    return {
-      pre_roll_sec: Number(preRollSec.toFixed(6)),
-      post_roll_sec: Number(postRollSec.toFixed(6)),
-      pre_roll_frames: preRollFrames,
-      post_roll_frames: postRollFrames,
-      padded_start_sec: Number(paddedStart.toFixed(6)),
-      padded_end_sec: Number(paddedEnd.toFixed(6)),
-      padded_duration_sec: Number(paddedDuration.toFixed(6)),
-      duration: Number(paddedDuration.toFixed(6)),
-      nominal_frames: nominalFrames,
-      padded_frames: Math.round(paddedDuration * frameRate),
-      pre_roll_clamped: rawStart < 0.0 || rawStart > maxDur,
-      post_roll_clamped: rawEnd > maxDur || rawEnd < paddedStart
-    };
   }
 
   const DEFAULT_SCORE_SECTIONS = [
@@ -1513,14 +1414,14 @@
       if (!this.lanePins) return;
       this.lanePins.innerHTML = '';
 
-      // Pins derived from shots with RunPod notes or directions
+      // Pins derived from shots with director notes or editorial directions
       for (const shot of this.shots) {
-        if (shot.runpod_notes && Object.keys(shot.runpod_notes).length > 0) {
+        const noteText = shot.director_notes || (shot.notes && shot.notes.length > 0 ? shot.notes : null);
+        if (noteText) {
           const pin = document.createElement('div');
           pin.className = 'pin-marker';
           const leftPercent = (shot.start_time / this.totalDuration) * 100;
           pin.style.left = `${leftPercent}%`;
-          const noteText = shot.runpod_notes.spatial_anchor || shot.runpod_notes.model || 'RunPod Note';
           pin.title = `Shot #${shot.id} Pin: ${noteText}`;
           pin.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -1962,7 +1863,7 @@
         singer: options.singer || 'instrumental',
         cast: Array.isArray(options.cast) ? [...options.cast] : [],
         has_singing: Boolean(options.has_singing),
-        runpod_notes: options.runpod_notes ? { ...options.runpod_notes } : {}
+        director_notes: options.director_notes || ''
       };
 
       this.shots.push(newShot);
@@ -2100,35 +2001,8 @@
       }
       return shot;
     }
-
-    /**
-     * Builds structured payload for Nova keyframe generation.
-     * @param {number} shotId
-     * @returns {object}
-     */
-    buildKeyframeRequest(shotId) {
-      const shot = this.shots.find((s) => s.id === shotId);
-      if (!shot) throw new Error(`Shot ${shotId} not found`);
-      return {
-        shot_id: shotId,
-        prompt: shot.prompt || '',
-        reference_images: shot.reference_images ? [...shot.reference_images] : [],
-        aspect_ratio: '16:9',
-        model: 'Wan 2.1',
-        cast: shot.cast ? [...shot.cast] : [],
-        character_sheets: (shot.cast && shot.cast.length > 0) ? shot.cast.map((c) => `/sheets/${c}.png`) : []
-      };
-    }
-
-    /**
-     * Calculates LatentSync pre/post-roll margins for a shot.
-     */
-    calculateLatentSyncMargins(shot) {
-      return calculateLatentSyncMargins(shot, this.totalDuration, this.fps);
-    }
   }
 
-  TimelineEngine.calculateLatentSyncMargins = calculateLatentSyncMargins;
   TimelineEngine.formatSMPTE = formatSMPTE;
 
   return TimelineEngine;

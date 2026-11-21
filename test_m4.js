@@ -136,7 +136,7 @@ function createRpcSession(args = []) {
     assert.strictEqual(listRes.jsonrpc, '2.0');
     const tools = listRes.result.tools;
     assert.ok(Array.isArray(tools), 'tools must be an array');
-    assert.strictEqual(tools.length, 20, 'Must expose exactly 20 MCP tools');
+    assert.strictEqual(tools.length, 17, 'Must expose exactly 17 MCP tools');
 
     const expectedTools = [
       'director_get_state',
@@ -144,21 +144,18 @@ function createRpcSession(args = []) {
       'director_add_shot',
       'director_update_shot',
       'director_set_shot_image',
-      'director_generate_keyframe',
       'director_load_score',
       'director_set_note',
       'director_update_subtitle',
       'director_split_voice',
       'director_add_voice',
-      'director_export_manifest',
       'director_open_project',
       'director_save_project',
       'director_new_project',
       'director_get_cast',
       'director_add_character',
       'director_update_character',
-      'director_delete_character',
-      'director_get_keyframe_queue'
+      'director_delete_character'
     ];
 
     const foundNames = tools.map(t => t.name);
@@ -237,18 +234,6 @@ function createRpcSession(args = []) {
     const imgData = JSON.parse(imgRes.result.content[0].text);
     assert.ok(imgData.image_path || imgData.shot?.image_path);
 
-    // Tool 6: director_generate_keyframe
-    const genRes = await session.call('tools/call', {
-      name: 'director_generate_keyframe',
-      arguments: {
-        shot_id: 1,
-        prompt_override: 'Gran plano general actualizado con 4200K'
-      }
-    });
-    assert.strictEqual(genRes.result.isError, false);
-    const genData = JSON.parse(genRes.result.content[0].text);
-    assert.strictEqual(genData.prompt, 'Gran plano general actualizado con 4200K');
-
     // Tool 7: director_load_score
     const scoreRes = await session.call('tools/call', {
       name: 'director_load_score',
@@ -289,19 +274,6 @@ function createRpcSession(args = []) {
     assert.strictEqual(splitVoiceRes.result.isError, false);
     const splitVoiceData = JSON.parse(splitVoiceRes.result.content[0].text);
     assert.strictEqual(splitVoiceData.status, 'ok');
-
-    // Tool 11: director_export_manifest
-    const tempManifest = path.join(projectRoot, 'temp_test_manifest.json');
-    const exportRes = await session.call('tools/call', {
-      name: 'director_export_manifest',
-      arguments: { output_path: tempManifest }
-    });
-    assert.strictEqual(exportRes.result.isError, false);
-    assert.ok(fs.existsSync(tempManifest), 'Manifest file must be created');
-    const manifestJson = JSON.parse(fs.readFileSync(tempManifest, 'utf8'));
-    assert.strictEqual(manifestJson.project, 'Awaken The Lyre');
-    assert.ok(manifestJson.shots.length >= 14);
-    fs.unlinkSync(tempManifest);
 
     // Tool 15: director_save_project
     const tmpSavePath = path.join(projectRoot, 'tests', 'fixtures', 'test_save_project.json');
@@ -383,16 +355,6 @@ function createRpcSession(args = []) {
     assert.strictEqual(delCharRes.result.isError, false);
     const delCharData = JSON.parse(delCharRes.result.content[0].text);
     assert.strictEqual(delCharData.deleted, 'Kael');
-
-    // Tool 23: director_get_keyframe_queue
-    const queueRes = await session.call('tools/call', {
-      name: 'director_get_keyframe_queue',
-      arguments: { status: 'all' }
-    });
-    assert.strictEqual(queueRes.result.isError, false);
-    const queueData = JSON.parse(queueRes.result.content[0].text);
-    assert.strictEqual(queueData.status, 'ok');
-    assert.ok(Array.isArray(queueData.queue));
 
     // Tool 24: director_add_voice
     const addVoxRes = await session.call('tools/call', {

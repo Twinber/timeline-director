@@ -12,17 +12,24 @@ Dual-Mode Transport:
   2. Offline Disk Fallback: If Electron is closed or unreachable, seamlessly reads
      and atomically updates project state on disk (timeline_project.json).
 
-Exposes 14 Timeline Director tools:
+Exposes 17 Timeline Director tools:
   1. director_get_state
   2. director_seek
   3. director_add_shot
   4. director_update_shot
   5. director_set_shot_image
-  6. director_generate_keyframe
-  7. director_load_score
-  8. director_set_note
-  9. director_update_subtitle
-  10. director_export_manifest
+  6. director_load_score
+  7. director_set_note
+  8. director_update_subtitle
+  9. director_add_voice
+  10. director_split_voice
+  11. director_open_project
+  12. director_save_project
+  13. director_new_project
+  14. director_get_cast
+  15. director_add_character
+  16. director_update_character
+  17. director_delete_character
 """
 
 import sys
@@ -269,7 +276,7 @@ CANONICAL_MEDIA = {
 }
 
 # ============================================================================
-# 2. SMPTE Timecode & LatentSync Calculation Utilities
+# 2. SMPTE Timecode Calculation Utilities
 # ============================================================================
 
 def seconds_to_smpte(seconds, fps=30.0):
@@ -299,42 +306,6 @@ def smpte_to_seconds(smpte_str, fps=30.0):
         return (((hh * 3600) + (mm * 60) + ss) * fps + ff) / fps
     except ValueError:
         return 0.0
-
-def calculate_latentsync_margins(shot, total_duration=270.52, fps=30.0):
-    start_time = float(shot.get("start_time", 0.0))
-    end_time = float(shot.get("end_time", 0.0))
-    has_singing = bool(shot.get("has_singing", True))
-
-    if not has_singing:
-        return {
-            "pre_roll_sec": 0.0,
-            "post_roll_sec": 0.0,
-            "pre_roll_frames": 0,
-            "post_roll_frames": 0,
-            "padded_start_sec": start_time,
-            "padded_end_sec": end_time,
-            "padded_duration_sec": max(0.0, end_time - start_time),
-            "pre_roll_clamped": False,
-            "post_roll_clamped": False
-        }
-
-    pre_roll_frames = min(5, int(start_time * fps))
-    post_roll_frames = min(8, int((total_duration - end_time) * fps))
-
-    padded_start = max(0.0, start_time - pre_roll_frames / fps)
-    padded_end = min(total_duration, end_time + post_roll_frames / fps)
-
-    return {
-        "pre_roll_sec": round(pre_roll_frames / fps, 6),
-        "post_roll_sec": round(post_roll_frames / fps, 6),
-        "pre_roll_frames": pre_roll_frames,
-        "post_roll_frames": post_roll_frames,
-        "padded_start_sec": round(padded_start, 6),
-        "padded_end_sec": round(padded_end, 6),
-        "padded_duration_sec": round(padded_end - padded_start, 6),
-        "pre_roll_clamped": (start_time - 5.0 / fps) < 0.0,
-        "post_roll_clamped": (end_time + 8.0 / fps) > total_duration
-    }
 
 # ============================================================================
 # 3. Minimal Pure Python RFC 6455 WebSocket Client
@@ -721,30 +692,6 @@ class ProjectStateManager:
         field = "end_image_path" if (is_end_image or end_image_path is not None) else "image_path"
         return self.update_shot(shot_id, {field: target_path})
 
-    def generate_keyframe(self, shot_id, prompt_override=None):
-        try:
-            target_id = int(shot_id)
-        except Exception:
-            target_id = shot_id
-
-        shots = self.state.get("shots", [])
-        shot = next((s for s in shots if s.get("id") == target_id), None)
-        if not shot:
-            raise KeyError(f"Shot ID {shot_id} not found")
-
-        prompt = prompt_override or shot.get("prompt", "")
-        if not prompt or not prompt.strip():
-            raise ValueError("Shot prompt is empty; prompt required for keyframe generation")
-
-        return {
-            "status": "ok",
-            "shot_id": target_id,
-            "prompt": prompt,
-            "reference_images": shot.get("reference_images", []),
-            "model": "Wan 2.1",
-            "aspect_ratio": "16:9"
-        }
-
     def load_score(self, score_path):
         if not score_path or not str(score_path).strip():
             raise ValueError("score_path must be a non-empty string")
@@ -835,57 +782,6 @@ class ProjectStateManager:
         subtitles.insert(idx + 1, second_half)
         self._atomic_save()
         return {"status": "ok", "split_time": split_time, "new_segment_index": idx + 1, "subtitles_count": len(subtitles)}
-
-    def export_manifest(self, output_path=None):
-        total_duration = float(self.state.get("duration", 270.52))
-        fps = float(self.state.get("fps", 30.0))
-        shots_out = []
-
-        for s in self.state.get("shots", []):
-            st = float(s.get("start_time", 0.0))
-            et = float(s.get("end_time", 0.0))
-            margins = calculate_latentsync_margins(s, total_duration, fps)
-
-            shot_obj = {
-                "id": s.get("id"),
-                "name": s.get("name", f"shot_{s.get('id'):02d}"),
-                "title": s.get("title", ""),
-                "start_time": st,
-                "end_time": et,
-                "duration": round(et - st, 6),
-                "nominal_frames": int(round((et - st) * fps)),
-                "has_singing": bool(s.get("has_singing", False)),
-                "wan2_1": {
-                    "prompt": s.get("prompt", ""),
-                    "negative_prompt": "blurry, low quality, distortion, bad anatomy, artifacts",
-                    "anchor_image": s.get("image_path") or ""
-                },
-                "latentsync": {
-                    "pre_roll_frames": margins["pre_roll_frames"],
-                    "post_roll_frames": margins["post_roll_frames"],
-                    "padded_start_time": margins["padded_start_sec"],
-                    "padded_end_time": margins["padded_end_sec"],
-                    "audio_stem": s.get("audio_stem", "")
-                }
-            }
-            shots_out.append(shot_obj)
-
-        manifest = {
-            "project": self.state.get("project_name", "Awaken The Lyre"),
-            "version": self.state.get("version", "1.0.0"),
-            "fps": fps,
-            "total_duration": total_duration,
-            "total_shots": len(shots_out),
-            "shots": shots_out
-        }
-
-        if output_path:
-            out_p = Path(output_path)
-            out_p.parent.mkdir(parents=True, exist_ok=True)
-            with open(out_p, "w", encoding="utf-8") as f:
-                json.dump(manifest, f, indent=2, ensure_ascii=False)
-
-        return manifest
 
     def open_project(self, project_path):
         p = Path(project_path).resolve()
@@ -1133,18 +1029,6 @@ MCP_TOOLS = [
         }
     },
     {
-        "name": "director_generate_keyframe",
-        "description": "Request or trigger keyframe generation for a shot with optional prompt override.",
-        "inputSchema": {
-            "type": "object",
-            "required": ["shot_id"],
-            "properties": {
-                "shot_id": {"type": "integer", "description": "Shot ID"},
-                "prompt_override": {"type": "string", "description": "Optional prompt override"}
-            }
-        }
-    },
-    {
         "name": "director_load_score",
         "description": "Load and parse an ABC music score file into the timeline.",
         "inputSchema": {
@@ -1201,16 +1085,6 @@ MCP_TOOLS = [
             "type": "object",
             "properties": {
                 "time": {"type": "number", "description": "Timestamp in seconds where the split should occur"}
-            }
-        }
-    },
-    {
-        "name": "director_export_manifest",
-        "description": "Export compiled RunPod / Wan 2.1 / LatentSync project manifest to JSON file.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "output_path": {"type": "string", "description": "Output path for runpod_manifest.json (optional)"}
             }
         }
     },
@@ -1302,24 +1176,6 @@ MCP_TOOLS = [
                 "delete_from_library": {"type": "boolean", "description": "Eliminar también de la galería global compartida (default: false)"}
             }
         }
-    },
-    {
-        "name": "director_get_keyframe_queue",
-        "description": "Consulta la cola de solicitudes de generación de keyframes pendientes para Nova (Inicio T0 o Fin FLF2V), incluyendo prompts específicos, referencias visuales y reparto.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "status": {
-                    "type": "string",
-                    "enum": ["pending", "completed", "all"],
-                    "description": "Filtro por estado de la solicitud (por defecto 'pending')"
-                },
-                "shot_id": {
-                    "type": "integer",
-                    "description": "Filtro opcional por identificador de plano"
-                }
-            }
-        }
     }
 ]
 
@@ -1386,8 +1242,6 @@ class MCPServer:
                         self.disk.update_character(name=name, **args_copy)
                     elif tool_name == "director_delete_character":
                         self.disk.delete_character(name=args.get("name"))
-                    elif tool_name == "director_export_manifest":
-                        self.disk.export_manifest(output_path=args.get("output_path"))
                 except Exception:
                     pass
                 payload = ws_res.get("data", ws_res)
@@ -1439,13 +1293,6 @@ class MCPServer:
                 )
                 return json.dumps(res, ensure_ascii=False), False
 
-            elif tool_name == "director_generate_keyframe":
-                res = self.disk.generate_keyframe(
-                    shot_id=args.get("shot_id"),
-                    prompt_override=args.get("prompt_override")
-                )
-                return json.dumps(res, ensure_ascii=False), False
-
             elif tool_name == "director_load_score":
                 res = self.disk.load_score(args.get("score_path"))
                 return json.dumps(res, ensure_ascii=False), False
@@ -1474,10 +1321,6 @@ class MCPServer:
 
             elif tool_name == "director_split_voice":
                 res = self.disk.split_voice(time=args.get("time"))
-                return json.dumps(res, ensure_ascii=False), False
-
-            elif tool_name == "director_export_manifest":
-                res = self.disk.export_manifest(output_path=args.get("output_path"))
                 return json.dumps(res, ensure_ascii=False), False
 
             elif tool_name == "director_open_project":
@@ -1528,25 +1371,6 @@ class MCPServer:
                 del_lib = args.get("delete_from_library", False)
                 res = self.disk.delete_character(name=name, delete_from_library=del_lib)
                 return json.dumps(res, ensure_ascii=False), False
-
-            elif tool_name == "director_get_keyframe_queue":
-                status_filter = args.get("status", "pending")
-                shot_filter = args.get("shot_id")
-                queue_path = "/home/twinber/Nova/state/keyframe_queue.json"
-                items = []
-                if os.path.exists(queue_path):
-                    try:
-                        with open(queue_path, "r", encoding="utf-8") as f:
-                            raw_items = json.load(f)
-                            if status_filter == "all":
-                                items = raw_items
-                            else:
-                                items = [it for it in raw_items if it.get("status") == status_filter]
-                            if shot_filter is not None:
-                                items = [it for it in items if it.get("shot_id") == int(shot_filter)]
-                    except Exception as e:
-                        return json.dumps({"error": str(e), "queue": []}), True
-                return json.dumps({"status": "ok", "filter": status_filter, "count": len(items), "queue": items}, ensure_ascii=False), False
 
             else:
                 return f"Unknown tool: {tool_name}", True

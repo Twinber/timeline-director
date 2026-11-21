@@ -107,11 +107,9 @@ def run_tests():
             "director_add_shot",
             "director_update_shot",
             "director_set_shot_image",
-            "director_generate_keyframe",
             "director_load_score",
             "director_set_note",
             "director_update_subtitle",
-            "director_export_manifest",
             "director_open_project",
             "director_save_project",
             "director_new_project",
@@ -120,13 +118,12 @@ def run_tests():
             "director_update_character",
             "director_delete_character",
             "director_split_voice",
-            "director_add_voice",
-            "director_get_keyframe_queue"
+            "director_add_voice"
         ]
-        assert len(tools) == 20, f"Expected 20 tools, found {len(tools)}"
+        assert len(tools) == 17, f"Expected 17 tools, found {len(tools)}"
         for exp in expected_tools:
             assert exp in tool_names, f"Missing tool: {exp}"
-        print(f"✓ All 20 tools exposed with valid schemas: {tool_names}")
+        print(f"✓ All 17 tools exposed with valid schemas: {tool_names}")
 
         # --- Test 3: director_get_state ---
         print("\n--- Test 3: Tool director_get_state ---")
@@ -245,20 +242,6 @@ def run_tests():
         assert "unsupported" in bad_img["result"]["content"][0]["text"].lower()
         print("✓ Invalid file format rejected")
 
-        # --- Test 12: director_generate_keyframe ---
-        print("\n--- Test 12: Tool director_generate_keyframe ---")
-        gen_res = call_rpc("tools/call", {
-            "name": "director_generate_keyframe",
-            "arguments": {
-                "shot_id": 1,
-                "prompt_override": "Shot 1 revised prompt"
-            }
-        })
-        assert gen_res.get("result", {}).get("isError") is False
-        gen_data = json.loads(gen_res["result"]["content"][0]["text"])
-        assert gen_data.get("prompt") == "Shot 1 revised prompt"
-        print(f"✓ Keyframe generation request generated: {gen_data['prompt']}")
-
         # --- Test 13: director_set_note ---
         print("\n--- Test 13: Tool director_set_note ---")
         note_res = call_rpc("tools/call", {
@@ -310,24 +293,6 @@ def run_tests():
         })
         assert score_res.get("result", {}).get("isError") is False
         print("✓ Score path loaded successfully")
-
-        # --- Test 16: director_export_manifest ---
-        print("\n--- Test 16: Tool director_export_manifest ---")
-        manifest_out_path = Path(temp_dir) / "test_manifest.json"
-        exp_res = call_rpc("tools/call", {
-            "name": "director_export_manifest",
-            "arguments": {
-                "output_path": str(manifest_out_path)
-            }
-        })
-        assert exp_res.get("result", {}).get("isError") is False
-        assert manifest_out_path.exists(), "Manifest file must exist on disk"
-        with open(manifest_out_path, "r", encoding="utf-8") as f:
-            manifest_json = json.load(f)
-            assert manifest_json.get("project") == "Awaken The Lyre"
-            assert isinstance(manifest_json.get("shots"), list)
-            assert manifest_json.get("fps") == 30.0
-        print(f"✓ RunPod manifest exported and verified: {len(manifest_json['shots'])} shots")
 
         # --- Test 17: Disk Persistence Verification ---
         print("\n--- Test 17: Disk Persistence Check ---")
@@ -434,18 +399,6 @@ def run_tests():
         del_char_data = json.loads(del_char_res["result"]["content"][0]["text"])
         assert del_char_data.get("deleted") == "Kael"
         print("✓ Character Kael deleted cleanly via MCP")
-
-        # --- Test 30: director_get_keyframe_queue ---
-        print("\n--- Test 30: Tool director_get_keyframe_queue ---")
-        queue_res = call_rpc("tools/call", {
-            "name": "director_get_keyframe_queue",
-            "arguments": {"status": "all"}
-        })
-        assert queue_res.get("result", {}).get("isError") is False
-        queue_data = json.loads(queue_res["result"]["content"][0]["text"])
-        assert queue_data.get("status") == "ok"
-        assert isinstance(queue_data.get("queue"), list)
-        print("✓ Keyframe queue queried cleanly via MCP")
 
         # --- Test 31: director_add_voice ---
         print("\n--- Test 31: Tool director_add_voice ---")

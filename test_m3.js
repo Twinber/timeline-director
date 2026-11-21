@@ -18,7 +18,7 @@ const { execSync } = require('child_process');
 const CastManager = require('./src/renderer/cast_manager.js');
 const SubtitleEditor = require('./src/renderer/subtitle_editor.js');
 const TimelineEngine = require('./src/renderer/timeline.js');
-const { CANONICAL_SHOTS, DualPlayerEngine, calculateLatentSyncMargins, secondsToSMPTE, smpteToSeconds } = require('./src/renderer/player.js');
+const { CANONICAL_SHOTS, DualPlayerEngine, secondsToSMPTE, smpteToSeconds } = require('./src/renderer/player.js');
 
 function assertCloseTo(actual, expected, delta = 0.001, message = '') {
   const diff = Math.abs(actual - expected);
@@ -365,55 +365,29 @@ assert.ok(cardHtml.includes('Esperando a Nova'), 'Placeholder card must display 
 console.log('✓ Day Zero storyboard blank shots, gap filling, and placeholder cards verified.');
 
 // ============================================================================
-// Suite 4: Clip Inspector & LatentSync Calculation
+// Suite 4: Clip Timing & Duration Calculations
 // ============================================================================
-console.log('\n--- Suite 4: Clip Inspector & LatentSync Calculation ---');
+console.log('\n--- Suite 4: Clip Timing & Duration Calculations ---');
 
-// 4.1 Nominal Interior Singing Shot (e.g. Shot 03: 20.0s to 41.0s)
-const interiorSingingShot = { start_time: 20.0, end_time: 41.0, duration: 21.0, has_singing: true };
-const marginsNominal = calculateLatentSyncMargins(interiorSingingShot, 270.52, 30.0);
+// 4.1 Nominal Interior Shot Duration and Frame Computations
+const interiorShot = { start_time: 20.0, end_time: 41.0, duration: 21.0 };
+assert.strictEqual(interiorShot.end_time - interiorShot.start_time, 21.0);
+assert.strictEqual(Math.round(interiorShot.duration * 30.0), 630, '21s * 30fps = 630 frames');
+assert.strictEqual(secondsToSMPTE(20.0, 30.0), '00:00:20:00');
+assert.strictEqual(smpteToSeconds('00:00:20:00', 30.0), 20.0);
 
-assertCloseTo(marginsNominal.pre_roll_sec, 0.166667, 0.0001, 'Nominal pre-roll must be +5 frames / 166.7ms');
-assertCloseTo(marginsNominal.post_roll_sec, 0.266667, 0.0001, 'Nominal post-roll must be +8 frames / 266.7ms');
-assertCloseTo(marginsNominal.padded_start_sec, 19.833333, 0.0001, 'Padded start must subtract 5 frames');
-assertCloseTo(marginsNominal.padded_end_sec, 41.266667, 0.0001, 'Padded end must add 8 frames');
-assert.strictEqual(marginsNominal.pre_roll_clamped, false, 'Interior shot pre-roll is not clamped');
-assert.strictEqual(marginsNominal.post_roll_clamped, false, 'Interior shot post-roll is not clamped');
-assert.strictEqual(marginsNominal.nominal_frames, 630, '21s * 30fps = 630 nominal frames');
-assert.strictEqual(marginsNominal.padded_frames, 643, '630 + 5 + 8 = 643 padded frames (+13 frames total)');
+// 4.2 Start Boundary Conversion at 0.0s
+assert.strictEqual(secondsToSMPTE(0.0, 30.0), '00:00:00:00');
+assert.strictEqual(smpteToSeconds('00:00:00:00', 30.0), 0.0);
 
-// 4.2 Start Boundary Clamping at 0.0s
-const startShot = { start_time: 0.0, end_time: 10.0, duration: 10.0, has_singing: true };
-const marginsStart = calculateLatentSyncMargins(startShot, 270.52, 30.0);
-assert.strictEqual(marginsStart.padded_start_sec, 0.0, 'Padded start at 0.0s must be clamped to 0.0');
-assert.strictEqual(marginsStart.pre_roll_clamped, true, 'pre_roll_clamped must be true at start boundary');
-assertCloseTo(marginsStart.padded_end_sec, 10.266667, 0.0001, 'Post-roll is still added');
+// 4.3 EOF Boundary Conversion at 270.52s
+assert.strictEqual(smpteToSeconds(secondsToSMPTE(270.52, 30.0), 30.0), 270.5);
 
-// 4.3 EOF Boundary Clamping at 270.52s
-const eofSingingShot = { start_time: 250.0, end_time: 270.52, duration: 20.52, has_singing: true };
-const marginsEOF = calculateLatentSyncMargins(eofSingingShot, 270.52, 30.0);
-assert.strictEqual(marginsEOF.padded_end_sec, 270.52, 'Padded end at EOF must be clamped to totalDuration');
-assert.strictEqual(marginsEOF.post_roll_clamped, true, 'post_roll_clamped must be true at EOF boundary');
+// 4.4 Dynamic Frame Rate Calculations (24 fps and 60 fps)
+assert.strictEqual(secondsToSMPTE(1.5, 24.0), '00:00:01:12');
+assert.strictEqual(secondsToSMPTE(1.5, 60.0), '00:00:01:30');
 
-// 4.4 Non-Singing Shot Margin Bypass
-const nonSingingShot = { start_time: 10.0, end_time: 20.0, duration: 10.0, has_singing: false };
-const marginsNonSinging = calculateLatentSyncMargins(nonSingingShot, 270.52, 30.0);
-assert.strictEqual(marginsNonSinging.pre_roll_sec, 0.0, 'Non-singing pre-roll must be 0.0');
-assert.strictEqual(marginsNonSinging.post_roll_sec, 0.0, 'Non-singing post-roll must be 0.0');
-assert.strictEqual(marginsNonSinging.padded_start_sec, 10.0, 'Non-singing padded start equals nominal start');
-assert.strictEqual(marginsNonSinging.padded_end_sec, 20.0, 'Non-singing padded end equals nominal end');
-assert.strictEqual(marginsNonSinging.nominal_frames, marginsNonSinging.padded_frames, 'Frames match exactly');
-
-// 4.5 Dynamic Frame Rate Calculation (24 fps and 60 fps)
-const margins24 = calculateLatentSyncMargins({ start_time: 10.0, end_time: 20.0, has_singing: true }, 270.52, 24.0);
-assertCloseTo(margins24.pre_roll_sec, 5 / 24.0, 0.0001, '24 fps pre-roll is 5/24s');
-assertCloseTo(margins24.post_roll_sec, 8 / 24.0, 0.0001, '24 fps post-roll is 8/24s');
-
-const margins60 = calculateLatentSyncMargins({ start_time: 10.0, end_time: 20.0, has_singing: true }, 270.52, 60.0);
-assertCloseTo(margins60.pre_roll_sec, 5 / 60.0, 0.0001, '60 fps pre-roll is 5/60s');
-assertCloseTo(margins60.post_roll_sec, 8 / 60.0, 0.0001, '60 fps post-roll is 8/60s');
-
-console.log('✓ LatentSync pre/post-roll calculations, clamping, and framerate scaling verified.');
+console.log('✓ Clip timing, duration frames, and SMPTE conversions verified.');
 
 // ============================================================================
 // Suite 5: Keyframe Assignment & Dual Player Projector Sync
@@ -512,13 +486,6 @@ assert.strictEqual(tl.getShot(1).reference_images.length, 2);
 // Deduplication
 tl.addReferenceImage(1, '/sheets/vega_sheet.png');
 assert.strictEqual(tl.getShot(1).reference_images.length, 2, 'Must deduplicate reference images');
-
-// Keyframe Request Generation
-const req = tl.buildKeyframeRequest(1);
-assert.strictEqual(req.shot_id, 1);
-assert.strictEqual(req.prompt, 'Vega al atardecer frente a la catedral');
-assert.strictEqual(req.model, 'Wan 2.1');
-assert.strictEqual(req.aspect_ratio, '16:9');
 
 console.log('✓ Keyframe assignment, active projector sync, and prompt binding verified.');
 

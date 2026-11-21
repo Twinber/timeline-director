@@ -1863,28 +1863,6 @@ button {
   pointer-events: none;
 }
 
-/* Floating Toast Notification */
-.kf-queue-toast {
-  background: rgba(18, 14, 28, 0.95);
-  border: 1px solid var(--accent-purple);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6), 0 0 15px rgba(179, 136, 255, 0.25);
-  border-radius: 6px;
-  padding: 10px 14px;
-  color: #f0f0ff;
-  font-size: 12px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 8px 0;
-  animation: slideInDown 0.3s ease-out;
-  backdrop-filter: blur(8px);
-}
-
-.kf-queue-toast.success {
-  border-color: var(--accent-cyan);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6), 0 0 15px rgba(0, 229, 255, 0.3);
-}
-
 @keyframes slideInDown {
   from {
     opacity: 0;
@@ -2236,7 +2214,7 @@ button {
   box-shadow: 0 6px 16px rgba(138, 92, 246, 0.6);
 }
 
-/* RunPod Margins Card */
+/* Direction Options Card */
 .form-group-checkbox {
   display: flex;
   align-items: center;

@@ -89,8 +89,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openScoreDialog: (options) => ipcRenderer.invoke('dialog:openScore', options),
   openVideoDialog: (options) => ipcRenderer.invoke('dialog:openVideo', options),
   readFileText: (filePath) => ipcRenderer.invoke('fs:readFileText', filePath),
-  enqueueKeyframeRequest: (request) => ipcRenderer.invoke('queue:enqueueKeyframe', request),
-  getKeyframeQueue: () => ipcRenderer.invoke('queue:getKeyframeQueue'),
 
   /**
    * Shared Cast Assets Library APIs
@@ -100,7 +98,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   removeFromCastLibrary: (charName) => ipcRenderer.invoke('cast:removeFromLibrary', charName),
 
   /**
-   * Video Preview Versions & Local Generator APIs (FFmpeg without RunPod)
+   * Video Preview Versions & Local Generator APIs (FFmpeg Local Animatic)
    */
   listPreviewVersions: (options) => ipcRenderer.invoke('preview:listVersions', options),
   generateLocalPreview: (params) => ipcRenderer.invoke('preview:generateLocal', params),

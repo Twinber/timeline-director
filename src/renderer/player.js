@@ -99,104 +99,6 @@ function smpteToSeconds(smpte, fps = 30.0) {
   return parseTimeToSeconds(smpte, fps);
 }
 
-/**
- * Calculates LatentSync phonetic pre-roll (+5 frames) and post-roll (+8 frames)
- * with strict clamping at 0.0s and total audio duration.
- * @param {object|number} shotOrStart Shot object or start_time float
- * @param {number} [endOrDuration] end_time float
- * @param {number} [totalDuration=270.52]
- * @param {number} [fps=30.0]
- * @returns {object}
- */
-function calculateLatentSyncMargins(shotOrStart, endOrDuration, totalDuration = 270.52, fps = 30.0) {
-  let startTime = 0.0;
-  let endTime = 0.0;
-  let hasSinging = true;
-  let maxDur = totalDuration;
-  let frameRate = fps;
-
-  if (typeof shotOrStart === 'object' && shotOrStart !== null) {
-    startTime = Number(shotOrStart.start_time) || 0.0;
-    endTime = Number(shotOrStart.end_time) || 0.0;
-    hasSinging = shotOrStart.has_singing !== false;
-    if (typeof endOrDuration === 'number') maxDur = endOrDuration;
-    if (typeof totalDuration === 'number' && totalDuration !== 270.52) frameRate = totalDuration;
-  } else {
-    startTime = Number(shotOrStart) || 0.0;
-    endTime = Number(endOrDuration) || 0.0;
-    maxDur = Number(totalDuration) || 270.52;
-    frameRate = Number(fps) || 30.0;
-  }
-
-  if (maxDur <= 0.0) {
-    return {
-      pre_roll_sec: 0.0,
-      post_roll_sec: 0.0,
-      pre_roll_frames: 0,
-      post_roll_frames: 0,
-      padded_start_sec: 0.0,
-      padded_end_sec: 0.0,
-      padded_duration_sec: 0.0,
-      duration: 0.0,
-      nominal_frames: 0,
-      padded_frames: 0,
-      pre_roll_clamped: true,
-      post_roll_clamped: true
-    };
-  }
-
-  const nominalDuration = Math.max(0.0, endTime - startTime);
-  const nominalFrames = Math.round(nominalDuration * frameRate);
-
-  if (!hasSinging) {
-    const cleanStart = Math.max(0.0, Math.min(maxDur, startTime));
-    const cleanEnd = Math.max(cleanStart, Math.min(maxDur, endTime));
-    const cleanDur = cleanEnd - cleanStart;
-    return {
-      pre_roll_sec: 0.0,
-      post_roll_sec: 0.0,
-      pre_roll_frames: 0,
-      post_roll_frames: 0,
-      padded_start_sec: Number(cleanStart.toFixed(6)),
-      padded_end_sec: Number(cleanEnd.toFixed(6)),
-      padded_duration_sec: Number(cleanDur.toFixed(6)),
-      duration: Number(cleanDur.toFixed(6)),
-      nominal_frames: nominalFrames,
-      padded_frames: Math.round(cleanDur * frameRate),
-      pre_roll_clamped: false,
-      post_roll_clamped: false
-    };
-  }
-
-  const preRollSec = 5.0 / frameRate;
-  const postRollSec = 8.0 / frameRate;
-
-  const rawStart = startTime - preRollSec;
-  const rawEnd = endTime + postRollSec;
-
-  const paddedStart = Math.max(0.0, Math.min(maxDur, rawStart));
-  const paddedEnd = Math.max(paddedStart, Math.min(maxDur, rawEnd));
-  const paddedDuration = paddedEnd - paddedStart;
-
-  const preRollFrames = Math.round(Math.min(5, Math.max(0, Math.floor(startTime * frameRate))));
-  const postRollFrames = Math.round(Math.min(8, Math.max(0, Math.floor((maxDur - endTime) * frameRate))));
-
-  return {
-    pre_roll_sec: Number(preRollSec.toFixed(6)),
-    post_roll_sec: Number(postRollSec.toFixed(6)),
-    pre_roll_frames: preRollFrames,
-    post_roll_frames: postRollFrames,
-    padded_start_sec: Number(paddedStart.toFixed(6)),
-    padded_end_sec: Number(paddedEnd.toFixed(6)),
-    padded_duration_sec: Number(paddedDuration.toFixed(6)),
-    duration: Number(paddedDuration.toFixed(6)),
-    nominal_frames: nominalFrames,
-    padded_frames: Math.round(paddedDuration * frameRate),
-    pre_roll_clamped: rawStart < 0.0 || rawStart > maxDur,
-    post_roll_clamped: rawEnd > maxDur || rawEnd < paddedStart
-  };
-}
-
 // ============================================================================
 // 2. Canonical Initial Project Manifest & Dynamic Project Loader
 // ============================================================================
@@ -396,12 +298,7 @@ class DualPlayerEngine {
     this.btnRemoveEndImg = document.getElementById('btn-remove-end-img');
     this.shotPromptStartInput = document.getElementById('shot-prompt-start-input');
     this.shotPromptEndInput = document.getElementById('shot-prompt-end-input');
-    this.btnRequestStartKf = document.getElementById('btn-request-start-kf');
-    this.btnRefineStartKf = document.getElementById('btn-refine-start-kf');
-    this.btnRequestEndKf = document.getElementById('btn-request-end-kf');
-    this.btnRefineEndKf = document.getElementById('btn-refine-end-kf');
     this.pendingKeyframeCandidate = null;
-    this.kfQueueToast = document.getElementById('kf-queue-toast');
     this.shotPromptInput = document.getElementById('shot-prompt-input');
     this.checkHasSinging = document.getElementById('check-has-singing');
     this.marginPrerollVal = document.getElementById('margin-preroll-val');
@@ -2755,7 +2652,6 @@ class DualPlayerEngine {
     attachHistoryInputBinding(this.shotPromptInput, 'prompt de plano');
     attachHistoryInputBinding(this.shotPromptStartInput, 'prompt de inicio');
     attachHistoryInputBinding(this.shotPromptEndInput, 'prompt de fin');
-    attachHistoryInputBinding(this.wanSpatialInput, 'anclaje espacial');
 
     // Helper to get currently inspected/selected shot or playhead shot
     const getActiveTargetShot = () => this.currentShot || this.getShotAtTime(this.currentTime);
@@ -2785,7 +2681,7 @@ class DualPlayerEngine {
       });
     }
 
-    // Two-Way Binding for Shot Prompt Input (Motion / Action Wan 2.1)
+    // Two-Way Binding for Shot Prompt Input
     if (this.shotPromptInput) {
       this.shotPromptInput.addEventListener('input', () => {
         const activeShot = getActiveTargetShot();
@@ -3049,102 +2945,6 @@ class DualPlayerEngine {
       btnAddShotMini.addEventListener('click', (e) => {
         e.stopPropagation();
         this.addBlankShot();
-      });
-    }
-
-    // Dedicated Keyframe Generation Request Handler (Start vs End, with Refinement support)
-    const handleKeyframeRequest = async (target, btnElement, isRefinement = false) => {
-      const activeShot = getActiveTargetShot();
-      if (!activeShot) return;
-
-      if (activeShot.director_status === 'approved' || activeShot.is_locked) {
-        this.showQueueToast(`🔒 Plano ${activeShot.id} fijado y validado. Desbloquéalo primero para generar cambios.`, false);
-        return;
-      }
-
-      const visualPrompt = target === 'start'
-        ? ((this.shotPromptStartInput ? this.shotPromptStartInput.value.trim() : '') || activeShot.prompt_start || activeShot.prompt || '')
-        : ((this.shotPromptEndInput ? this.shotPromptEndInput.value.trim() : '') || activeShot.prompt_end || activeShot.prompt || '');
-      
-      if (target === 'start') {
-        activeShot.prompt_start = visualPrompt;
-      } else {
-        activeShot.prompt_end = visualPrompt;
-      }
-
-      const existingImage = target === 'start' ? activeShot.image_path : activeShot.end_image_path;
-      const willRefine = Boolean(isRefinement && existingImage);
-      const motionPrompt = (this.shotPromptInput ? this.shotPromptInput.value.trim() : '') || activeShot.prompt || '';
-      const targetLabel = target === 'start' ? 'Inicio (T0)' : 'Fin (FLF2V)';
-
-      const payload = {
-        shot_id: activeShot.id,
-        shot_title: activeShot.title,
-        target,
-        is_refinement: willRefine,
-        base_image_path: willRefine ? existingImage : null,
-        prompt: visualPrompt,
-        motion_prompt: motionPrompt,
-        reference_images: activeShot.reference_images || [],
-        cast: activeShot.cast || [],
-        aspect_ratio: '16:9'
-      };
-
-      try {
-        if (window.electronAPI && typeof window.electronAPI.enqueueKeyframeRequest === 'function') {
-          await window.electronAPI.enqueueKeyframeRequest(payload);
-        } else if (window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
-          window.electronAPI.sendMCPResponse({
-            action: 'director_generate_keyframe',
-            data: payload
-          });
-        }
-        if (btnElement) {
-          const originalText = btnElement.innerHTML;
-          btnElement.classList.add('enqueued');
-          btnElement.innerHTML = willRefine ? '✨ En cola...' : '⚡ En cola...';
-          setTimeout(() => {
-            btnElement.classList.remove('enqueued');
-            btnElement.innerHTML = originalText;
-          }, 3500);
-        }
-        const actionDesc = willRefine ? 'Mejora solicitada sobre imagen actual' : 'Solicitud encolada';
-        this.showQueueToast(`✓ ${actionDesc} para Nova: Plano ${activeShot.id} [${targetLabel}]`, true);
-      } catch (err) {
-        console.error('[KeyframeQueue] Error encolando:', err);
-        this.showQueueToast(`✖ Error encolando solicitud: ${err.message}`, false);
-      }
-    };
-
-    if (this.btnRequestStartKf) {
-      this.btnRequestStartKf.addEventListener('click', () => {
-        handleKeyframeRequest('start', this.btnRequestStartKf, false);
-      });
-    }
-
-    if (this.btnRefineStartKf) {
-      this.btnRefineStartKf.addEventListener('click', () => {
-        handleKeyframeRequest('start', this.btnRefineStartKf, true);
-      });
-    }
-
-    if (this.btnRequestEndKf) {
-      this.btnRequestEndKf.addEventListener('click', () => {
-        handleKeyframeRequest('end', this.btnRequestEndKf, false);
-      });
-    }
-
-    if (this.btnRefineEndKf) {
-      this.btnRefineEndKf.addEventListener('click', () => {
-        handleKeyframeRequest('end', this.btnRefineEndKf, true);
-      });
-    }
-
-    // Legacy Fallback Request Keyframe to Nova Button (hidden in UI)
-    const btnRequestKeyframe = document.getElementById('btn-request-keyframe');
-    if (btnRequestKeyframe) {
-      btnRequestKeyframe.addEventListener('click', () => {
-        handleKeyframeRequest('start', btnRequestKeyframe);
       });
     }
 
@@ -4901,7 +4701,7 @@ class DualPlayerEngine {
   }
 
   // ==========================================================================
-  // Video Preview Versions & Local Animatic Generator (FFmpeg without RunPod)
+  // Video Preview Versions & Local Animatic Generator (FFmpeg)
   // ==========================================================================
 
   bindPreviewVersionEvents() {
@@ -6241,24 +6041,6 @@ class DualPlayerEngine {
         }
         break;
 
-      case 'director_generate_keyframe':
-        if (params && params.shot_id !== undefined) {
-          const s = this.shots.find(sh => sh.id === Number(params.shot_id));
-          if (s) {
-            result.data = {
-              status: 'ok',
-              shot_id: s.id,
-              prompt: params.prompt_override || s.prompt,
-              reference_images: s.reference_images || []
-            };
-          } else {
-            result = { status: 'error', error: `Shot ID ${params.shot_id} not found`, requestId };
-          }
-        } else {
-          result = { status: 'error', error: 'Missing shot_id', requestId };
-        }
-        break;
-
       case 'director_load_score':
         if (params && params.score_path) {
           const scorePath = params.score_path;
@@ -6420,14 +6202,6 @@ class DualPlayerEngine {
         }
         break;
 
-      case 'director_export_manifest':
-        result.data = {
-          status: 'ok',
-          output_path: (params && params.output_path) || 'runpod_manifest.json',
-          total_shots: this.shots.length
-        };
-        break;
-
       case 'director_open_project':
         const openPath = params ? (params.path || params.project_path || params.projectPath) : null;
         if (openPath) {
@@ -6586,34 +6360,6 @@ class DualPlayerEngine {
           result.data = { status: 'ok', deleted: params.name, cast: window.castManager.cast };
         } else {
           result = { status: 'error', error: 'Missing character name', requestId };
-        }
-        break;
-
-      case 'director_get_keyframe_queue':
-        if (window.electronAPI && typeof window.electronAPI.getKeyframeQueue === 'function') {
-          window.electronAPI.getKeyframeQueue().then((items) => {
-            const filterStatus = (params && params.status) || 'pending';
-            const filterShotId = params && params.shot_id !== undefined ? Number(params.shot_id) : null;
-            let filtered = Array.isArray(items) ? items : [];
-            if (filterStatus !== 'all') {
-              filtered = filtered.filter(it => it.status === filterStatus);
-            }
-            if (filterShotId !== null) {
-              filtered = filtered.filter(it => Number(it.shot_id) === filterShotId);
-            }
-            result.data = { status: 'ok', count: filtered.length, queue: filtered };
-            if (window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
-              window.electronAPI.sendMCPResponse(result);
-            }
-          }).catch(err => {
-            result = { status: 'error', error: err.message, requestId };
-            if (window.electronAPI && typeof window.electronAPI.sendMCPResponse === 'function') {
-              window.electronAPI.sendMCPResponse(result);
-            }
-          });
-          return;
-        } else {
-          result.data = { status: 'ok', count: 0, queue: [] };
         }
         break;
 
@@ -7172,7 +6918,6 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     secondsToSMPTE,
     smpteToSeconds,
-    calculateLatentSyncMargins,
     CANONICAL_SHOTS,
     DualPlayerEngine,
     DualPlaybackEngine: DualPlayerEngine

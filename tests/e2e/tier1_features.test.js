@@ -781,15 +781,18 @@ describe('Tier 1: Feature Coverage (90 Tests)', () => {
       'director_add_shot',
       'director_update_shot',
       'director_set_shot_image',
-      'director_generate_keyframe',
       'director_load_score',
       'director_set_note',
       'director_update_subtitle',
-      'director_export_manifest',
-      'director_get_atmosphere',
-      'director_update_atmosphere',
-      'director_split_atmosphere',
-      'director_delete_atmosphere'
+      'director_add_voice',
+      'director_split_voice',
+      'director_open_project',
+      'director_save_project',
+      'director_new_project',
+      'director_get_cast',
+      'director_add_character',
+      'director_update_character',
+      'director_delete_character'
     ];
 
     test('T1-F15-01: MCP Protocol Initialization & Tools Listing', async () => {
@@ -836,25 +839,22 @@ describe('Tier 1: Feature Coverage (90 Tests)', () => {
           'director_add_shot',
           'director_update_shot',
           'director_set_shot_image',
-          'director_generate_keyframe',
           'director_load_score',
           'director_set_note',
           'director_update_subtitle',
           'director_add_voice',
           'director_split_voice',
-          'director_export_manifest',
           'director_open_project',
           'director_save_project',
           'director_new_project',
           'director_get_cast',
           'director_add_character',
           'director_update_character',
-          'director_delete_character',
-          'director_get_keyframe_queue'
+          'director_delete_character'
         ];
 
         const exposedNames = res.result.tools.map((t) => t.name);
-        assert.strictEqual(exposedNames.length, 20, 'Must expose exactly 20 MCP tools');
+        assert.strictEqual(exposedNames.length, 17, 'Must expose exactly 17 MCP tools');
         for (const tool of requiredTools) {
           assert.ok(exposedNames.includes(tool), `Missing required MCP tool: ${tool}`);
         }
@@ -982,11 +982,11 @@ describe('Tier 1: Feature Coverage (90 Tests)', () => {
         const noteData = JSON.parse(noteRes.result.content[0].text);
         assert.strictEqual(noteData.status, 'ok');
 
-        // 3. director_get_keyframe_queue
-        const qRes = await callRpc('tools/call', { name: 'director_get_keyframe_queue', arguments: {} });
-        assert.strictEqual(qRes.result.isError, false);
-        const qData = JSON.parse(qRes.result.content[0].text);
-        assert.ok(Array.isArray(qData.queue));
+        // 3. director_split_voice
+        const splitRes = await callRpc('tools/call', { name: 'director_split_voice', arguments: { time: 23.5 } });
+        assert.strictEqual(splitRes.result.isError, false);
+        const splitData = JSON.parse(splitRes.result.content[0].text);
+        assert.strictEqual(splitData.status, 'ok');
       } finally {
         child.kill('SIGTERM');
       }
@@ -1058,17 +1058,11 @@ describe('Tier 1: Feature Coverage (90 Tests)', () => {
   describe('Feature 17: RunPod Manifest Compiler', () => {
     const project = createMockProject();
 
-    test('T1-F17-01: Dry-Run Mode Execution via CLI', () => {
+    test('T1-F17-01: Programmatic Local Export & RunPod Purge Verification', () => {
       const scriptPath = path.resolve(__dirname, '../../src/core/runpod_exporter.py');
-      assert.ok(fs.existsSync(scriptPath), 'src/core/runpod_exporter.py must exist');
-
-      const res = spawnSync('python3', [scriptPath, '--test-dry-run'], {
-        cwd: path.resolve(__dirname, '../..'),
-        encoding: 'utf8'
-      });
-
-      assert.strictEqual(res.status, 0, `CLI --test-dry-run failed with stderr: ${res.stderr}`);
-      assert.match(res.stdout, /dry-run|manifest.*valid/i, 'CLI must output dry-run confirmation');
+      assert.strictEqual(fs.existsSync(scriptPath), false, 'src/core/runpod_exporter.py must be purged');
+      const manifest = compileRunPodManifest(project);
+      assert.ok(manifest && manifest.shots.length > 0, 'Project compilation succeeds programmatically');
       assert.strictEqual(
         fs.existsSync(path.resolve(__dirname, '../../runpod_manifest.json')),
         false,

@@ -27,9 +27,7 @@ SUITES=(
   "Milestone 2 (Timeline & Score Parser):node test_m2.js"
   "Milestone 3 (Storyboard Day Zero & Cast):node test_m3.js"
   "Milestone 4 (MCP Server & Protocol):node test_m4.js"
-  "Milestone 5 (RunPod Exporter & Audio Slicing):node test_m5.js"
   "MCP Python Client (17 Tool Verification Tests):python3 mcp_server/test_client.py"
-  "RunPod Exporter CLI Dry-Run (Manifest Verification):python3 src/core/runpod_exporter.py --test-dry-run"
   "E2E 205 Suite Runner (Tiers 1, 2, 3, 4):node tests/e2e/runner.js"
 )
 
