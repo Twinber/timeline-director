@@ -11,6 +11,10 @@ const _TimecodeUtils = (typeof window !== 'undefined' && window.TimecodeUtils)
   ? window.TimecodeUtils
   : (typeof require !== 'undefined' ? require('./timecode_utils.js') : null);
 
+const TakesManager = (typeof window !== 'undefined' && window.TakesManager)
+  ? window.TakesManager
+  : (typeof require !== 'undefined' ? (function () { try { return require('./takes_manager.js'); } catch (_) { return null; } })() : null);
+
 const secondsToSMPTE = _TimecodeUtils ? _TimecodeUtils.secondsToSMPTE : function (seconds, fps = 30.0) {
   if (typeof seconds !== 'number' || isNaN(seconds) || seconds < 0) seconds = 0;
   const safeFps = Number(fps) || 30.0;
@@ -163,6 +167,9 @@ class DualPlayerEngine {
     this.currentTime = 0.0;
     this.bpmSnapEnabled = true;
     this.bpm = 93.0;
+
+    // Delegated Managers
+    this.takesManager = TakesManager ? new TakesManager(this) : null;
 
     // Project metadata & persistence
     this.projectPath = null;
@@ -4875,583 +4882,56 @@ class DualPlayerEngine {
   }
 
   // ==========================================================================
-  // Modo Composición: Side-by-Side Split View, Auto-Stop & Discreet Floating Notes
+  // Modo Composición / Rodaje (Delegated to TakesManager)
   // ==========================================================================
 
+  bindCompositionEvents() {
+    if (this.takesManager) {
+      this.takesManager.init();
+    }
+  }
+
   setWorkspaceMode(mode) {
+    if (this.takesManager) {
+      return this.takesManager.setWorkspaceMode(mode);
+    }
     this.workspaceMode = mode === 'composition' ? 'composition' : 'plan';
-    const isRodaje = this.workspaceMode === 'composition';
-
-    if (this.btnModePlan) {
-      this.btnModePlan.classList.toggle('active', !isRodaje);
-    }
-    if (this.btnModeComp) {
-      this.btnModeComp.classList.toggle('active', isRodaje);
-    }
-    if (this.mainWorkspace) {
-      this.mainWorkspace.classList.toggle('mode-composition-active', isRodaje);
-    }
-    if (this.compViewerStage) {
-      this.compViewerStage.style.display = isRodaje ? 'flex' : 'none';
-    }
-    if (this.sideInspector) {
-      this.sideInspector.style.display = isRodaje ? 'none' : 'flex';
-    }
-
-    const watermark = document.getElementById('viewer-watermark');
-    if (watermark) {
-      watermark.textContent = isRodaje
-        ? 'PLANIFICACIÓN · KEYFRAME T0'
-        : (this.mode === 'MODE_B' ? 'MODO B · STORYBOARD DINÁMICO' : 'MODO A · ANIMATIC MASTER');
-    }
-
-    // Actualizar encabezado de la pista del Timeline (🎬 Tomas vs 🎞️ Planos)
-    const trackIcon = document.getElementById('track-shots-icon');
-    const trackName = document.getElementById('track-shots-name');
-    if (trackIcon) trackIcon.textContent = isRodaje ? '🎬' : '🎞️';
-    if (trackName) trackName.textContent = isRodaje ? 'Tomas' : 'Planos';
-
-    // Conmutar el modo de la pista del timeline entre 'takes' y 'shots'
-    if (window.timelineEngine && typeof window.timelineEngine.setTimelineMode === 'function') {
-      window.timelineEngine.setTimelineMode(isRodaje ? 'takes' : 'shots');
-    }
-
-    if (isRodaje) {
-      // In composition mode, display keyframe canvas on the left monitor
-      if (this.keyframeCanvas) {
-        this.keyframeCanvas.style.display = 'block';
-      }
-      if (this.videoPreview && this.mode === 'MODE_B') {
-        this.videoPreview.style.display = 'none';
-      }
-      this.ensureProjectRendersLinked();
-      this.syncCompositionView(this.currentTime);
-    } else {
-      if (this.compVideoPlayer) {
-        this.compVideoPlayer.pause();
-      }
-      if (this.compNotePopover) {
-        this.compNotePopover.style.display = 'none';
-      }
-      // Restore standard monitor display
-      if (this.mode === 'MODE_A' && this.videoPreview) {
-        this.videoPreview.style.display = 'block';
-        if (this.keyframeCanvas) this.keyframeCanvas.style.display = 'none';
-      }
-    }
     this.broadcastState();
   }
 
-  ensureProjectRendersLinked() {
-    // Only link demo renders if loading canonical "Awaken The Lyre" project and not yet assigned
-    if (this.projectName !== 'Awaken The Lyre') return;
-  }
-
-  bindCompositionEvents() {
-    if (this.btnModePlan) {
-      this.btnModePlan.addEventListener('click', () => {
-        this.setWorkspaceMode('plan');
-      });
-    }
-    if (this.btnModeComp) {
-      this.btnModeComp.addEventListener('click', () => {
-        this.setWorkspaceMode('composition');
-      });
-    }
-
-    // Validate / Lock Shot Buttons (Composition and Plan Mode)
-    if (this.btnCompValidateShot) {
-      this.btnCompValidateShot.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.toggleValidateShot();
-      });
-    }
-
-    // Try / Take Selector (Rushes comparison)
-    if (this.selectCompShotTake) {
-      this.selectCompShotTake.addEventListener('click', (e) => {
-        e.stopPropagation();
-      });
-      this.selectCompShotTake.addEventListener('change', async (e) => {
-        const chosenPath = e.target.value;
-        const shot = this.currentShot || this.getShotAtTime(this.currentTime);
-        if (!shot || !chosenPath) return;
-        if (shot.video_path === chosenPath) return;
-
-        this.pushHistory(`Cambiar toma activa en plano #${shot.id}`);
-        shot.video_path = chosenPath;
-        this.setDirty(true);
-
-        if (this.compVideoPlayer) {
-          this.compVideoPlayer.setAttribute('data-loaded-path', chosenPath);
-          this.compVideoPlayer.src = toMedia(chosenPath);
-          const localTime = Math.max(0, this.currentTime - shot.start_time);
-          this.compVideoPlayer.currentTime = localTime;
-          if (this.state === 'FORWARD') {
-            this.compVideoPlayer.play().catch(() => {});
-          } else {
-            this.compVideoPlayer.pause();
-          }
-        }
-
-        this.syncTakePromptPopover(shot);
-
-        if (typeof this.saveProject === 'function') {
-          await this.saveProject();
-        }
-      });
-    }
-
-    // Import new Try button (Agnostic file picker)
-    if (this.btnCompAddTake) {
-      this.btnCompAddTake.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        const shot = this.currentShot || this.getShotAtTime(this.currentTime);
-        if (!shot) return;
-        if (!window.electronAPI || !window.electronAPI.openVideoDialog) return;
-
-        const res = await window.electronAPI.openVideoDialog({
-          title: `Importar nuevo vídeo / Try para Plano #${shot.id} (${shot.title || shot.name || ''})`
-        });
-        if (res && !res.canceled && res.filePath) {
-          if (!Array.isArray(shot.video_clips)) {
-            shot.video_clips = shot.video_path ? [shot.video_path] : [];
-          }
-          if (!shot.video_clips.includes(res.filePath)) {
-            shot.video_clips.push(res.filePath);
-          }
-          shot.video_path = res.filePath;
-          this.lastTakeShotId = null; // force re-render options
-          this.updateTakeSelector(shot);
-          this.syncCompositionView(this.currentTime);
-          this.setDirty(true);
-          if (typeof this.saveProject === 'function') {
-            await this.saveProject();
-          }
-        }
-      });
-    }
-
-
-
-
-    // Take Prompt Popover toggle
-    if (this.btnCompPromptPopover) {
-      this.btnCompPromptPopover.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (!this.compPromptPopover) return;
-        const isHidden = this.compPromptPopover.style.display === 'none' || !this.compPromptPopover.style.display;
-        if (isHidden) {
-          this.compPromptPopover.style.display = 'flex';
-          const shot = this.currentShot || this.getShotAtTime(this.currentTime);
-          this.syncTakePromptPopover(shot);
-          if (this.popoverPromptTextarea) {
-            this.popoverPromptTextarea.focus();
-          }
-        } else {
-          this.compPromptPopover.style.display = 'none';
-        }
-      });
-    }
-
-    if (this.btnClosePromptPopover) {
-      this.btnClosePromptPopover.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (this.compPromptPopover) {
-          this.compPromptPopover.style.display = 'none';
-        }
-      });
-    }
-
-    // Copy Prompt Button
-    if (this.btnCopyPopoverPrompt) {
-      this.btnCopyPopoverPrompt.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (!this.popoverPromptTextarea) return;
-        const text = this.popoverPromptTextarea.value || '';
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).catch(() => {});
-        }
-        this.showPopoverSavedBadge('✓ Copiado');
-      });
-    }
-
-    // Save Popover Prompt
-    if (this.btnSavePopoverPrompt) {
-      this.btnSavePopoverPrompt.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        const shot = this.currentShot || this.getShotAtTime(this.currentTime);
-        if (!shot) return;
-        const currentClip = shot.video_path || (shot.video_clips && shot.video_clips[0]) || '';
-        if (!shot.take_prompts) shot.take_prompts = {};
-        const val = this.popoverPromptTextarea ? this.popoverPromptTextarea.value : '';
-        if (currentClip) {
-          shot.take_prompts[currentClip] = val;
-        }
-        shot.prompt = val;
-        this.pushHistory(`Guardar prompt de toma en plano #${shot.id}`);
-        this.setDirty(true);
-        this.showPopoverSavedBadge('✓ Guardado');
-        if (this.compPromptIndicatorDot) {
-          this.compPromptIndicatorDot.style.display = (val && val.trim().length > 0) ? 'inline' : 'none';
-        }
-        if (typeof this.saveProject === 'function') {
-          await this.saveProject();
-        }
-      });
-    }
-
-    if (this.popoverPromptTextarea) {
-      this.popoverPromptTextarea.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-          e.preventDefault();
-          if (this.btnSavePopoverPrompt) this.btnSavePopoverPrompt.click();
-        } else if (e.key === 'Escape') {
-          e.preventDefault();
-          if (this.compPromptPopover) this.compPromptPopover.style.display = 'none';
-        }
-      });
-      this.popoverPromptTextarea.addEventListener('input', () => {
-        const shot = this.currentShot || this.getShotAtTime(this.currentTime);
-        if (!shot) return;
-        const currentClip = shot.video_path || (shot.video_clips && shot.video_clips[0]) || '';
-        if (!shot.take_prompts) shot.take_prompts = {};
-        const val = this.popoverPromptTextarea.value;
-        if (currentClip) {
-          shot.take_prompts[currentClip] = val;
-        }
-        shot.prompt = val;
-        this.setDirty(true);
-        if (this.compPromptIndicatorDot) {
-          this.compPromptIndicatorDot.style.display = (val && val.trim().length > 0) ? 'inline' : 'none';
-        }
-      });
-    }
-
-  }
-
-  showPopoverSavedBadge(text = '✓ Guardado') {
-    const el = this.popoverPromptSavedStatus || this.popoverSavedStatus;
-    if (el) {
-      el.textContent = text;
-      el.style.display = 'inline';
-      clearTimeout(this._popoverBadgeTimeout);
-      this._popoverBadgeTimeout = setTimeout(() => {
-        if (el) el.style.display = 'none';
-      }, 2000);
-    }
-  }
-
-  syncTakePromptPopover(shot) {
-    if (!shot) shot = this.currentShot || this.getShotAtTime(this.currentTime);
-    if (!shot) return;
-
-    let p = '';
-    const t = this.currentTime;
-
-    // Check if shot has subtakes and find active subtake at currentTime
-    if (Array.isArray(shot.subtakes) && shot.subtakes.length > 0) {
-      const activeSub = shot.subtakes.find(s => t >= s.start_time && t < s.end_time) || shot.subtakes[0];
-      if (activeSub) {
-        const subLabel = activeSub.name || `Subtoma ${activeSub.id}`;
-        p = activeSub.prompt || '';
-        if (this.popoverPromptBadge) {
-          this.popoverPromptBadge.textContent = `#${String(shot.id).padStart(2, '0')}${activeSub.id ? activeSub.id.toUpperCase() : ''} · ${subLabel}`;
-        }
-        if (this.popoverPromptClipName) {
-          const fn = (activeSub.video_path || '').split('/').pop() || subLabel;
-          this.popoverPromptClipName.textContent = `${subLabel}: ${fn}`;
-        }
-      }
-    }
-
-    if (!p) {
-      const currentClip = shot.video_path || (shot.video_clips && shot.video_clips.length > 0 ? shot.video_clips[shot.video_clips.length - 1] : '');
-      const filename = currentClip ? currentClip.split('/').pop() : 'Sin toma';
-
-      const clips = Array.isArray(shot.video_clips) ? shot.video_clips : (shot.video_path ? [shot.video_path] : []);
-      let takeIdx = clips.indexOf(currentClip);
-      if (takeIdx < 0 && clips.length > 0) takeIdx = clips.length - 1;
-      const takeNum = takeIdx >= 0 ? (takeIdx + 1) : 1;
-
-      if (this.popoverPromptBadge) {
-        this.popoverPromptBadge.textContent = `#${String(shot.id).padStart(2, '0')} · Toma ${takeNum}`;
-      }
-      if (this.popoverPromptClipName) {
-        this.popoverPromptClipName.textContent = `Toma ${takeNum}: ${filename}`;
-      }
-
-      if (shot.take_prompts && currentClip && shot.take_prompts[currentClip]) {
-        p = shot.take_prompts[currentClip];
-      } else if (shot.take_prompts && shot.take_prompts[`v${takeNum}`]) {
-        p = shot.take_prompts[`v${takeNum}`];
-      } else if (shot.prompt) {
-        p = shot.prompt;
-      }
-    }
-
-    if (this.popoverPromptTextarea) {
-      this.popoverPromptTextarea.value = p || '';
-    }
-
-    if (this.compPromptIndicatorDot) {
-      const hasPrompt = p && p.trim().length > 0;
-      this.compPromptIndicatorDot.style.display = hasPrompt ? 'inline' : 'none';
-    }
-  }
-
   syncCompositionView(time) {
-    if (this.workspaceMode !== 'composition') return;
-    const t = typeof time === 'number' ? time : this.currentTime;
-    const shot = this.getShotAtTime(t);
-
-    if (this.compStageShotId && shot) {
-      let shotIdText = `#${String(shot.id).padStart(2, '0')}`;
-      if (Array.isArray(shot.subtakes) && shot.subtakes.length > 0) {
-        const activeSub = shot.subtakes.find(s => t >= s.start_time && t < s.end_time) || shot.subtakes[0];
-        if (activeSub && activeSub.id) {
-          shotIdText = `#${String(shot.id).padStart(2, '0')}${activeSub.id.toUpperCase()}`;
-        }
-      }
-      this.compStageShotId.textContent = shotIdText;
-    }
-    if (this.compStageShotTitle && shot) {
-      const cleanTitle = extractCleanShotTitle(shot.title || shot.name, shot.id);
-      this.compStageShotTitle.textContent = cleanTitle || 'Sin Título';
-    }
-
-    if (this.compNoteIndicatorDot) {
-      const hasNote = shot && shot.director_notes && shot.director_notes.trim().length > 0;
-      this.compNoteIndicatorDot.style.display = hasNote ? 'inline' : 'none';
-    }
-
-    if (this.popoverShotBadge && shot) {
-      this.popoverShotBadge.textContent = `#${String(shot.id).padStart(2, '0')}`;
-    }
-
-    this.updateValidateShotButtons(shot);
-    this.updateTakeSelector(shot);
-
-    // Auto-update take prompt popover if open and not currently focused by user
-    if (this.compPromptPopover && this.compPromptPopover.style.display !== 'none') {
-      if (this.popoverPromptTextarea && document.activeElement !== this.popoverPromptTextarea && shot) {
-        this.syncTakePromptPopover(shot);
-      }
-    } else {
-      this.syncTakePromptPopover(shot);
-    }
-
-    if (this.shotDirectorNotesInput && document.activeElement !== this.shotDirectorNotesInput && shot) {
-      this.shotDirectorNotesInput.value = shot.director_notes || '';
-    }
-
-    // Video playback & sync logic
-    const hasVideo = shot && shot.video_path;
-    if (hasVideo) {
-      if (this.compNoRenderBox) {
-        this.compNoRenderBox.style.display = 'none';
-      }
-      if (this.compVideoPlayer) {
-        this.compVideoPlayer.style.display = 'block';
-        const expectedSrc = toMedia(shot.video_path);
-        if (this.compVideoPlayer.getAttribute('data-loaded-path') !== shot.video_path) {
-          this.compVideoPlayer.setAttribute('data-loaded-path', shot.video_path);
-          this.compVideoPlayer.src = expectedSrc;
-        }
-        this.compVideoPlayer.muted = true;
-
-        const localTime = Math.max(0, t - shot.start_time);
-        if (Math.abs(this.compVideoPlayer.currentTime - localTime) > 0.15) {
-          this.compVideoPlayer.currentTime = localTime;
-        }
-
-        if (this.state === 'FORWARD') {
-          if (this.compVideoPlayer.paused) {
-            this.compVideoPlayer.play().catch(() => {});
-          }
-        } else {
-          if (!this.compVideoPlayer.paused) {
-            this.compVideoPlayer.pause();
-          }
-        }
-      }
-    } else {
-      // Shot has no render yet
-      if (this.compNoRenderBox) {
-        this.compNoRenderBox.style.display = 'flex';
-      }
-      if (this.compVideoPlayer) {
-        this.compVideoPlayer.style.display = 'none';
-        if (!this.compVideoPlayer.paused) {
-          this.compVideoPlayer.pause();
-        }
-      }
-
-      // CRITICAL DIRECTIVE: If playing and entering a shot without render or beyond rendered shots, auto-stop!
-      if (this.state === 'FORWARD') {
-        this.pause();
-      }
+    if (this.takesManager) {
+      return this.takesManager.syncCompositionView(time);
     }
   }
 
-  // Backward compatibility alias
   renderCompositionView() {
-    this.syncCompositionView(this.currentTime);
+    if (this.takesManager) {
+      return this.takesManager.renderCompositionView();
+    }
   }
 
-  /**
-   * Toggles validation / locked status for a shot.
-   * When approved: marks shot as approved, locks it from accidental regeneration,
-   * clears pending director notes, and auto-saves project immediately to disk.
-   * @param {object} [targetShot=null]
-   */
-  async toggleValidateShot(targetShot = null) {
-    const shot = targetShot || this.currentShot || this.getShotAtTime(this.currentTime);
-    if (!shot) return;
-
-    const isCurrentlyApproved = shot.director_status === 'approved' || shot.is_locked === true;
-
-    if (!isCurrentlyApproved) {
-      // Validate, lock shot and clear pending feedback notes
-      this.pushHistory(`Validar toma y fijar plano #${shot.id}`);
-      shot.director_status = 'approved';
-      shot.is_locked = true;
-      // User directive: "y que validar la toma, borre las notas que hubiera pendientes"
-      shot.director_notes = '';
-
-      if (this.popoverNotesTextarea) this.popoverNotesTextarea.value = '';
-      if (this.shotDirectorNotesInput) this.shotDirectorNotesInput.value = '';
-      if (this.compNoteIndicatorDot) this.compNoteIndicatorDot.style.display = 'none';
-      if (this.compNotePopover) this.compNotePopover.style.display = 'none';
-
-      this.updateValidateShotButtons(shot);
-    this.updateTakeSelector(shot);
-
-      if (window.timelineEngine) {
-        const s = window.timelineEngine.shots.find(sh => sh.id === shot.id);
-        if (s) {
-          s.director_status = 'approved';
-          s.is_locked = true;
-          s.director_notes = '';
-        }
-        window.timelineEngine.renderTrackShots();
-      }
-
-      this.setDirty(true);
-      if (typeof this.saveProject === 'function') {
-        await this.saveProject();
-      }
-      this.showSaveBadge();
-    } else {
-      // Reopen / unlock for review
-      this.pushHistory(`Desbloquear plano #${shot.id}`);
-      shot.director_status = 'review';
-      shot.is_locked = false;
-
-      this.updateValidateShotButtons(shot);
-    this.updateTakeSelector(shot);
-
-      if (window.timelineEngine) {
-        const s = window.timelineEngine.shots.find(sh => sh.id === shot.id);
-        if (s) {
-          s.director_status = 'review';
-          s.is_locked = false;
-        }
-        window.timelineEngine.renderTrackShots();
-      }
-
-      this.setDirty(true);
-      if (typeof this.saveProject === 'function') {
-        await this.saveProject();
-      }
-      this.showSaveBadge();
+  toggleValidateShot(targetShot = null) {
+    if (this.takesManager) {
+      return this.takesManager.toggleValidateShot(targetShot);
     }
   }
 
   updateValidateShotButtons(shot) {
-    if (!shot) return;
-    const isApproved = shot.director_status === 'approved' || shot.is_locked === true;
-
-    if (this.btnCompValidateShot) {
-      if (isApproved) {
-        this.btnCompValidateShot.classList.add('validated');
-        this.btnCompValidateShot.title = 'Toma fijada y aprobada (Clic para desbloquear y reabrir)';
-        if (this.compValidateLabel) this.compValidateLabel.textContent = 'Fijada';
-      } else {
-        this.btnCompValidateShot.classList.remove('validated');
-        this.btnCompValidateShot.title = 'Validar toma: fija el plano como aprobado y limpia notas pendientes';
-        if (this.compValidateLabel) this.compValidateLabel.textContent = 'Validar';
-      }
+    if (this.takesManager) {
+      return this.takesManager.updateValidateShotButtons(shot);
     }
   }
 
   updateTakeSelector(shot) {
-    if (!this.selectCompShotTake) return;
-
-    const currentShotId = shot ? shot.id : null;
-    const currentVideoPath = shot ? shot.video_path : null;
-
-    // Collect all available clips
-    const clips = [];
-    if (shot && Array.isArray(shot.video_clips)) {
-      shot.video_clips.forEach((p) => {
-        if (p && !clips.includes(p)) clips.push(p);
-      });
+    if (this.takesManager) {
+      return this.takesManager.updateTakeSelector(shot);
     }
-    if (shot && shot.video_path && !clips.includes(shot.video_path)) {
-      clips.push(shot.video_path);
-    }
+  }
 
-    const currentOptionsCount = this.selectCompShotTake.options ? this.selectCompShotTake.options.length : 0;
-    const needsRebuild = (this.lastTakeShotId !== currentShotId || currentOptionsCount !== clips.length || currentOptionsCount === 0);
-
-    if (needsRebuild) {
-      this.lastTakeShotId = currentShotId;
-      this.selectCompShotTake.innerHTML = '';
-
-      if (!shot) {
-        const opt = document.createElement('option');
-        opt.value = '';
-        opt.textContent = 'Sin plano';
-        this.selectCompShotTake.appendChild(opt);
-        this.selectCompShotTake.disabled = true;
-        return;
-      }
-
-      if (clips.length === 0) {
-        const opt = document.createElement('option');
-        opt.value = '';
-        opt.textContent = 'Sin renders';
-        this.selectCompShotTake.appendChild(opt);
-        this.selectCompShotTake.disabled = true;
-        return;
-      }
-
-      this.selectCompShotTake.disabled = false;
-      const totalTakes = clips.length;
-
-      clips.forEach((clipPath, idx) => {
-        const opt = document.createElement('option');
-        opt.value = clipPath;
-        const takeNum = idx + 1;
-        let label = `Try ${takeNum}/${totalTakes}`;
-        if (clipPath.includes('v1_initial_takes') || (idx === 0 && totalTakes > 1)) {
-          label += ' (V1 Inicial)';
-        } else if (idx === totalTakes - 1 && totalTakes > 1) {
-          label += ` (V${takeNum} Actual)`;
-        } else if (totalTakes > 1) {
-          label += ` (V${takeNum})`;
-        }
-        opt.textContent = label;
-        if (clipPath === shot.video_path) {
-          opt.selected = true;
-        }
-        this.selectCompShotTake.appendChild(opt);
-      });
-    }
-
-    if (currentVideoPath && this.selectCompShotTake.value !== currentVideoPath) {
-      this.selectCompShotTake.value = currentVideoPath;
+  syncTakePromptPopover(shot) {
+    if (this.takesManager) {
+      return this.takesManager.syncTakePromptPopover(shot);
     }
   }
 
@@ -6909,6 +6389,7 @@ if (typeof module !== 'undefined' && module.exports) {
     secondsToSMPTE,
     smpteToSeconds,
     TimecodeUtils: _TimecodeUtils,
+    TakesManager,
     CANONICAL_SHOTS,
     DualPlayerEngine,
     DualPlaybackEngine: DualPlayerEngine
