@@ -88,8 +88,14 @@ function getCanonicalProjectFallback() {
       const os = require('os');
       const homedir = (os && typeof os.homedir === 'function') ? os.homedir() : (process.env.HOME || '');
 
-      // 1. Read ~/.timeline-director/config.json
+      // 1. Default canonical project in ~/.timeline-director/projects
       if (homedir) {
+        const defaultCanonical = path.join(homedir, '.timeline-director', 'projects', '05-Awaken-The-Lyre', 'project.json');
+        if (fs.existsSync(defaultCanonical)) {
+          return JSON.parse(fs.readFileSync(defaultCanonical, 'utf8'));
+        }
+
+        // 2. Read ~/.timeline-director/config.json
         const cfgPath = path.join(homedir, '.timeline-director', 'config.json');
         if (fs.existsSync(cfgPath)) {
           try {
@@ -99,12 +105,6 @@ function getCanonicalProjectFallback() {
               return JSON.parse(fs.readFileSync(target, 'utf8'));
             }
           } catch (_) {}
-        }
-
-        // 2. Default canonical project in ~/.timeline-director/projects
-        const defaultCanonical = path.join(homedir, '.timeline-director', 'projects', '05-Awaken-The-Lyre', 'project.json');
-        if (fs.existsSync(defaultCanonical)) {
-          return JSON.parse(fs.readFileSync(defaultCanonical, 'utf8'));
         }
       }
 

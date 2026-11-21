@@ -1,0 +1,19 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "timeline-director",
+  "displayName": "Timeline Director Suite",
+  "version": "1.0.0",
+  "description": "Herramientas de dirección cinematográfica, animación y mesa de mezclas para interactuar en tiempo real con Timeline Director Suite («La Mesa de Dirección de la Lira») y gestionar proyectos y assets multimedia en ~/.timeline-director.",
+  "author": {
+    "name": "Twinber"
+  },
+  "logo": "assets/logo.svg",
+  "keywords": [
+    "timeline",
+    "director",
+    "video",
+    "animation",
+    "storyboard",
+    "mcp"
+  ]
+}

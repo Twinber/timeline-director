@@ -35,6 +35,7 @@ Exposes 17 Timeline Director tools:
 import sys
 import os
 import json
+import re
 import socket
 import hashlib
 import base64
@@ -353,6 +354,51 @@ class ProjectStateManager:
                     pass
             sys.stderr.write(f"[server.py] Error saving project file {p}: {e}\n")
 
+    def get_paths(self):
+        home = Path.home()
+        work_dir = (home / ".timeline-director").resolve()
+        if self.project_path:
+            p = Path(self.project_path).resolve()
+            project_dir = p.parent
+            project_file = p
+        else:
+            project_dir = (work_dir / "projects" / "05-Awaken-The-Lyre").resolve()
+            project_file = (project_dir / "project.json").resolve()
+
+        return {
+            "work_dir": str(work_dir),
+            "project_dir": str(project_dir),
+            "project_file": str(project_file),
+            "keyframes_dir": str((project_dir / "keyframes").resolve()),
+            "video_dir": str((project_dir / "video" / "omni_renders").resolve()),
+            "preview_dir": str((project_dir / "video" / "preview").resolve()),
+            "cast_docs_dir": str((project_dir / "docs" / "character_sheets").resolve()),
+            "cast_library_file": str(self._get_cast_library_path().resolve())
+        }
+
+    def _update_config_last_project(self, project_path):
+        try:
+            home = Path.home()
+            cfg_path = home / ".timeline-director" / "config.json"
+            cfg = {}
+            if cfg_path.exists():
+                with open(cfg_path, "r", encoding="utf-8") as f:
+                    cfg = json.load(f)
+            p_str = str(Path(project_path).resolve())
+            cfg["last_opened_project"] = p_str
+            cfg["lastOpenProject"] = p_str
+            recents = cfg.get("recent_projects", [])
+            if not isinstance(recents, list):
+                recents = []
+            recents = [p_str] + [x for x in recents if x != p_str]
+            cfg["recent_projects"] = recents[:10]
+            cfg["recentProjects"] = recents[:10]
+            cfg_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(cfg_path, "w", encoding="utf-8") as f:
+                json.dump(cfg, f, indent=2, ensure_ascii=False)
+        except Exception as e:
+            sys.stderr.write(f"[server.py] Warning updating config: {e}\n")
+
     # ------------------------------------------------------------------------
     # Tool Handlers (Offline Execution)
     # ------------------------------------------------------------------------
@@ -387,7 +433,8 @@ class ProjectStateManager:
             "activeShot": active_shot,
             "shots": self.state.get("shots", []) if include_shots else [],
             "media": dict(self.state.get("media", CANONICAL_MEDIA)),
-            "cast": dict(self.state.get("cast", CANONICAL_CAST)) if include_cast else {}
+            "cast": dict(self.state.get("cast", CANONICAL_CAST)) if include_cast else {},
+            "paths": self.get_paths()
         }
         # Ensure media has bpm and duration
         result["media"]["bpm"] = bpm
@@ -607,6 +654,17 @@ class ProjectStateManager:
         }
 
     def new_project(self, project_name="Nuevo Proyecto", duration=60.0, fps=30.0, bpm=120.0):
+        safe_name = re.sub(r'[/\\?%*:|"<> ]+', '_', project_name).strip('_') or "nuevo_proyecto"
+        home = Path.home()
+        new_proj_dir = home / ".timeline-director" / "projects" / safe_name
+        self.project_path = new_proj_dir / "project.json"
+
+        # Ensure asset directories exist on disk
+        (new_proj_dir / "keyframes").mkdir(parents=True, exist_ok=True)
+        (new_proj_dir / "video" / "omni_renders").mkdir(parents=True, exist_ok=True)
+        (new_proj_dir / "video" / "preview").mkdir(parents=True, exist_ok=True)
+        (new_proj_dir / "docs" / "character_sheets").mkdir(parents=True, exist_ok=True)
+
         new_state = {
             "project_name": project_name,
             "version": "1.0.0",
@@ -650,7 +708,11 @@ class ProjectStateManager:
             "subtitles": []
         }
         self.state = new_state
-        return self.state
+        self._atomic_save()
+
+        res = dict(new_state)
+        res["paths"] = self.get_paths()
+        return res
 
     def _get_cast_library_path(self) -> Path:
         home = Path.home()
