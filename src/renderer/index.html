@@ -11,73 +11,72 @@
     <!-- Top Header Bar -->
     <header id="header-bar">
       <div class="header-left">
-        <div class="app-logo" title="Timeline Director Suite">
-          <span class="logo-icon">🎬</span>
-          <span class="logo-title">Mesa de Dirección</span>
-        </div>
-        <div id="ws-status" class="status-badge status-badge-compact" title="Puente WebSocket MCP activo en puerto 49152">
-          <span class="status-dot"></span>
-          <span class="status-text">49152</span>
-        </div>
-        
-        <!-- Project Selector & Dropdown Menu -->
-        <div class="project-header-panel">
-          <div class="project-dropdown-container">
-            <button id="btn-project-menu" class="btn-project-dropdown" type="button" title="Menú de Proyecto (Ctrl+N, Ctrl+O, Ctrl+S)">
+        <!-- Project Selector & Dropdown Menu integrated with Logo / Mesa de Dirección -->
+        <div class="project-dropdown-container">
+          <button id="btn-project-menu" class="btn-unified-branding" type="button" title="Mesa de Dirección — Menú de Proyecto (Ctrl+N, Ctrl+O, Ctrl+S)">
+            <span class="logo-icon">🎬</span>
+            <span class="logo-title">Mesa de Dirección</span>
+            <span class="brand-divider">/</span>
+            <span class="project-pill">
               <span class="project-folder-icon">📁</span>
               <span id="project-name-display" class="project-name">Awaken The Lyre</span>
               <span id="project-dirty-indicator" class="dirty-indicator" title="Cambios sin guardar" style="display:none">•</span>
               <span class="dropdown-caret">▾</span>
-            </button>
-            <span id="project-save-badge" class="save-toast-badge">Guardado</span>
+            </span>
+          </button>
+          <span id="project-save-badge" class="save-toast-badge">Guardado</span>
 
-            <div id="project-dropdown-menu" class="project-dropdown-menu" style="display: none;">
-              <button type="button" id="btn-project-new" class="dropdown-item" title="Nuevo Proyecto (Ctrl+N)">
-                <span class="item-icon">📄</span>
-                <span class="item-label">Nuevo Proyecto</span>
-                <span class="item-shortcut">Ctrl+N</span>
-              </button>
-              <button type="button" id="btn-project-open" class="dropdown-item" title="Abrir Proyecto (Ctrl+O)">
-                <span class="item-icon">📂</span>
-                <span class="item-label">Abrir Proyecto...</span>
-                <span class="item-shortcut">Ctrl+O</span>
-              </button>
-              <div class="dropdown-divider"></div>
-              <button type="button" id="btn-project-save" class="dropdown-item" title="Guardar Proyecto (Ctrl+S)">
-                <span class="item-icon">💾</span>
-                <span class="item-label">Guardar</span>
-                <span class="item-shortcut">Ctrl+S</span>
-              </button>
-              <button type="button" id="btn-project-save-as" class="dropdown-item" title="Guardar Como... (Ctrl+Shift+S)">
-                <span class="item-icon">📑</span>
-                <span class="item-label">Guardar como...</span>
-                <span class="item-shortcut">Ctrl+Shift+S</span>
-              </button>
-              <div class="dropdown-divider"></div>
-              <button type="button" id="btn-project-revert" class="dropdown-item" title="Descartar cambios no guardados y restaurar versión de disco">
-                <span class="item-icon">↺</span>
-                <span class="item-label">Descartar Cambios...</span>
-              </button>
-              <div class="dropdown-divider"></div>
-              <button type="button" id="btn-project-media-settings" class="dropdown-item" title="Ajustes de Medios (Audio Maestro, Partitura ABC, Animatic)">
-                <span class="item-icon">🎵</span>
-                <span class="item-label">Ajustes de Medios...</span>
-              </button>
-              <button type="button" id="btn-project-preview-versions" class="dropdown-item" title="Historial de versiones y renderizado local de animatics con FFmpeg">
-                <span class="item-icon">⚙️</span>
-                <span class="item-label">Gestionar Versiones y Render Local...</span>
-              </button>
-              <div class="dropdown-divider"></div>
-              <button type="button" id="btn-project-shortcuts" class="dropdown-item" title="Ver todos los atajos de teclado y controles (?)">
-                <span class="item-icon">⌨️</span>
-                <span class="item-label">Atajos de Teclado...</span>
-                <span class="item-shortcut">?</span>
-              </button>
-              <div class="dropdown-divider" id="recent-divider" style="display:none;"></div>
-              <div class="dropdown-header" id="recent-header" style="display:none;">Proyectos Recientes</div>
-              <div id="recent-projects-list" class="recent-projects-list"></div>
-            </div>
+          <div id="project-dropdown-menu" class="project-dropdown-menu" style="display: none;">
+            <button type="button" id="btn-project-new" class="dropdown-item" title="Nuevo Proyecto (Ctrl+N)">
+              <span class="item-icon">📄</span>
+              <span class="item-label">Nuevo Proyecto</span>
+              <span class="item-shortcut">Ctrl+N</span>
+            </button>
+            <button type="button" id="btn-project-open" class="dropdown-item" title="Abrir Proyecto (Ctrl+O)">
+              <span class="item-icon">📂</span>
+              <span class="item-label">Abrir Proyecto...</span>
+              <span class="item-shortcut">Ctrl+O</span>
+            </button>
+            <div class="dropdown-divider"></div>
+            <button type="button" id="btn-project-save" class="dropdown-item" title="Guardar Proyecto (Ctrl+S)">
+              <span class="item-icon">💾</span>
+              <span class="item-label">Guardar</span>
+              <span class="item-shortcut">Ctrl+S</span>
+            </button>
+            <button type="button" id="btn-project-save-as" class="dropdown-item" title="Guardar Como... (Ctrl+Shift+S)">
+              <span class="item-icon">📑</span>
+              <span class="item-label">Guardar como...</span>
+              <span class="item-shortcut">Ctrl+Shift+S</span>
+            </button>
+            <div class="dropdown-divider"></div>
+            <button type="button" id="btn-project-revert" class="dropdown-item" title="Descartar cambios no guardados y restaurar versión de disco">
+              <span class="item-icon">↺</span>
+              <span class="item-label">Descartar Cambios...</span>
+            </button>
+            <div class="dropdown-divider"></div>
+            <button type="button" id="btn-project-media-settings" class="dropdown-item" title="Ajustes de Medios (Audio Maestro, Partitura ABC, Animatic)">
+              <span class="item-icon">🎵</span>
+              <span class="item-label">Ajustes de Medios...</span>
+            </button>
+            <button type="button" id="btn-project-preview-versions" class="dropdown-item" title="Historial de versiones y renderizado local de animatics con FFmpeg">
+              <span class="item-icon">⚙️</span>
+              <span class="item-label">Gestionar Versiones y Render Local...</span>
+            </button>
+            <div class="dropdown-divider"></div>
+            <button type="button" id="btn-project-shortcuts" class="dropdown-item" title="Ver todos los atajos de teclado y controles (?)">
+              <span class="item-icon">⌨️</span>
+              <span class="item-label">Atajos de Teclado...</span>
+              <span class="item-shortcut">?</span>
+            </button>
+            <div class="dropdown-divider" id="recent-divider" style="display:none;"></div>
+            <div class="dropdown-header" id="recent-header" style="display:none;">Proyectos Recientes</div>
+            <div id="recent-projects-list" class="recent-projects-list"></div>
           </div>
+        </div>
+
+        <div id="ws-status" class="status-badge status-badge-compact" title="Puente WebSocket MCP activo en puerto 49152">
+          <span class="status-dot"></span>
+          <span class="status-text">49152</span>
         </div>
 
         <!-- History (Undo/Redo) & Discard Actions -->
@@ -96,27 +95,31 @@
       </div>
       
       <div class="header-center">
-        <!-- Timecode & Transport HUD -->
-        <div class="transport-hud">
+        <!-- Timecode & Transport HUD Centered -->
+        <div class="transport-hud header-centered-hud">
           <div id="timecode-display" class="timecode-box">00:00:00:00</div>
           <div class="hud-meta">
             <span id="frame-display" class="frame-box">F: 0000 / 8115</span>
             <span id="shuttle-badge" class="shuttle-badge">PAUSED</span>
           </div>
         </div>
-        
-        <!-- Transport Controls (5 Active Buttons) -->
-        <div class="transport-controls">
-          <button id="btn-step-prev" class="btn-transport" title="Paso Atrás 1 Frame (ArrowLeft)">|◀</button>
-          <button id="btn-shuttle-rev" class="btn-transport" title="Shuttle Reversa (J)">◀◀</button>
-          <button id="btn-stop" class="btn-transport" title="Detener (K)" style="display:none;">■</button>
-          <button id="btn-play-pause" class="btn-transport btn-primary-transport" title="Reproducir / Pausa (Space)">▶</button>
-          <button id="btn-shuttle-fwd" class="btn-transport" title="Shuttle Adelante (L)">▶▶</button>
-          <button id="btn-step-next" class="btn-transport" title="Paso Adelante 1 Frame (ArrowRight)">▶|</button>
-        </div>
       </div>
       
       <div class="header-right">
+        <!-- Workspace Mode Switcher (Modo Plan vs Modo Composición Side-by-Side) -->
+        <div class="workspace-mode-switch-group">
+          <div class="segmented-mode-switch">
+            <button type="button" id="btn-switch-mode-plan" class="btn-seg-mode active" title="Modo Plan: Visor de Planificación + Guión Técnico e Inspector">
+              <span class="seg-icon">📋</span>
+              <span class="seg-label">MODO PLAN</span>
+            </button>
+            <button type="button" id="btn-switch-mode-comp" class="btn-seg-mode" title="Modo Rodaje: Visor Doble Lado con Lado y Pista de Tomas Reales">
+              <span class="seg-icon">🎬</span>
+              <span class="seg-label">MODO RODAJE</span>
+            </button>
+          </div>
+        </div>
+
         <!-- Unified Monitor Source Selector (Modo A Vídeo / Versiones + Modo B Storyboard) -->
         <div class="monitor-source-group">
           <div class="monitor-dropdown-container">
@@ -148,11 +151,6 @@
           <span id="mode-badge" class="mode-badge mode-a">MODO A (VÍDEO)</span>
         </button>
         <select id="select-preview-version" class="select-preview-version" style="display:none;" aria-hidden="true"></select>
-
-        <!-- Shortcuts Reference Button -->
-        <button id="btn-shortcuts-header" class="btn-header btn-icon" title="Atajos de Teclado y Controles (Tecla ?)">
-          <span class="shortcuts-icon">⌨️</span>
-        </button>
 
         <!-- Fullscreen Button -->
         <button id="btn-fullscreen" class="btn-header btn-icon" title="Pantalla Completa (F11)">
@@ -191,31 +189,88 @@
           <div id="viewer-watermark" class="viewer-watermark">MODO A · ANIMATIC MASTER</div>
         </div>
       </section>
+
+      <!-- Mode Composition Stage: Right 16:9 Full-Size Monitor (Paridad Visual Lado con Lado) -->
+      <section id="comp-viewer-stage" style="display: none;">
+        <div class="aspect-16-9-wrapper">
+          <!-- Rendered Video Player for Shot Takes -->
+          <video id="comp-video-player" playsinline preload="auto" muted></video>
+          
+          <!-- Placeholder when shot has no render yet -->
+          <div id="comp-no-render-box" class="comp-no-render-box" style="display: none;">
+            <span class="no-render-icon">🎞️</span>
+            <span class="no-render-title">TRAMO NO RENDERIZADO AÚN</span>
+            <span class="no-render-sub">La reproducción se pausa automáticamente aquí</span>
+          </div>
+
+          <!-- Right Stage HUD: Real-time Info & Director Note / Validate Buttons -->
+          <div class="comp-stage-hud">
+            <div class="comp-stage-badge">
+              <span class="comp-badge-pill">RODAJE</span>
+              <span id="comp-stage-shot-id" class="comp-stage-id">#01</span>
+              <span id="comp-stage-shot-title" class="comp-stage-title">El Vacío y el Piano</span>
+            </div>
+            
+            <div class="comp-stage-actions">
+              <!-- Selector de Intentos / Trys / Tomas -->
+              <div id="comp-take-selector-group" class="comp-take-selector-group" title="Seleccionar intento / toma (Try) para este plano">
+                <span class="take-icon">🎞️</span>
+                <select id="select-comp-shot-take" class="select-comp-take" title="Seleccionar Try / Versión de render">
+                  <option value="">Sin renders</option>
+                </select>
+                <button type="button" id="btn-comp-add-take" class="btn-comp-add-take" title="Importar nuevo vídeo o Try desde el disco para este plano">+</button>
+              </div>
+
+              <button type="button" id="btn-comp-validate-shot" class="btn-comp-validate-trigger" title="Validar toma: fija el plano como aprobado y limpia notas pendientes">
+                <span class="validate-icon">✓</span>
+                <span id="comp-validate-label" class="validate-label">Validar</span>
+              </button>
+              <button type="button" id="btn-comp-prompt-popover" class="btn-comp-prompt-trigger" title="Ver y registrar el prompt de generación de esta toma">
+                <span class="prompt-icon">✨</span>
+                <span class="prompt-label">Prompt</span>
+                <span id="comp-prompt-indicator-dot" class="prompt-dot" style="display: none;">●</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Floating Take Prompt Popover Panel -->
+          <div id="comp-take-prompt-popover" class="comp-prompt-popover" style="display: none;">
+            <div class="popover-header">
+              <div class="popover-title-row">
+                <span>✨ Prompt de la Toma</span>
+                <span id="popover-prompt-badge" class="popover-shot-badge">#01 · Toma 1</span>
+              </div>
+              <button type="button" id="btn-close-prompt-popover" class="btn-popover-close" title="Cerrar (Esc)">✕</button>
+            </div>
+
+            <div class="popover-sub-row">
+              <span id="popover-prompt-clip-name" class="popover-clip-name">Toma activa</span>
+            </div>
+
+            <textarea id="popover-prompt-textarea" class="textarea-dark popover-textarea" rows="7" placeholder="Prompt de generación utilizado para esta toma..."></textarea>
+            
+            <div class="popover-footer">
+              <span id="popover-prompt-saved-status" class="popover-saved-status" style="display: none;">✓ Guardado</span>
+              <button type="button" id="btn-copy-popover-prompt" class="btn-secondary" title="Copiar prompt al portapapeles">📋 Copiar</button>
+              <button type="button" id="btn-save-popover-prompt" class="btn-cta-cyan btn-popover-save">💾 Guardar</button>
+            </div>
+          </div>
+
+          <!-- Watermark in right viewer -->
+          <div id="comp-viewer-watermark" class="viewer-watermark">OMNI FLASH · RENDER MASTER</div>
+        </div>
+      </section>
       
       <!-- Side Inspector Panel -->
       <aside id="side-inspector">
-        <!-- Workspace Mode Switcher (Modo Plan vs Modo Composición) -->
-        <div class="inspector-mode-bar">
-          <button type="button" id="btn-mode-plan" class="btn-inspector-mode active" title="Modo Plan: Guión técnico, prompts, keyframes, voces y reparto">
-            <span class="mode-icon">📋</span>
-            <span class="mode-name">MODO PLAN</span>
-          </button>
-          <button type="button" id="btn-mode-composition" class="btn-inspector-mode" title="Modo Composición: Montaje, tramos de vídeo, sincronización y feedback del director">
-            <span class="mode-icon">🎬</span>
-            <span class="mode-name">MODO COMPOSICIÓN</span>
-          </button>
-        </div>
-
-        <!-- Vista Modo Plan (Pestañas clásicas y contenido) -->
-        <div id="plan-mode-container" class="plan-mode-container">
-          <nav class="inspector-tabs">
-            <button id="tab-btn-shot" class="tab-btn active" data-tab="tab-shot">🎞️ Plano</button>
-            <button id="tab-btn-action" class="tab-btn" data-tab="tab-action">🎬 Acción</button>
-            <button id="tab-btn-voice" class="tab-btn" data-tab="tab-voice">🎤 Voces</button>
-            <button id="tab-btn-cast" class="tab-btn" data-tab="tab-cast">🎭 Reparto</button>
-          </nav>
-          
-          <div class="inspector-content">
+        <nav class="inspector-tabs">
+          <button id="tab-btn-shot" class="tab-btn active" data-tab="tab-shot">🎞️ Plano</button>
+          <button id="tab-btn-action" class="tab-btn" data-tab="tab-action">🎬 Acción</button>
+          <button id="tab-btn-voice" class="tab-btn" data-tab="tab-voice">🎤 Voces</button>
+          <button id="tab-btn-cast" class="tab-btn" data-tab="tab-cast">🎭 Reparto</button>
+        </nav>
+        
+        <div class="inspector-content">
           <!-- Tab 1: Shot Details -->
           <div id="tab-shot" class="tab-pane active">
             <div class="form-group">
@@ -303,6 +358,7 @@
                 </div>
               </div>
             </div>
+
 
             <!-- Toast de confirmación de cola para Nova -->
             <div id="kf-queue-toast" class="kf-queue-toast" style="display:none;"></div>
@@ -416,118 +472,31 @@
             </div>
           </div>
         </div>
-      </div> <!-- /plan-mode-container -->
-
-      <!-- Vista Modo Composición (Montaje, Rushes, Sincronización y Feedback) -->
-        <div id="composition-mode-container" class="composition-container" style="display: none;">
-          <!-- Cabecera del Plano en Composición -->
-          <div class="comp-header-card">
-            <div class="comp-header-top">
-              <div class="comp-id-title">
-                <span id="comp-shot-id-badge" class="shot-id-badge" title="Número de plano">#01</span>
-                <span id="comp-shot-title" class="comp-shot-title">El Vacío y el Piano</span>
-              </div>
-              <div class="comp-status-wrapper">
-                <select id="comp-status-select" class="select-dark comp-status-select" title="Estado de producción / revisión">
-                  <option value="pending">⏳ Pendiente</option>
-                  <option value="in_comp">🎞️ En Montaje</option>
-                  <option value="needs_revision">✏️ Corrección</option>
-                  <option value="approved">✅ Aprobado</option>
-                </select>
-              </div>
-            </div>
-            <div class="comp-time-hud">
-              <div class="comp-time-item">
-                <span class="comp-time-label">IN:</span>
-                <span id="comp-time-in" class="comp-time-value">00:00:00:00</span>
-              </div>
-              <div class="comp-time-divider">➔</div>
-              <div class="comp-time-item">
-                <span class="comp-time-label">OUT:</span>
-                <span id="comp-time-out" class="comp-time-value">00:00:10:15</span>
-              </div>
-              <div class="comp-time-divider">|</div>
-              <div class="comp-time-item">
-                <span class="comp-time-label">DUR:</span>
-                <span id="comp-time-dur" class="comp-time-value">10.50s</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Sección de Tramos de Vídeo & Rushes -->
-          <div class="comp-card">
-            <div class="comp-card-header">
-              <div class="comp-card-title">
-                <span class="card-icon">🎞️</span>
-                <span>TRAMOS DE VÍDEO & RUSHES</span>
-                <span id="comp-clips-count-badge" class="comp-count-badge">0 clips</span>
-              </div>
-              <div class="comp-card-actions">
-                <button type="button" id="btn-comp-scan-renders" class="btn-comp-action" title="Auto-detectar renders de Gemini Omni en el proyecto">
-                  <span class="btn-icon">⚡</span> Escanear Renders
-                </button>
-                <button type="button" id="btn-comp-assign-video" class="btn-comp-action btn-comp-action-primary" title="Asignar clip de vídeo local desde archivo">
-                  <span class="btn-icon">+</span> Asignar Clip
-                </button>
-              </div>
-            </div>
-
-            <!-- Lista de Rushes / Clips del Plano -->
-            <div id="comp-clips-list" class="comp-clips-list">
-              <!-- Se puebla dinámicamente -->
-            </div>
-          </div>
-
-          <!-- Sección de Notas del Director & Feedback -->
-          <div class="comp-card comp-feedback-card">
-            <div class="comp-card-header">
-              <div class="comp-card-title">
-                <span class="card-icon">✍️</span>
-                <span>NOTAS DEL DIRECTOR & FEEDBACK</span>
-              </div>
-              <div class="comp-feedback-meta">
-                <span id="comp-notes-status-badge" class="notes-status-badge" style="display: none;">✓ Guardado</span>
-              </div>
-            </div>
-
-            <!-- Píldoras de Feedback Rápido (Clickable Tags) -->
-            <div class="comp-feedback-tags-row">
-              <span class="tags-hint">Feedback rápido:</span>
-              <button type="button" class="btn-feedback-tag" data-tag="👄 [Lipsync] Sincronía labial">+ Lipsync</button>
-              <button type="button" class="btn-feedback-tag" data-tag="🎥 [Cámara] Ajustar movimiento">+ Cámara</button>
-              <button type="button" class="btn-feedback-tag" data-tag="⚡ [Circuitos] Modular brillo y color">+ Circuitos</button>
-              <button type="button" class="btn-feedback-tag" data-tag="⏱️ [Tempo] Corregir corte/duración">+ Tempo</button>
-              <button type="button" class="btn-feedback-tag" data-tag="✨ [Expresión] Pulir mirada y gesto">+ Expresión</button>
-              <button type="button" class="btn-feedback-tag" data-tag="✅ [Aprobado] Válido para máster">+ Aprobado</button>
-            </div>
-
-            <!-- Textarea para Feedback -->
-            <textarea id="comp-director-notes" class="textarea-dark comp-notes-area" rows="5" placeholder="Escribe aquí las observaciones del director: ritmo, gestos de Vega/Nova, correcciones de cámara, lipsync..."></textarea>
-
-            <div class="comp-feedback-footer">
-              <span class="notes-hint">Ctrl+S o desenfocar para guardar. Accesible en tiempo real vía MCP.</span>
-              <button type="button" id="btn-save-director-notes" class="btn-cta-cyan btn-save-notes">
-                <span>💾</span> Guardar Notas
-              </button>
-            </div>
-          </div>
-        </div>
       </aside>
     </main>
     
     <!-- Bottom Timeline Multitrack Container (Placeholder for M2) -->
     <footer id="bottom-timeline">
       <div class="timeline-toolbar">
-        <div class="toolbar-left" style="display: none;">
-          <button id="btn-add-shot" class="btn-subtle">+ Nuevo Plano (Shift+N)</button>
-          <button id="btn-add-voice" class="btn-subtle" title="Añadir tramo de voz o locución en el cabezal (Tecla V)">🎤 + Añadir Voz (V)</button>
-        </div>
-        
-        <div class="toolbar-center">
+        <div class="toolbar-left">
           <button id="btn-bpm-snap" type="button" class="snap-badge active btn-snap-toggle" title="Imantado Magnético BPM (Tecla B)">
             <span class="snap-dot active"></span> SNAP: 93 BPM · 4/4 (Activo)
           </button>
           <span id="current-bar-display" class="bar-badge">COMPÁS 1 / 105</span>
+          <button id="btn-add-shot" class="btn-subtle" style="display: none;">+ Nuevo Plano (Shift+N)</button>
+          <button id="btn-add-voice" class="btn-subtle" title="Añadir tramo de voz o locución en el cabezal (Tecla V)" style="display: none;">🎤 + Añadir Voz (V)</button>
+        </div>
+        
+        <div class="toolbar-center transport-toolbar-center">
+          <!-- Transport Controls (Playback, Step & Shuttle) Centered Above Timeline -->
+          <div class="transport-controls">
+            <button id="btn-step-prev" class="btn-transport" title="Plano Anterior (|◀ / Flecha Arriba)">|◀</button>
+            <button id="btn-shuttle-rev" class="btn-transport" title="Shuttle Reversa (J)">◀◀</button>
+            <button id="btn-stop" class="btn-transport" title="Detener (K)" style="display:none;">■</button>
+            <button id="btn-play-pause" class="btn-transport btn-primary-transport" title="Reproducir / Pausa (Space)">▶</button>
+            <button id="btn-shuttle-fwd" class="btn-transport" title="Shuttle Adelante (L)">▶▶</button>
+            <button id="btn-step-next" class="btn-transport" title="Plano Siguiente (▶| / Flecha Abajo)">▶|</button>
+          </div>
         </div>
         
         <div class="toolbar-right">
@@ -552,8 +521,8 @@
             <div class="ruler-header-bottom"><span class="track-icon">🎼</span> 93 BPM</div>
           </div>
           <div class="track-header track-shots" id="header-shots">
-            <span class="track-icon">🎞</span>
-            <span class="track-name">Planos</span>
+            <span id="track-shots-icon" class="track-icon">🎞</span>
+            <span id="track-shots-name" class="track-name">Planos</span>
             <button type="button" id="btn-add-shot-mini" class="vox-lane-add-mini-btn" title="Añadir nuevo plano en el cabezal (Shift+N)">+</button>
           </div>
           <div class="track-header track-subtitles" id="track-header-subtitles">
@@ -1126,6 +1095,10 @@
             <div class="shortcut-row">
               <span class="shortcut-desc">Paso atrás / adelante (1 frame)</span>
               <span class="shortcut-keys"><kbd>←</kbd> <kbd>→</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Plano anterior / siguiente</span>
+              <span class="shortcut-keys"><kbd>↑</kbd> <kbd>↓</kbd></span>
             </div>
             <div class="shortcut-row">
               <span class="shortcut-desc">Saltar 1 segundo atrás / adelante</span>

@@ -218,6 +218,7 @@
       this.zoomLevel = options.zoomLevel !== undefined ? options.zoomLevel : 1.0;
       this.pixelsPerSecond = this.calculatePixelsPerSecond(this.zoomLevel);
       this.editMode = options.editMode || 'select'; // 'select' | 'rolling' | 'ripple'
+      this.timelineMode = options.timelineMode || 'shots'; // 'shots' (Modo Plan) | 'takes' (Modo Rodaje)
       this.bpmSnapEnabled = options.bpmSnapEnabled !== undefined ? options.bpmSnapEnabled : true;
       this.currentTime = 0.0;
       this.activeShotId = 1;
@@ -248,6 +249,7 @@
       this.selectedVoiceIndex = -1;
       this.activeVoiceIndex = -1;
       this.preferredVoiceSinger = null;
+      this.timelineMode = options.timelineMode || 'shots'; // 'shots' (Modo Plan) | 'takes' (Modo Rodaje)
 
       // DOM Elements Cache
       this.container = options.container || (typeof document !== 'undefined' ? document.getElementById('bottom-timeline') : null);
@@ -413,18 +415,39 @@
         });
       }
 
+      if (this.rulerPlayhead) {
+        this.rulerPlayhead.addEventListener('mousedown', (e) => {
+          e.stopPropagation();
+          this.handleRulerScrubStart(e);
+        });
+      }
+      if (this.rulerPlayheadBadge) {
+        this.rulerPlayheadBadge.addEventListener('mousedown', (e) => {
+          e.stopPropagation();
+          this.handleRulerScrubStart(e);
+        });
+      }
+      if (this.scrubberLine) {
+        this.scrubberLine.addEventListener('mousedown', (e) => {
+          e.stopPropagation();
+          this.handleRulerScrubStart(e);
+        });
+      }
+
       if (this.trackLanes) {
         this.trackLanes.addEventListener('mousedown', (e) => {
-          if (e.target.classList && (
-            e.target.classList.contains('timeline-lanes') ||
-            e.target.classList.contains('track-content') ||
-            e.target.classList.contains('track-lane') ||
-            e.target.classList.contains('track-lane-content') ||
-            e.target.classList.contains('vox-lane-guide') ||
-            e.target.classList.contains('timeline-scrubber-line')
+          const t = e.target;
+          // Si el click es en un handle de recorte de borde (trim o seam), dejamos que lo procese el handler del handle
+          if (t && t.classList && (
+            t.classList.contains('trim-handle') ||
+            t.classList.contains('seam-handle') ||
+            t.classList.contains('vox-handle') ||
+            t.classList.contains('vox-trim-handle')
           )) {
-            this.handleRulerScrubStart(e);
+            return;
           }
+          // Para cualquier otro punto de las pistas (incluidos bloques de planos, tomas o espacio vacío):
+          this.handleRulerScrubStart(e);
         });
       }
 
@@ -733,7 +756,11 @@
       this.renderRuler();
       this.renderTrackScore();
       if (this.laneAtmosphere) this.renderTrackAtmosphere();
-      this.renderTrackShots();
+      if (this.timelineMode === 'takes') {
+        this.renderTrackTakes();
+      } else {
+        this.renderTrackShots();
+      }
       this.renderTrackSubtitles();
       if (this.lanePins) this.renderTrackPins();
       this.setPlayhead(this.currentTime);
@@ -837,9 +864,11 @@
         // Pointer click to seek to section
         block.addEventListener('click', (e) => {
           e.stopPropagation();
+          if (this._justScrubbed) return;
           this.activeScoreSectionIndex = i;
           this.updateActiveScoreHighlight();
-          this.seekTo(sTime);
+          const clickTime = this.getTimeFromEvent(e);
+          this.seekTo(clickTime);
         });
 
         this.laneScore.appendChild(block);
@@ -927,8 +956,10 @@
         // Click to select & seek
         block.addEventListener('click', (e) => {
           e.stopPropagation();
+          if (this._justScrubbed) return;
           this.selectAtmosphere(atm.id, 'user_click');
-          this.seekTo(atm.start_time);
+          const clickTime = this.getTimeFromEvent(e);
+          this.seekTo(clickTime);
         });
 
         this.laneAtmosphere.appendChild(block);
@@ -943,6 +974,8 @@
         const shot = this.shots[i];
         const block = document.createElement('div');
         block.className = 'shot-block';
+        const isApproved = shot.director_status === 'approved' || shot.is_locked;
+        if (isApproved) block.classList.add('shot-validated');
         if (shot.id === this.activeShotId) block.classList.add('active');
         if (this.editMode === 'rolling') block.classList.add('rolling-mode');
         if (this.editMode === 'ripple') block.classList.add('ripple-mode');
@@ -1021,7 +1054,7 @@
         const info = document.createElement('div');
         info.className = 'shot-block-info';
         info.innerHTML = `
-          <span class="shot-block-title">#${String(shot.id).padStart(2, '0')} ${escapeHtml(cleanTitle || `Plano ${shot.id}`)}</span>
+          <span class="shot-block-title">${isApproved ? '<span class="shot-validated-badge" title="Toma validada y fijada">✓</span>' : ''}#${String(shot.id).padStart(2, '0')} ${escapeHtml(cleanTitle || `Plano ${shot.id}`)}</span>
           <span class="shot-block-time">${formatSMPTE(shot.start_time, this.fps)} (${dur.toFixed(1)}s)</span>
         `;
         block.appendChild(info);
@@ -1029,11 +1062,143 @@
         // Click to select & seek
         block.addEventListener('click', (e) => {
           e.stopPropagation();
+          if (this._justScrubbed) return;
           this.selectShot(shot.id);
-          this.seekTo(shot.start_time);
+          const clickTime = this.getTimeFromEvent(e);
+          this.seekTo(clickTime);
         });
 
         this.laneShots.appendChild(block);
+      }
+    }
+
+    setTimelineMode(mode) {
+      this.timelineMode = mode === 'takes' ? 'takes' : 'shots';
+      if (this.laneShots) {
+        if (this.timelineMode === 'takes') {
+          this.renderTrackTakes();
+        } else {
+          this.renderTrackShots();
+        }
+      }
+    }
+
+    renderTrackTakes() {
+      if (!this.laneShots) return;
+      this.laneShots.innerHTML = '';
+
+      const toMed = (typeof window !== 'undefined' && typeof window.toMedia === 'function') ? window.toMedia : (p) => p;
+
+      for (let i = 0; i < this.shots.length; i++) {
+        const shot = this.shots[i];
+        const isApproved = shot.director_status === 'approved' || shot.is_locked;
+
+        if (Array.isArray(shot.subtakes) && shot.subtakes.length > 0) {
+          // Render each subtake as an independent block on the track
+          for (let sIdx = 0; sIdx < shot.subtakes.length; sIdx++) {
+            const sub = shot.subtakes[sIdx];
+            const block = document.createElement('div');
+            block.className = 'shot-block take-block subtake-block';
+            if (isApproved) block.classList.add('shot-validated');
+            if (shot.id === this.activeShotId) block.classList.add('active');
+            block.dataset.shotId = String(shot.id);
+            block.dataset.subtakeId = String(sub.id || sIdx);
+
+            const sTime = typeof sub.start_time === 'number' ? sub.start_time : shot.start_time;
+            const dur = typeof sub.duration === 'number' ? sub.duration : (sub.end_time ? sub.end_time - sTime : shot.duration / shot.subtakes.length);
+
+            const leftPercent = (sTime / this.totalDuration) * 100;
+            const widthPercent = (dur / this.totalDuration) * 100;
+            block.style.left = `${leftPercent}%`;
+            block.style.width = `${Math.max(1.0, widthPercent)}%`;
+
+            // Thumbnail
+            const thumbPath = sub.thumb_path || shot.image_path;
+            if (thumbPath) {
+              const img = document.createElement('img');
+              img.className = 'shot-block-thumb';
+              img.src = toMed(thumbPath);
+              img.alt = sub.name || `Subtoma ${sub.id}`;
+              block.appendChild(img);
+            }
+
+            const info = document.createElement('div');
+            info.className = 'shot-block-info';
+            const subLabel = sub.name || sub.label || `Subtoma ${sub.id || sIdx + 1}`;
+            let subIdStr = sub.id ? String(sub.id).toUpperCase() : '';
+            if (subIdStr.startsWith(String(shot.id))) {
+              subIdStr = subIdStr.slice(String(shot.id).length);
+            }
+            info.innerHTML = `
+              <span class="shot-block-title">${isApproved ? '<span class="shot-validated-badge">✓</span>' : ''}🎬 #${String(shot.id).padStart(2, '0')}${subIdStr} ${escapeHtml(subLabel)}</span>
+              <span class="shot-block-time">${formatSMPTE(sTime, this.fps)} (${dur.toFixed(1)}s)</span>
+            `;
+            block.appendChild(info);
+
+            block.addEventListener('click', (e) => {
+              e.stopPropagation();
+              if (this._justScrubbed) return;
+              this.selectShot(shot.id);
+              const clickTime = this.getTimeFromEvent(e);
+              this.seekTo(clickTime);
+            });
+
+            this.laneShots.appendChild(block);
+          }
+        } else {
+          // Standard single-take shot or unrendered
+          const block = document.createElement('div');
+          block.className = 'shot-block take-block';
+          const isRendered = !!shot.video_path;
+          if (!isRendered) block.classList.add('take-unrendered');
+          if (isApproved) block.classList.add('shot-validated');
+          if (shot.id === this.activeShotId) block.classList.add('active');
+          block.dataset.shotId = String(shot.id);
+
+          const leftPercent = (shot.start_time / this.totalDuration) * 100;
+          const dur = (typeof shot.duration === 'number' && !isNaN(shot.duration))
+            ? shot.duration
+            : Math.max(0, (shot.end_time || 0) - (shot.start_time || 0));
+          const widthPercent = (dur / this.totalDuration) * 100;
+          block.style.left = `${leftPercent}%`;
+          block.style.width = `${Math.max(1.0, widthPercent)}%`;
+
+          if (isRendered && shot.image_path) {
+            const img = document.createElement('img');
+            img.className = 'shot-block-thumb';
+            img.src = toMed(shot.image_path);
+            img.alt = `Toma ${shot.id}`;
+            block.appendChild(img);
+          } else if (!isRendered) {
+            const ph = document.createElement('div');
+            ph.className = 'take-placeholder-stripes';
+            ph.textContent = '░ Sin rodar ░';
+            block.appendChild(ph);
+          }
+
+          const rawTitle = (shot.title && shot.title.trim().length > 0) ? shot.title : (shot.name || `Plano ${shot.id}`);
+          const cleanTitle = (typeof window !== 'undefined' && typeof window.extractCleanShotTitle === 'function')
+            ? window.extractCleanShotTitle(rawTitle, shot.id)
+            : rawTitle.replace(/^Plano\s+\d+\s*[-—:]\s*/i, '').replace(/^#\d+\s*[-—:]?\s*/, '').trim();
+
+          const info = document.createElement('div');
+          info.className = 'shot-block-info';
+          info.innerHTML = `
+            <span class="shot-block-title">${isApproved ? '<span class="shot-validated-badge">✓</span>' : ''}${isRendered ? '🎬' : '⚪'} #${String(shot.id).padStart(2, '0')} ${escapeHtml(cleanTitle)}</span>
+            <span class="shot-block-time">${formatSMPTE(shot.start_time, this.fps)} (${dur.toFixed(1)}s)</span>
+          `;
+          block.appendChild(info);
+
+          block.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (this._justScrubbed) return;
+            this.selectShot(shot.id);
+            const clickTime = this.getTimeFromEvent(e);
+            this.seekTo(clickTime);
+          });
+
+          this.laneShots.appendChild(block);
+        }
       }
     }
 
@@ -1269,14 +1434,16 @@
             this.startDrag(e, 'move-vox', idx, { offsetTime });
           });
 
-          // Click to select & seek playhead to start of voice segment
+          // Click to select & seek playhead to clicked time
           block.addEventListener('click', (e) => {
             e.stopPropagation();
-            if (this.lastDragWasMoved) {
+            if (this.lastDragWasMoved || this._justScrubbed) {
               this.lastDragWasMoved = false;
               return;
             }
-            this.selectVoice(idx, true, 'user_click');
+            this.selectVoice(idx, false, 'user_click');
+            const clickTime = this.getTimeFromEvent(e);
+            this.seekTo(clickTime);
           });
 
           block.addEventListener('dblclick', (e) => {
@@ -1450,8 +1617,8 @@
       if (index >= 0 && index < this.subtitles.length) {
         this.subtitles.splice(index, 1);
         this.selectedVoiceIndex = -1;
-      this.activeVoiceIndex = -1;
-      this.preferredVoiceSinger = null;
+        this.activeVoiceIndex = -1;
+        this.preferredVoiceSinger = null;
         this.renderTrackSubtitles();
         this._emitVoiceChange();
         for (const cb of this.onVoiceSelectCallbacks) {
@@ -1486,6 +1653,7 @@
           pin.title = `Shot #${shot.id} Pin: ${noteText}`;
           pin.addEventListener('click', (e) => {
             e.stopPropagation();
+            if (this._justScrubbed) return;
             this.selectShot(shot.id);
             this.seekTo(shot.start_time);
           });
@@ -1524,6 +1692,7 @@
     handleRulerScrubStart(e) {
       this.isDragging = true;
       this.dragType = 'scrub';
+      this.dragStartX = (e && typeof e.clientX === 'number') ? e.clientX : 0;
       this.dragMoved = false;
       this.hideSnapIndicator();
       this.updateScrubFromEvent(e);
@@ -1548,6 +1717,9 @@
 
     handleDragMove(e) {
       if (this.dragType === 'scrub') {
+        if (!this.dragMoved && Math.abs(e.clientX - this.dragStartX) > 2) {
+          this.dragMoved = true;
+        }
         this.updateScrubFromEvent(e);
         return;
       }
@@ -1609,6 +1781,14 @@
       this.dragMoved = false;
       this.dragExtra = null;
       this.hideSnapIndicator();
+
+      if (wasMoved || type === 'scrub') {
+        this._justScrubbed = true;
+        clearTimeout(this._scrubTimeout);
+        this._scrubTimeout = setTimeout(() => {
+          this._justScrubbed = false;
+        }, 150);
+      }
 
       if (wasMoved && type && type !== 'scrub') {
         if (type.includes('vox')) {

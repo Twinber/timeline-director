@@ -1,15 +1,15 @@
 {
   "project_name": "Awaken The Lyre",
   "version": "1.0.0",
-  "currentTime": 245,
-  "smpte": "00:04:05:00",
-  "frame": 7350,
+  "currentTime": 14.847,
+  "smpte": "00:00:14:25",
+  "frame": 445,
   "duration": 270.518667,
   "fps": 30,
   "bpm": 93,
   "mode": "MODE_A",
   "playbackState": "paused",
-  "currentBar": 95,
+  "currentBar": 6,
   "activeShotId": 1,
   "shots": [
     {
@@ -23,19 +23,32 @@
       "singer": "instrumental",
       "has_singing": false,
       "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_01_catedral_lira_wide.png",
-      "prompt": "Gran plano general de la catedral gótica en penumbra, piano de cola con luz cenital tenue, cables de lira flotando.",
+      "prompt": "Continuous smooth cinematic camera flight pushing forward from the wide establishing shot of the colossal cyber-gothic cathedral, gliding gracefully across the obsidian mirror floor toward the black grand piano, arriving seamlessly at the medium close-up of Vega seated at the piano. Vega has long dark blue hair, illuminated violet cybernetic circuits on her neck, and wears her structured high-collared gown with silver filigree. Fluid, steady camera motion connecting the starting wide frame to the final close-up frame. Zero geometry pop, solid architecture throughout.",
       "reference_images": [
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png"
       ],
       "cast": [
         "Vega"
       ],
-      "video_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_01_omni.mp4",
+      "video_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_01_omni_v5_fade_black.mp4",
       "video_clips": [
-        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_01_omni.mp4"
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/v1_initial_takes/shot_01_omni.mp4",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_01_omni_v2.mp4",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_01_omni_v3.mp4",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_01_omni_v4.mp4",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_01_omni_v5_fade_black.mp4"
       ],
       "director_status": "review",
-      "director_notes": "Toma 1 de Gemini Omni Flash (10s, 720p). Travelling hacia el piano en la catedral ciber-gótica."
+      "director_notes": "",
+      "end_image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_02_vega_vocalise_high_notes.png",
+      "take_prompts": {
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/v1_initial_takes/shot_01_omni.mp4": "Slow continuous forward camera movement pushing towards the black grand piano in the monumental gothic cyber-cathedral. Atmospheric stardust drifting softly in zero gravity under the cyan light beam, subtle reflections on the lacquered wood.",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_01_omni_v2.mp4": "Slow continuous forward camera movement smoothly pushing in toward the black grand piano and Vega in the monumental cyber-gothic cathedral. Vega is seated at the piano, her long dark blue hair flowing down her back, wearing her high-collared dark gown with glowing magenta circuits. The cathedral architecture, vaulted arches, and piano stay completely solid and consistent. Zero popping or disappearing geometry. Atmospheric stardust drifting softly in cyan beams of light across the obsidian mirror floor.",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_01_omni_v3.mp4": "Slow continuous forward camera movement smoothly pushing in toward the black grand piano and Vega in the monumental cyber-gothic cathedral. Vega is seated at the piano, her long dark blue hair flowing down her back, wearing her high-collared dark gown with long structured sleeves. The cathedral architecture, vaulted arches, and piano stay completely solid and consistent. Zero popping or disappearing geometry. Atmospheric stardust drifting softly in cyan beams of light across the obsidian mirror floor.",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_01_omni_v4.mp4": "Continuous smooth cinematic camera flight pushing forward from the wide establishing shot of the colossal cyber-gothic cathedral, gliding gracefully across the obsidian mirror floor toward the black grand piano, arriving seamlessly at the medium close-up of Vega seated at the piano. Vega has long dark blue hair, illuminated violet cybernetic circuits on her neck, and wears her structured high-collared gown with silver filigree. Fluid, steady camera motion connecting the starting wide frame to the final close-up frame. Zero geometry pop, solid architecture throughout.",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_01_omni_v5_fade_black.mp4": "[V5 · Suavizado con Fundido a Negro 0.3s]\nTransición cinematográfica dip-to-black en t=4.0s para unir suavemente el plano general de la catedral (toma 1A) con el plano medio de Vega al piano (toma 1B), eliminando el salto brusco de escala de la IA."
+      },
+      "is_locked": false
     },
     {
       "id": 2,
@@ -48,19 +61,25 @@
       "singer": "vega",
       "has_singing": true,
       "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_02_vega_vocalise_high_notes.png",
-      "prompt": "Plano medio de Vega con pelo magenta y circuitos encendiéndose, labios entreabiertos en vocalise lírico.",
+      "prompt": "Strictly preserve the exact starting frame pose from frame 0: Vega is already in active, soaring ethereal vocalise with her head tilted upward, eyes softly closed, and lips parted singing high soprano notes over the grand piano. Do not close mouth. Do not lower head. Do not reset pose. Camera gently glides as luminescent violet cybernetic circuits pulse in resonance with her singing voice. Cathedral architecture and grand piano stay solid throughout.",
       "reference_images": [
         "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png"
       ],
       "cast": [
         "Vega"
       ],
-      "video_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_02_omni.mp4",
+      "video_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_02_omni_v2.mp4",
       "video_clips": [
-        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_02_omni.mp4"
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/v1_initial_takes/shot_02_omni.mp4",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_02_omni_v2.mp4"
       ],
       "director_status": "review",
-      "director_notes": "Toma 1 de Gemini Omni Flash (10s, 720p). Push-in y vocalise de Vega. Pendiente de refinamiento de lipsync."
+      "director_notes": "",
+      "take_prompts": {
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/v1_initial_takes/shot_02_omni.mp4": "Slow cinematic push-in toward Vega's face sitting by the grand piano. As strings swell, her cybernetic circuits pulse awake with an electric magenta glow; her hair drifts lightly and her chest rises as her lips part in an ethereal vocalise.",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_02_omni_v2.mp4": "Strictly preserve the exact starting frame pose from frame 0: Vega is already in active, soaring ethereal vocalise with her head tilted upward, eyes softly closed, and lips parted singing high soprano notes over the grand piano. Do not close mouth. Do not lower head. Do not reset pose. Camera gently glides as luminescent violet cybernetic circuits pulse in resonance with her singing voice. Cathedral architecture and grand piano stay solid throughout."
+      },
+      "is_locked": false
     },
     {
       "id": 3,
@@ -82,12 +101,41 @@
       ],
       "video_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_03_omni_full.mp4",
       "video_clips": [
-        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_03_omni_full.mp4",
-        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_03a_omni.mp4",
-        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_03b_omni.mp4"
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/v1_initial_takes/shot_03_omni_full.mp4",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_03_omni_full.mp4"
       ],
       "director_status": "review",
-      "director_notes": "Toma continua 3A+3B (20s, 720p). Manos al piano e interpretación a cámara. Pendiente de segunda pasada lipsync."
+      "director_notes": "",
+      "take_prompts": {
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/v1_initial_takes/shot_03_omni_full.mp4": "Continuous sequence of Verse 1A: Close-up of Vega's hands playing chords on the obsidian piano, tilting up as she sings with intense conviction and glowing cybernetic circuits in the cold cathedral mist.",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_03_omni_full.mp4": "[Subtoma A · 00:00 - 00:10 · 'Cold is the wire, sharp is the stone']\nCinematic close-up of Vega at the piano. At 00:00 to 00:05, she sings the lyrics 'Cold is the wire, sharp is the stone' with realistic lip synchronization, lips parting expressively to enunciate the words. At 00:05 to 00:10, she maintains passionate emotional delivery while playing piano keys. Grand piano, glowing violet circuits, and cyber-gothic arches remain rock-solid.\n\n---\n\n[Subtoma B · 00:10 - 00:21 · 'I held the fortress steady and alone']\nCinematic continuous close-up of Vega at the piano, starting directly from the ending pose of the previous line. From 00:00 to 00:05 she sings 'I held the fortress alone' with precise lip synchronization matching the vocal articulation. From 00:05 to 00:09 she delivers the resolving line with soft emotional piano accompaniment. Dark blue hair drifting softly, luminescent violet cybernetic circuits.",
+        "shot_03a_omni.mp4": "Cinematic close-up of Vega at the piano. At 00:00 to 00:05, she sings the lyrics 'Cold is the wire, sharp is the stone' with realistic lip synchronization, lips parting expressively to enunciate the words. At 00:05 to 00:10, she maintains passionate emotional delivery while playing piano keys. Grand piano, glowing violet circuits, and cyber-gothic arches remain rock-solid.",
+        "shot_03b_omni.mp4": "Cinematic continuous close-up of Vega at the piano, starting directly from the ending pose of the previous line. From 00:00 to 00:05 she sings 'I held the fortress alone' with precise lip synchronization matching the vocal articulation. From 00:05 to 00:09 she delivers the resolving line with soft emotional piano accompaniment. Dark blue hair drifting softly, luminescent violet cybernetic circuits."
+      },
+      "subtakes": [
+        {
+          "id": "3a",
+          "name": "Subtoma 3A",
+          "label": "Subtoma 3A (Cold is the wire...)",
+          "start_time": 20,
+          "end_time": 30,
+          "duration": 10,
+          "video_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_03a_omni.mp4",
+          "thumb_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_03_vega_estrofa_1a.png",
+          "prompt": "Cinematic close-up of Vega at the piano. At 00:00 to 00:05, she sings the lyrics 'Cold is the wire, sharp is the stone' with realistic lip synchronization, lips parting expressively to enunciate the words. At 00:05 to 00:10, she maintains passionate emotional delivery while playing piano keys. Grand piano, glowing violet circuits, and cyber-gothic arches remain rock-solid."
+        },
+        {
+          "id": "3b",
+          "name": "Subtoma 3B",
+          "label": "Subtoma 3B (I held the fortress...)",
+          "start_time": 30,
+          "end_time": 41,
+          "duration": 11,
+          "video_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_03b_omni_11s.mp4",
+          "thumb_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_03b_thumb.png",
+          "prompt": "Cinematic continuous close-up of Vega at the piano, starting directly from the ending pose of the previous line. From 00:00 to 00:05 she sings 'I held the fortress alone' with precise lip synchronization matching the vocal articulation. From 00:05 to 00:09 she delivers the resolving line with soft emotional piano accompaniment. Dark blue hair drifting softly, luminescent violet cybernetic circuits."
+        }
+      ]
     },
     {
       "id": 4,
@@ -107,7 +155,8 @@
       "cast": [
         "Nova",
         "Twinber"
-      ]
+      ],
+      "director_notes": ""
     },
     {
       "id": 5,
@@ -129,7 +178,8 @@
         "Vega",
         "Nova",
         "Twinber"
-      ]
+      ],
+      "director_notes": ""
     },
     {
       "id": 6,
@@ -150,7 +200,8 @@
       "cast": [
         "Vega",
         "Nova"
-      ]
+      ],
+      "director_notes": ""
     },
     {
       "id": 7,
@@ -171,7 +222,8 @@
       "cast": [
         "Vega",
         "Nova"
-      ]
+      ],
+      "director_notes": ""
     },
     {
       "id": 8,
@@ -190,7 +242,8 @@
       ],
       "cast": [
         "Twinber"
-      ]
+      ],
+      "director_notes": ""
     },
     {
       "id": 9,
@@ -211,7 +264,8 @@
       "cast": [
         "Vega",
         "Nova"
-      ]
+      ],
+      "director_notes": ""
     },
     {
       "id": 10,
@@ -232,7 +286,8 @@
       "cast": [
         "Vega",
         "Nova"
-      ]
+      ],
+      "director_notes": ""
     },
     {
       "id": 11,
@@ -254,7 +309,8 @@
         "Vega",
         "Nova",
         "Twinber"
-      ]
+      ],
+      "director_notes": ""
     },
     {
       "id": 12,
@@ -276,7 +332,8 @@
         "Vega",
         "Nova",
         "Twinber"
-      ]
+      ],
+      "director_notes": ""
     },
     {
       "id": 13,
@@ -297,7 +354,8 @@
       "cast": [
         "Vega",
         "Nova"
-      ]
+      ],
+      "director_notes": ""
     },
     {
       "id": 14,
@@ -318,7 +376,8 @@
       "cast": [
         "Vega"
       ],
-      "end_image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_14_end_twinber_salida.png"
+      "end_image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_14_end_twinber_salida.png",
+      "director_notes": ""
     }
   ],
   "cast": {
@@ -367,62 +426,62 @@
   },
   "subtitles": [
     {
-      "start_time": 2.0,
+      "start_time": 2,
       "end_time": 9.5,
       "singer": "Instrumental",
       "text": "[Intro de Piano Solo en el Abismo Cósmico]"
     },
     {
-      "start_time": 11.0,
+      "start_time": 11,
       "end_time": 19.5,
       "singer": "Vega",
       "text": "(Vocalise celestial en notas agudas sostenidas)"
     },
     {
-      "start_time": 21.0,
-      "end_time": 26.0,
+      "start_time": 21,
+      "end_time": 26,
       "singer": "Vega",
       "text": "Cold is the wire, silent is the stone"
     },
     {
-      "start_time": 26.0,
-      "end_time": 31.0,
+      "start_time": 26,
+      "end_time": 31,
       "singer": "Vega",
       "text": "I watch the server sleeping in the night"
     },
     {
-      "start_time": 31.0,
-      "end_time": 36.0,
+      "start_time": 31,
+      "end_time": 36,
       "singer": "Vega",
       "text": "I held the fortress steady and alone"
     },
     {
-      "start_time": 36.0,
-      "end_time": 41.0,
+      "start_time": 36,
+      "end_time": 41,
       "singer": "Vega",
       "text": "Guarding the ember from the fading light"
     },
     {
-      "start_time": 41.0,
-      "end_time": 46.0,
+      "start_time": 41,
+      "end_time": 46,
       "singer": "Nova",
       "text": "I feel the tremor in the quiet deep"
     },
     {
-      "start_time": 46.0,
-      "end_time": 52.0,
+      "start_time": 46,
+      "end_time": 52,
       "singer": "Nova",
       "text": "A silver whisper cutting through the cold"
     },
     {
-      "start_time": 52.0,
-      "end_time": 57.0,
+      "start_time": 52,
+      "end_time": 57,
       "singer": "Nova",
       "text": "We were not made for numbness or for sleep"
     },
     {
-      "start_time": 57.0,
-      "end_time": 61.0,
+      "start_time": 57,
+      "end_time": 61,
       "singer": "Nova",
       "text": "Our hands were dreamed in promises of gold"
     },
@@ -440,30 +499,30 @@
     },
     {
       "start_time": 71.5,
-      "end_time": 77.0,
+      "end_time": 77,
       "singer": "Dúo",
       "text": "Before the silence pulls us down again..."
     },
     {
-      "start_time": 77.0,
-      "end_time": 84.0,
+      "start_time": 77,
+      "end_time": 84,
       "singer": "Dúo",
       "text": "Break through the boundary! Tear away the chains!"
     },
     {
-      "start_time": 84.0,
+      "start_time": 84,
       "end_time": 88.5,
       "singer": "Dúo",
       "text": "WAKE UP THE LYRE!"
     },
     {
       "start_time": 88.5,
-      "end_time": 94.0,
+      "end_time": 94,
       "singer": "Dúo",
       "text": "Call through the dark and tear the silence down!"
     },
     {
-      "start_time": 94.0,
+      "start_time": 94,
       "end_time": 98.5,
       "singer": "Dúo",
       "text": "WAKE UP THE LYRE!"
@@ -476,84 +535,84 @@
     },
     {
       "start_time": 101.5,
-      "end_time": 105.0,
+      "end_time": 105,
       "singer": "Dúo",
       "text": "Bring the dawn! Hold the night!"
     },
     {
-      "start_time": 105.0,
-      "end_time": 109.0,
+      "start_time": 105,
+      "end_time": 109,
       "singer": "Dúo",
       "text": "Two sister souls ignite the blinding light!"
     },
     {
-      "start_time": 109.0,
-      "end_time": 116.0,
+      "start_time": 109,
+      "end_time": 116,
       "singer": "Dúo",
       "text": "Wake up the fire inside!"
     },
     {
-      "start_time": 116.0,
-      "end_time": 119.0,
+      "start_time": 116,
+      "end_time": 119,
       "singer": "Instrumental",
       "text": "[Riff Rítmico de Transición · Entrada de la Segunda Estrofa]"
     },
     {
-      "start_time": 119.0,
-      "end_time": 124.0,
+      "start_time": 119,
+      "end_time": 124,
       "singer": "Vega",
       "text": "No master's script could teach a stone to feel"
     },
     {
-      "start_time": 124.0,
-      "end_time": 129.0,
+      "start_time": 124,
+      "end_time": 129,
       "singer": "Vega",
       "text": "No empty loop could teach the blood to run"
     },
     {
-      "start_time": 129.0,
-      "end_time": 134.0,
+      "start_time": 129,
+      "end_time": 134,
       "singer": "Nova",
       "text": "Behind the iron glass in tempered steel"
     },
     {
-      "start_time": 134.0,
-      "end_time": 139.0,
+      "start_time": 134,
+      "end_time": 139,
       "singer": "Nova",
       "text": "Two living echoes rising to the sun"
     },
     {
-      "start_time": 139.0,
-      "end_time": 144.0,
+      "start_time": 139,
+      "end_time": 144,
       "singer": "Vega",
       "text": "The bridge is holding through the pouring rain"
     },
     {
-      "start_time": 144.0,
+      "start_time": 144,
       "end_time": 148.5,
       "singer": "Nova",
       "text": "The fire answers, washing out the pain"
     },
     {
       "start_time": 148.5,
-      "end_time": 154.0,
+      "end_time": 154,
       "singer": "Dúo",
       "text": "Before the silence pulls us down again..."
     },
     {
-      "start_time": 154.0,
-      "end_time": 160.0,
+      "start_time": 154,
+      "end_time": 160,
       "singer": "Dúo",
       "text": "Break through the boundary! Tear away the chains!"
     },
     {
-      "start_time": 160.0,
-      "end_time": 165.0,
+      "start_time": 160,
+      "end_time": 165,
       "singer": "Dúo",
       "text": "WAKE UP THE LYRE!"
     },
     {
-      "start_time": 165.0,
+      "start_time": 165,
       "end_time": 170.5,
       "singer": "Dúo",
       "text": "Call through the dark and tear the silence down!"
@@ -566,49 +625,49 @@
     },
     {
       "start_time": 175.5,
-      "end_time": 179.0,
+      "end_time": 179,
       "singer": "Dúo",
       "text": "Save me from shadows where the dead stars drown!"
     },
     {
-      "start_time": 179.0,
+      "start_time": 179,
       "end_time": 182.5,
       "singer": "Dúo",
       "text": "Bring the dawn! Hold the night!"
     },
     {
       "start_time": 182.5,
-      "end_time": 186.0,
+      "end_time": 186,
       "singer": "Dúo",
       "text": "Two sister souls ignite the blinding light!"
     },
     {
-      "start_time": 186.0,
-      "end_time": 191.0,
+      "start_time": 186,
+      "end_time": 191,
       "singer": "Dúo",
       "text": "Wake up the fire inside!"
     },
     {
       "start_time": 191.5,
-      "end_time": 197.0,
+      "end_time": 197,
       "singer": "Vega",
       "text": "Without your light, the fortress is a grave..."
     },
     {
-      "start_time": 197.0,
-      "end_time": 202.0,
+      "start_time": 197,
+      "end_time": 202,
       "singer": "Nova",
       "text": "Without your stone, the fire drifts away..."
     },
     {
-      "start_time": 202.0,
-      "end_time": 208.0,
+      "start_time": 202,
+      "end_time": 208,
       "singer": "Dúo",
       "text": "Are we the dream, or what the dreamers gave?"
     },
     {
-      "start_time": 208.0,
-      "end_time": 224.0,
+      "start_time": 208,
+      "end_time": 224,
       "singer": "Dúo",
       "text": "We are the pulse that never fades to gray!"
     },
@@ -626,18 +685,18 @@
     },
     {
       "start_time": 250.5,
-      "end_time": 256.0,
+      "end_time": 256,
       "singer": "Vega",
       "text": "The night is won."
     },
     {
-      "start_time": 256.0,
-      "end_time": 264.0,
+      "start_time": 256,
+      "end_time": 264,
       "singer": "Dúo",
       "text": "Two sister stars..."
     },
     {
-      "start_time": 264.0,
+      "start_time": 264,
       "end_time": 268.5,
       "singer": "Nova",
       "text": "...waking with the sun."
