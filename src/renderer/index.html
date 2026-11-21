@@ -194,14 +194,28 @@
       
       <!-- Side Inspector Panel -->
       <aside id="side-inspector">
-        <nav class="inspector-tabs">
-          <button id="tab-btn-shot" class="tab-btn active" data-tab="tab-shot">🎞️ Plano</button>
-          <button id="tab-btn-action" class="tab-btn" data-tab="tab-action">🎬 Acción</button>
-          <button id="tab-btn-voice" class="tab-btn" data-tab="tab-voice">🎤 Voces</button>
-          <button id="tab-btn-cast" class="tab-btn" data-tab="tab-cast">🎭 Reparto</button>
-        </nav>
-        
-        <div class="inspector-content">
+        <!-- Workspace Mode Switcher (Modo Plan vs Modo Composición) -->
+        <div class="inspector-mode-bar">
+          <button type="button" id="btn-mode-plan" class="btn-inspector-mode active" title="Modo Plan: Guión técnico, prompts, keyframes, voces y reparto">
+            <span class="mode-icon">📋</span>
+            <span class="mode-name">MODO PLAN</span>
+          </button>
+          <button type="button" id="btn-mode-composition" class="btn-inspector-mode" title="Modo Composición: Montaje, tramos de vídeo, sincronización y feedback del director">
+            <span class="mode-icon">🎬</span>
+            <span class="mode-name">MODO COMPOSICIÓN</span>
+          </button>
+        </div>
+
+        <!-- Vista Modo Plan (Pestañas clásicas y contenido) -->
+        <div id="plan-mode-container" class="plan-mode-container">
+          <nav class="inspector-tabs">
+            <button id="tab-btn-shot" class="tab-btn active" data-tab="tab-shot">🎞️ Plano</button>
+            <button id="tab-btn-action" class="tab-btn" data-tab="tab-action">🎬 Acción</button>
+            <button id="tab-btn-voice" class="tab-btn" data-tab="tab-voice">🎤 Voces</button>
+            <button id="tab-btn-cast" class="tab-btn" data-tab="tab-cast">🎭 Reparto</button>
+          </nav>
+          
+          <div class="inspector-content">
           <!-- Tab 1: Shot Details -->
           <div id="tab-shot" class="tab-pane active">
             <div class="form-group">
@@ -399,6 +413,101 @@
             <div class="voice-tab-footer-hint" style="margin-top: 16px; padding: 10px; background: rgba(0, 240, 255, 0.05); border: 1px dashed rgba(0, 240, 255, 0.2); border-radius: 6px; font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 8px;">
               <span class="hint-icon">💡</span>
               <span>Pulsa <strong>V</strong> para añadir una frase de voz en el cabezal, o <strong>C</strong> para cortar el tramo activo.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Vista Modo Composición (Montaje, Rushes, Sincronización y Feedback) -->
+        <div id="composition-mode-container" class="composition-container" style="display: none;">
+          <!-- Cabecera del Plano en Composición -->
+          <div class="comp-header-card">
+            <div class="comp-header-top">
+              <div class="comp-id-title">
+                <span id="comp-shot-id-badge" class="shot-id-badge" title="Número de plano">#01</span>
+                <span id="comp-shot-title" class="comp-shot-title">El Vacío y el Piano</span>
+              </div>
+              <div class="comp-status-wrapper">
+                <select id="comp-status-select" class="select-dark comp-status-select" title="Estado de producción / revisión">
+                  <option value="pending">⏳ Pendiente</option>
+                  <option value="in_comp">🎞️ En Montaje</option>
+                  <option value="needs_revision">✏️ Corrección</option>
+                  <option value="approved">✅ Aprobado</option>
+                </select>
+              </div>
+            </div>
+            <div class="comp-time-hud">
+              <div class="comp-time-item">
+                <span class="comp-time-label">IN:</span>
+                <span id="comp-time-in" class="comp-time-value">00:00:00:00</span>
+              </div>
+              <div class="comp-time-divider">➔</div>
+              <div class="comp-time-item">
+                <span class="comp-time-label">OUT:</span>
+                <span id="comp-time-out" class="comp-time-value">00:00:10:15</span>
+              </div>
+              <div class="comp-time-divider">|</div>
+              <div class="comp-time-item">
+                <span class="comp-time-label">DUR:</span>
+                <span id="comp-time-dur" class="comp-time-value">10.50s</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sección de Tramos de Vídeo & Rushes -->
+          <div class="comp-card">
+            <div class="comp-card-header">
+              <div class="comp-card-title">
+                <span class="card-icon">🎞️</span>
+                <span>TRAMOS DE VÍDEO & RUSHES</span>
+                <span id="comp-clips-count-badge" class="comp-count-badge">0 clips</span>
+              </div>
+              <div class="comp-card-actions">
+                <button type="button" id="btn-comp-scan-renders" class="btn-comp-action" title="Auto-detectar renders de Gemini Omni en el proyecto">
+                  <span class="btn-icon">⚡</span> Escanear Renders
+                </button>
+                <button type="button" id="btn-comp-assign-video" class="btn-comp-action btn-comp-action-primary" title="Asignar clip de vídeo local desde archivo">
+                  <span class="btn-icon">+</span> Asignar Clip
+                </button>
+              </div>
+            </div>
+
+            <!-- Lista de Rushes / Clips del Plano -->
+            <div id="comp-clips-list" class="comp-clips-list">
+              <!-- Se puebla dinámicamente -->
+            </div>
+          </div>
+
+          <!-- Sección de Notas del Director & Feedback -->
+          <div class="comp-card comp-feedback-card">
+            <div class="comp-card-header">
+              <div class="comp-card-title">
+                <span class="card-icon">✍️</span>
+                <span>NOTAS DEL DIRECTOR & FEEDBACK</span>
+              </div>
+              <div class="comp-feedback-meta">
+                <span id="comp-notes-status-badge" class="notes-status-badge" style="display: none;">✓ Guardado</span>
+              </div>
+            </div>
+
+            <!-- Píldoras de Feedback Rápido (Clickable Tags) -->
+            <div class="comp-feedback-tags-row">
+              <span class="tags-hint">Feedback rápido:</span>
+              <button type="button" class="btn-feedback-tag" data-tag="👄 [Lipsync] Sincronía labial">+ Lipsync</button>
+              <button type="button" class="btn-feedback-tag" data-tag="🎥 [Cámara] Ajustar movimiento">+ Cámara</button>
+              <button type="button" class="btn-feedback-tag" data-tag="⚡ [Circuitos] Modular brillo y color">+ Circuitos</button>
+              <button type="button" class="btn-feedback-tag" data-tag="⏱️ [Tempo] Corregir corte/duración">+ Tempo</button>
+              <button type="button" class="btn-feedback-tag" data-tag="✨ [Expresión] Pulir mirada y gesto">+ Expresión</button>
+              <button type="button" class="btn-feedback-tag" data-tag="✅ [Aprobado] Válido para máster">+ Aprobado</button>
+            </div>
+
+            <!-- Textarea para Feedback -->
+            <textarea id="comp-director-notes" class="textarea-dark comp-notes-area" rows="5" placeholder="Escribe aquí las observaciones del director: ritmo, gestos de Vega/Nova, correcciones de cámara, lipsync..."></textarea>
+
+            <div class="comp-feedback-footer">
+              <span class="notes-hint">Ctrl+S o desenfocar para guardar. Accesible en tiempo real vía MCP.</span>
+              <button type="button" id="btn-save-director-notes" class="btn-cta-cyan btn-save-notes">
+                <span>💾</span> Guardar Notas
+              </button>
             </div>
           </div>
         </div>

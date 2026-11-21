@@ -29,7 +29,13 @@
       ],
       "cast": [
         "Vega"
-      ]
+      ],
+      "video_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_01_omni.mp4",
+      "video_clips": [
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_01_omni.mp4"
+      ],
+      "director_status": "review",
+      "director_notes": "Toma 1 de Gemini Omni Flash (10s, 720p). Travelling hacia el piano en la catedral ciber-gótica."
     },
     {
       "id": 2,
@@ -48,7 +54,13 @@
       ],
       "cast": [
         "Vega"
-      ]
+      ],
+      "video_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_02_omni.mp4",
+      "video_clips": [
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_02_omni.mp4"
+      ],
+      "director_status": "review",
+      "director_notes": "Toma 1 de Gemini Omni Flash (10s, 720p). Push-in y vocalise de Vega. Pendiente de refinamiento de lipsync."
     },
     {
       "id": 3,
@@ -67,7 +79,15 @@
       ],
       "cast": [
         "Vega"
-      ]
+      ],
+      "video_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_03_omni_full.mp4",
+      "video_clips": [
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_03_omni_full.mp4",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_03a_omni.mp4",
+        "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders/shot_03b_omni.mp4"
+      ],
+      "director_status": "review",
+      "director_notes": "Toma continua 3A+3B (20s, 720p). Manos al piano e interpretación a cámara. Pendiente de segunda pasada lipsync."
     },
     {
       "id": 4,

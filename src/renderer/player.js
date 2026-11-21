@@ -408,6 +408,28 @@ class DualPlayerEngine {
     this.marginPostrollVal = document.getElementById('margin-postroll-val');
     this.marginPaddedRange = document.getElementById('margin-padded-range');
 
+    // Workspace Mode Elements (Modo Plan vs Modo Composición)
+    this.workspaceMode = 'plan'; // 'plan' | 'composition'
+    this.btnModePlan = document.getElementById('btn-mode-plan');
+    this.btnModeComp = document.getElementById('btn-mode-composition');
+    this.planContainer = document.getElementById('plan-mode-container');
+    this.compContainer = document.getElementById('composition-mode-container');
+
+    // Composition View Elements
+    this.compShotIdBadge = document.getElementById('comp-shot-id-badge');
+    this.compShotTitle = document.getElementById('comp-shot-title');
+    this.compStatusSelect = document.getElementById('comp-status-select');
+    this.compTimeIn = document.getElementById('comp-time-in');
+    this.compTimeOut = document.getElementById('comp-time-out');
+    this.compTimeDur = document.getElementById('comp-time-dur');
+    this.compClipsCountBadge = document.getElementById('comp-clips-count-badge');
+    this.compClipsList = document.getElementById('comp-clips-list');
+    this.btnCompScanRenders = document.getElementById('btn-comp-scan-renders');
+    this.btnCompAssignVideo = document.getElementById('btn-comp-assign-video');
+    this.compDirectorNotes = document.getElementById('comp-director-notes');
+    this.btnSaveDirectorNotes = document.getElementById('btn-save-director-notes');
+    this.compNotesStatusBadge = document.getElementById('comp-notes-status-badge');
+
     // Voice Inspector Elements
     this.tabBtnVoice = document.getElementById('tab-btn-voice');
     this.voxBadge = document.getElementById('vox-badge');
@@ -459,6 +481,7 @@ class DualPlayerEngine {
     this.bindPreviewVersionEvents();
     this.bindMonitorDropdownEvents();
     this.bindCastEvents();
+    this.bindCompositionEvents();
     this.setupMCPBridge();
     this.startTickLoop();
     this.setupTimelineEngine();
@@ -526,10 +549,14 @@ class DualPlayerEngine {
       // 3. Timeline shot selection updates player active shot
       window.timelineEngine.onShotSelect((shot) => {
         this.updateActiveShot(shot);
-        const activeTabBtn = document.querySelector('.inspector-tabs .tab-btn.active');
-        const currentTab = activeTabBtn ? activeTabBtn.dataset.tab : null;
-        if (currentTab !== 'tab-action') {
-          this.switchInspectorTab('tab-shot');
+        if (this.workspaceMode === 'composition') {
+          this.renderCompositionView();
+        } else {
+          const activeTabBtn = document.querySelector('.inspector-tabs .tab-btn.active');
+          const currentTab = activeTabBtn ? activeTabBtn.dataset.tab : null;
+          if (currentTab !== 'tab-action') {
+            this.switchInspectorTab('tab-shot');
+          }
         }
       });
 
@@ -1672,6 +1699,9 @@ class DualPlayerEngine {
     // Dynamic lyrics HUD update in viewer stage
     this.updateLyricsOverlay(time);
 
+    // Sync composition clips in real-time
+    this.syncCompositionClips(time);
+
     // Notify registered onTimeUpdate listeners
     for (const fn of this.timeUpdateListeners) {
       try {
@@ -1854,6 +1884,11 @@ class DualPlayerEngine {
           block.classList.remove('active');
         }
       });
+    }
+
+    // Render composition view if in composition mode
+    if (this.workspaceMode === 'composition') {
+      this.renderCompositionView();
     }
   }
 
@@ -2599,6 +2634,13 @@ class DualPlayerEngine {
         // Ignore transport hotkeys when editing inputs or textareas
         const activeTag = document.activeElement ? document.activeElement.tagName : '';
         if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
+          return;
+        }
+
+        // Toggle Workspace Mode (Modo Plan vs Modo Composición) with KeyM
+        if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+          e.preventDefault();
+          this.setWorkspaceMode(this.workspaceMode === 'plan' ? 'composition' : 'plan');
           return;
         }
 
@@ -5017,6 +5059,339 @@ class DualPlayerEngine {
     }
   }
 
+  // ==========================================================================
+  // Modo Composición (Workspace Mode Switcher, Rushes, Sync & Director Notes)
+  // ==========================================================================
+
+  setWorkspaceMode(mode) {
+    this.workspaceMode = mode === 'composition' ? 'composition' : 'plan';
+    if (this.btnModePlan) {
+      this.btnModePlan.classList.toggle('active', this.workspaceMode === 'plan');
+    }
+    if (this.btnModeComp) {
+      this.btnModeComp.classList.toggle('active', this.workspaceMode === 'composition');
+    }
+    if (this.planContainer) {
+      this.planContainer.style.display = this.workspaceMode === 'plan' ? 'flex' : 'none';
+    }
+    if (this.compContainer) {
+      this.compContainer.style.display = this.workspaceMode === 'composition' ? 'flex' : 'none';
+    }
+
+    const watermark = document.getElementById('viewer-watermark');
+    if (watermark) {
+      watermark.textContent = this.workspaceMode === 'composition'
+        ? 'MODO COMPOSICIÓN · SINCRONIZADO'
+        : (this.mode === 'MODE_B' ? 'MODO B · STORYBOARD DINÁMICO' : 'MODO A · ANIMATIC MASTER');
+    }
+
+    if (this.workspaceMode === 'composition') {
+      this.renderCompositionView();
+    }
+    this.broadcastState();
+  }
+
+  bindCompositionEvents() {
+    if (this.btnModePlan) {
+      this.btnModePlan.addEventListener('click', () => {
+        this.setWorkspaceMode('plan');
+      });
+    }
+    if (this.btnModeComp) {
+      this.btnModeComp.addEventListener('click', () => {
+        this.setWorkspaceMode('composition');
+      });
+    }
+
+    if (this.compStatusSelect) {
+      this.compStatusSelect.addEventListener('change', () => {
+        if (!this.currentShot) return;
+        this.pushHistory(`Cambiar estado de plano #${this.currentShot.id}`);
+        this.currentShot.director_status = this.compStatusSelect.value;
+        this.setDirty(true);
+      });
+    }
+
+    if (this.compDirectorNotes) {
+      this.compDirectorNotes.addEventListener('input', () => {
+        if (!this.currentShot) return;
+        this.currentShot.director_notes = this.compDirectorNotes.value;
+        this.setDirty(true);
+      });
+      this.compDirectorNotes.addEventListener('change', () => {
+        if (!this.currentShot) return;
+        this.pushHistory(`Editar notas del director en plano #${this.currentShot.id}`);
+        this.currentShot.director_notes = this.compDirectorNotes.value;
+        this.setDirty(true);
+        this.showNotesSavedBadge('✓ Guardado');
+      });
+    }
+
+    if (this.btnSaveDirectorNotes) {
+      this.btnSaveDirectorNotes.addEventListener('click', () => {
+        if (!this.currentShot) return;
+        this.pushHistory(`Guardar feedback del director en plano #${this.currentShot.id}`);
+        this.currentShot.director_notes = this.compDirectorNotes ? this.compDirectorNotes.value : '';
+        this.setDirty(true);
+        this.showNotesSavedBadge('✓ Guardado');
+      });
+    }
+
+    // Quick feedback tags
+    if (typeof document !== 'undefined') {
+      const feedbackTags = document.querySelectorAll('.btn-feedback-tag');
+      feedbackTags.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!this.compDirectorNotes || !this.currentShot) return;
+          const tag = btn.dataset.tag || btn.textContent.trim();
+          const currentVal = this.compDirectorNotes.value.trim();
+          if (currentVal) {
+            this.compDirectorNotes.value = `${currentVal}\n• ${tag}: `;
+          } else {
+            this.compDirectorNotes.value = `• ${tag}: `;
+          }
+          this.currentShot.director_notes = this.compDirectorNotes.value;
+          this.setDirty(true);
+          this.compDirectorNotes.focus();
+          if (typeof this.compDirectorNotes.setSelectionRange === 'function') {
+            const len = this.compDirectorNotes.value.length;
+            this.compDirectorNotes.setSelectionRange(len, len);
+          }
+        });
+      });
+    }
+
+    // Auto-scan project renders
+    if (this.btnCompScanRenders) {
+      this.btnCompScanRenders.addEventListener('click', () => {
+        this.scanProjectRenders();
+      });
+    }
+
+    // Assign video clip button
+    if (this.btnCompAssignVideo) {
+      this.btnCompAssignVideo.addEventListener('click', async () => {
+        if (!this.currentShot) return;
+        if (window.electronAPI && typeof window.electronAPI.openVideoDialog === 'function') {
+          const res = await window.electronAPI.openVideoDialog({
+            title: `Asignar clip de vídeo al Plano #${this.currentShot.id}`
+          });
+          if (res && !res.canceled && res.filePath) {
+            this.pushHistory(`Asignar vídeo a plano #${this.currentShot.id}`);
+            this.assignVideoToShot(this.currentShot, res.filePath);
+            this.renderCompositionView();
+            this.setDirty(true);
+          }
+        }
+      });
+    }
+  }
+
+  showNotesSavedBadge(msg = '✓ Guardado') {
+    if (this.compNotesStatusBadge) {
+      this.compNotesStatusBadge.textContent = msg;
+      this.compNotesStatusBadge.style.display = 'inline-block';
+      clearTimeout(this._notesBadgeTimeout);
+      this._notesBadgeTimeout = setTimeout(() => {
+        if (this.compNotesStatusBadge) {
+          this.compNotesStatusBadge.style.display = 'none';
+        }
+      }, 2500);
+    }
+  }
+
+  assignVideoToShot(shot, videoPath) {
+    if (!shot || !videoPath) return;
+    shot.video_path = videoPath;
+    if (!Array.isArray(shot.video_clips)) {
+      shot.video_clips = [];
+    }
+    if (!shot.video_clips.includes(videoPath)) {
+      shot.video_clips.push(videoPath);
+    }
+    this.setDirty(true);
+  }
+
+  scanProjectRenders() {
+    const rendersDir = '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/omni_renders';
+    const knownFiles = [
+      { id: 1, files: ['shot_01_omni.mp4'] },
+      { id: 2, files: ['shot_02_omni.mp4'] },
+      { id: 3, files: ['shot_03_omni_full.mp4', 'shot_03a_omni.mp4', 'shot_03b_omni.mp4'] }
+    ];
+
+    let linked = 0;
+    if (this.shots && Array.isArray(this.shots)) {
+      this.shots.forEach((s) => {
+        const item = knownFiles.find(kf => kf.id === s.id);
+        if (item) {
+          const mainFile = `${rendersDir}/${item.files[0]}`;
+          s.video_path = mainFile;
+          s.video_clips = item.files.map(f => `${rendersDir}/${f}`);
+          if (!s.director_status) s.director_status = 'review';
+          linked++;
+        }
+      });
+    }
+
+    this.setDirty(true);
+    this.renderCompositionView();
+    this.showNotesSavedBadge(`✓ ${linked} planos vinculados con renders`);
+  }
+
+  syncCompositionClips(time) {
+    if (this.workspaceMode !== 'composition' || !this.compClipsList || !this.currentShot) return;
+    const shot = this.currentShot;
+    if (time >= shot.start_time && time <= shot.end_time) {
+      const localTime = Math.max(0, time - shot.start_time);
+      const vids = this.compClipsList.querySelectorAll('.comp-clip-thumb-video');
+      vids.forEach((v) => {
+        if (typeof v.currentTime === 'number' && !isNaN(v.duration) && v.duration > 0) {
+          const clamped = Math.min(v.duration, localTime);
+          if (Math.abs(v.currentTime - clamped) > 0.15) {
+            v.currentTime = clamped;
+          }
+        }
+      });
+    }
+  }
+
+  renderCompositionView() {
+    if (typeof document === 'undefined') return;
+    const shot = this.currentShot || (this.shots && this.shots[0]);
+    if (!shot) return;
+
+    if (this.compShotIdBadge) {
+      this.compShotIdBadge.textContent = `#${String(shot.id).padStart(2, '0')}`;
+    }
+    if (this.compShotTitle) {
+      const cleanTitle = extractCleanShotTitle(shot.title || shot.name, shot.id);
+      this.compShotTitle.textContent = cleanTitle || 'Sin Título';
+    }
+    if (this.compStatusSelect) {
+      this.compStatusSelect.value = shot.director_status || 'review';
+    }
+    if (this.compTimeIn) {
+      this.compTimeIn.textContent = secondsToSMPTE(shot.start_time, this.fps);
+    }
+    if (this.compTimeOut) {
+      this.compTimeOut.textContent = secondsToSMPTE(shot.end_time, this.fps);
+    }
+    if (this.compTimeDur) {
+      const dur = typeof shot.duration === 'number' ? shot.duration : (shot.end_time - shot.start_time);
+      this.compTimeDur.textContent = `${Number(dur || 0).toFixed(2)}s`;
+    }
+    if (this.compDirectorNotes && document.activeElement !== this.compDirectorNotes) {
+      this.compDirectorNotes.value = shot.director_notes || '';
+    }
+
+    if (this.compClipsList) {
+      this.compClipsList.innerHTML = '';
+      const clips = [];
+      if (shot.video_path) clips.push(shot.video_path);
+      if (Array.isArray(shot.video_clips)) {
+        shot.video_clips.forEach((c) => {
+          if (!clips.includes(c)) clips.push(c);
+        });
+      }
+
+      if (this.compClipsCountBadge) {
+        this.compClipsCountBadge.textContent = `${clips.length} clip${clips.length === 1 ? '' : 's'}`;
+      }
+
+      if (clips.length === 0) {
+        const emptyDiv = document.createElement('div');
+        emptyDiv.className = 'comp-empty-clips';
+        emptyDiv.innerHTML = `
+          <span class="comp-empty-icon">🎞️</span>
+          <span>No hay clips de vídeo asignados a este plano todavía.</span>
+          <span style="font-size: 10px; opacity: 0.8;">Pulsa <strong>Escanear Renders</strong> para auto-vincular los renders de Gemini Omni o asigna uno local.</span>
+        `;
+        this.compClipsList.appendChild(emptyDiv);
+      } else {
+        clips.forEach((clipPath, idx) => {
+          const item = document.createElement('div');
+          const isPrimary = (shot.video_path === clipPath) || (idx === 0 && !shot.video_path);
+          item.className = `comp-clip-item ${isPrimary ? 'active-take' : ''}`;
+
+          const filename = clipPath.split('/').pop();
+          const mediaUrl = toMedia(clipPath);
+
+          item.innerHTML = `
+            <div class="comp-clip-top">
+              <div class="comp-clip-thumb-box">
+                <video class="comp-clip-thumb-video" src="${mediaUrl}" preload="metadata" muted playsinline></video>
+              </div>
+              <div class="comp-clip-info">
+                <div class="comp-clip-name" title="${filename}">${filename}</div>
+                <div class="comp-clip-meta">Toma ${idx + 1} ${isPrimary ? '· [TOMA PRINCIPAL]' : ''}</div>
+                <div class="comp-clip-meta" style="color: var(--accent-cyan);">${Number(shot.duration || (shot.end_time - shot.start_time)).toFixed(1)}s en línea de tiempo</div>
+              </div>
+            </div>
+            <div class="comp-clip-controls">
+              <div class="comp-clip-btn-group">
+                <button type="button" class="comp-clip-btn comp-clip-btn-sync" title="Sincronizar cabezal y reproducir en el Monitor">
+                  <span>▶</span> Sincronizar
+                </button>
+                <button type="button" class="comp-clip-btn comp-clip-btn-view" title="Cargar directamente en el Monitor Grande">
+                  <span>👁️</span> Monitor
+                </button>
+              </div>
+              <div class="comp-clip-btn-group">
+                ${!isPrimary ? `<button type="button" class="comp-clip-btn btn-make-primary" title="Fijar como toma principal">★ Principal</button>` : ''}
+                <button type="button" class="comp-clip-btn btn-remove-clip" title="Desvincular este clip" style="color: var(--accent-red);">🗑️</button>
+              </div>
+            </div>
+          `;
+
+          const btnSync = item.querySelector('.comp-clip-btn-sync');
+          if (btnSync) {
+            btnSync.addEventListener('click', () => {
+              this.seek(shot.start_time);
+              this.play();
+            });
+          }
+
+          const btnView = item.querySelector('.comp-clip-btn-view');
+          if (btnView) {
+            btnView.addEventListener('click', () => {
+              if (this.video) {
+                this.video.src = mediaUrl;
+                this.seek(shot.start_time);
+                this.play();
+              }
+            });
+          }
+
+          const btnMakePrimary = item.querySelector('.btn-make-primary');
+          if (btnMakePrimary) {
+            btnMakePrimary.addEventListener('click', () => {
+              shot.video_path = clipPath;
+              this.setDirty(true);
+              this.renderCompositionView();
+            });
+          }
+
+          const btnRemove = item.querySelector('.btn-remove-clip');
+          if (btnRemove) {
+            btnRemove.addEventListener('click', () => {
+              if (shot.video_path === clipPath) {
+                shot.video_path = null;
+              }
+              if (Array.isArray(shot.video_clips)) {
+                shot.video_clips = shot.video_clips.filter(c => c !== clipPath);
+              }
+              this.setDirty(true);
+              this.renderCompositionView();
+            });
+          }
+
+          this.compClipsList.appendChild(item);
+        });
+      }
+    }
+  }
+
   openPreviewVersionsModal(focusGenerator = false) {
     if (!this.modalPreviewVersions) return;
     this.refreshPreviewVersions();
@@ -5697,6 +6072,12 @@ class DualPlayerEngine {
             this.pushHistory(`Nota en plano ${s.id}`);
             s.director_notes = params.note;
             this.setDirty(true);
+            if (this.currentShot && this.currentShot.id === s.id) {
+              if (this.compDirectorNotes && document.activeElement !== this.compDirectorNotes) {
+                this.compDirectorNotes.value = s.director_notes;
+              }
+              this.showNotesSavedBadge('✓ Nota recibida');
+            }
             result.data = { status: 'ok', shot_id: s.id, note: params.note };
           } else {
             result = { status: 'error', error: `Shot ID ${params.shot_id} not found`, requestId };
@@ -5704,6 +6085,19 @@ class DualPlayerEngine {
         } else {
           result = { status: 'error', error: 'Missing shot_id or note', requestId };
         }
+        break;
+
+      case 'director_set_workspace_mode':
+        if (params && params.mode) {
+          this.setWorkspaceMode(params.mode);
+          result.data = { status: 'ok', mode: this.workspaceMode };
+        } else {
+          result = { status: 'error', error: 'Missing mode parameter', requestId };
+        }
+        break;
+
+      case 'director_get_workspace_mode':
+        result.data = { status: 'ok', mode: this.workspaceMode };
         break;
 
       case 'director_update_subtitle':
