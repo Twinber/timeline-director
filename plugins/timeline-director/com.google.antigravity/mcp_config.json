@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "timeline-director": {
+      "tools": {
+        "director_update_shot": { "eager": true },
+        "director_seek": { "eager": true },
+        "director_save_project": { "eager": true },
+        "director_get_state": { "eager": true },
+        "director_set_shot_image": { "eager": true }
+      }
+    }
+  }
+}
