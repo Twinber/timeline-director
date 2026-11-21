@@ -543,7 +543,12 @@ assert.ok(htmlContent.includes('id="char-save-to-library-input"'), 'index.html m
 assert.ok(htmlContent.includes('id="btn-browse-sheet"'), 'index.html must contain #btn-browse-sheet');
 assert.ok(htmlContent.includes('id="btn-save-char"'), 'index.html must contain #btn-save-char');
 
-const cssContent = fs.readFileSync(path.join(__dirname, 'src/renderer/styles.css'), 'utf8');
+let cssContent = fs.readFileSync(path.join(__dirname, 'src/renderer/styles.css'), 'utf8');
+if (cssContent.includes('@import')) {
+  cssContent = cssContent.replace(/@import\s+['"]([^'"]+)['"];/g, (_, rel) => {
+    return fs.readFileSync(path.join(__dirname, 'src/renderer', rel), 'utf8');
+  });
+}
 assert.ok(cssContent.includes('.reference-gallery'), 'styles.css must style .reference-gallery');
 assert.ok(cssContent.includes('.ref-card'), 'styles.css must style .ref-card');
 assert.ok(cssContent.includes('.btn-remove-ref'), 'styles.css must style .btn-remove-ref');

@@ -423,7 +423,12 @@ assertCloseTo(timeline.currentTime, 87.742, 0.001, 'seekTo places playhead at st
 assert.strictEqual(scoreSoughtTime, timeline.currentTime, 'onSeek callback fired with Chorus start time');
 
 // Verify CSS definitions for score-section-block hover and active glowing border
-const cssContent = fs.readFileSync(path.join(__dirname, 'src/renderer/styles.css'), 'utf8');
+let cssContent = fs.readFileSync(path.join(__dirname, 'src/renderer/styles.css'), 'utf8');
+if (cssContent.includes('@import')) {
+  cssContent = cssContent.replace(/@import\s+['"]([^'"]+)['"];/g, (_, rel) => {
+    return fs.readFileSync(path.join(__dirname, 'src/renderer', rel), 'utf8');
+  });
+}
 assert.ok(cssContent.includes('.score-section-block:hover'), 'CSS contains .score-section-block:hover');
 assert.ok(cssContent.includes('.score-section-block.active'), 'CSS contains .score-section-block.active');
 

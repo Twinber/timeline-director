@@ -133,7 +133,12 @@ console.log('✓ Preload bridge contains all required project save & load electr
 // Test 6: HTML / CSS DOM Structure
 console.log('\n--- Test 6: HTML & CSS Structure Verification ---');
 const htmlSource = fs.readFileSync(path.join(__dirname, 'src/renderer/index.html'), 'utf8');
-const cssSource = fs.readFileSync(path.join(__dirname, 'src/renderer/styles.css'), 'utf8');
+let cssSource = fs.readFileSync(path.join(__dirname, 'src/renderer/styles.css'), 'utf8');
+if (cssSource.includes('@import')) {
+  cssSource = cssSource.replace(/@import\s+['"]([^'"]+)['"];/g, (_, rel) => {
+    return fs.readFileSync(path.join(__dirname, 'src/renderer', rel), 'utf8');
+  });
+}
 
 assert(htmlSource.includes('id="video-preview"'), 'HTML must have video-preview element');
 assert(htmlSource.includes('id="keyframe-canvas"'), 'HTML must have keyframe-canvas element');

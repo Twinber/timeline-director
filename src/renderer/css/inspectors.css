@@ -1,0 +1,399 @@
+/* ==========================================================================
+   Timeline Director Suite — Side Inspector, Reparto & Keyframes
+   ========================================================================== */
+
+/* ==========================================================================
+   Side Inspector Panel
+   ========================================================================== */
+/* Side Inspector Panel: expands to utilize the full remaining width of the screen */
+#side-inspector {
+  flex: 1;
+  min-width: 420px;
+  background-color: var(--bg-surface);
+  border-left: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  z-index: 50;
+  overflow: hidden;
+}
+
+/* ==========================================================================
+   Action & Animation Intent (Tab Acción)
+   ========================================================================== */
+.action-tab-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.action-shot-title {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ==========================================================================
+   Cast Roster & Character Management (Tab Reparto)
+   ========================================================================== */
+.cast-tab-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.cast-tab-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cast-tab-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-primary);
+}
+
+.cast-roster {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cast-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: all var(--transition-fast);
+  position: relative;
+}
+
+.cast-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.cast-card.vega-card { border-left: 3px solid var(--cast-vega); }
+.cast-card.nova-card { border-left: 3px solid var(--cast-nova); }
+.cast-card.twinber-card { border-left: 3px solid var(--cast-twinber); }
+
+.cast-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cast-avatar-thumb {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--bg-base);
+  border: 1.5px solid var(--accent-cyan);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cast-avatar-thumb:hover {
+  transform: scale(1.08);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+}
+
+.cast-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cast-avatar-fallback {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.cast-header-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.cast-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cast-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cast-tag {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.vega-tag { background: rgba(252, 132, 192, 0.2); color: var(--cast-vega); }
+.nova-tag { background: rgba(0, 229, 255, 0.2); color: var(--cast-nova); }
+.twinber-tag { background: rgba(168, 85, 247, 0.2); color: var(--cast-twinber); }
+
+.cast-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.btn-cast-action {
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  padding: 3px 6px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btn-cast-action:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.btn-cast-action.delete:hover {
+  background: rgba(239, 68, 68, 0.15);
+  color: #ef4444;
+  border-color: #ef4444;
+}
+
+/* Cast Card Singer Toggle Checkbox */
+.cast-singer-row {
+  margin: 6px 0;
+  padding: 6px 10px;
+  background: rgba(0, 240, 255, 0.05);
+  border: 1px dashed rgba(0, 240, 255, 0.25);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+}
+
+.cast-singer-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: #f1f5f9;
+  cursor: pointer;
+  user-select: none;
+  width: 100%;
+}
+
+.cast-singer-checkbox {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent-cyan);
+  cursor: pointer;
+}
+
+.cast-role {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.cast-descriptor {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-style: italic;
+  line-height: 1.4;
+}
+
+/* Character Sheet Sub-Card on Roster Card */
+.cast-sheet-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 6px 10px;
+  margin-top: 4px;
+}
+
+.cast-avatar-bar {
+  margin-top: 4px;
+  border-color: rgba(0, 240, 255, 0.15);
+}
+
+.cast-sheet-thumb-wrap {
+  width: 72px;
+  height: 40px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #000;
+  border: 1px solid var(--border-strong);
+  position: relative;
+  flex-shrink: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cast-avatar-thumb-wrap {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+
+.cast-sheet-thumb-wrap:hover .ref-zoom-icon {
+  opacity: 1;
+}
+
+.cast-sheet-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cast-sheet-thumb-empty {
+  font-size: 8px;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 2px;
+}
+
+.cast-sheet-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cast-sheet-label {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.cast-sheet-filename {
+  font-size: 10px;
+  font-family: var(--font-mono);
+  color: var(--accent-cyan);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.btn-cast-sheet-pick {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  color: var(--text-primary);
+  font-size: 10px;
+  padding: 4px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all var(--transition-fast);
+}
+
+.btn-cast-sheet-pick:hover {
+  background: var(--bg-hover);
+  border-color: var(--accent-purple);
+  color: var(--accent-cyan);
+}
+
+/* ==========================================================================
+   Keyframe Request & Refinement Buttons
+   ========================================================================== */
+.kf-btn-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.kf-btn-row .btn-kf-request,
+.kf-btn-row .btn-kf-refine {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  border-radius: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-cta-cyan {
+  background: linear-gradient(135deg, #00f0ff 0%, #0099cc 100%);
+  color: #030812;
+  font-weight: 700;
+  border: none;
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.35);
+}
+
+.btn-cta-cyan:hover {
+  background: linear-gradient(135deg, #33f3ff 0%, #00b4d8 100%);
+  box-shadow: 0 0 16px rgba(0, 240, 255, 0.6);
+  transform: translateY(-1px);
+}
+
+.kf-btn-row .btn-kf-request.is-secondary {
+  background: rgba(124, 77, 255, 0.15) !important;
+  border: 1px solid rgba(179, 136, 255, 0.35) !important;
+  color: #d1c4e9 !important;
+  box-shadow: none !important;
+}
+
+.kf-btn-row .btn-kf-request.is-secondary:hover {
+  background: rgba(124, 77, 255, 0.3) !important;
+  border-color: #b388ff !important;
+  color: #ffffff !important;
+  transform: translateY(-1px);
+}
+
