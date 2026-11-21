@@ -76,7 +76,8 @@ const sampleCast = {
   }
 };
 
-CastManager.DEFAULT_SHEETS_DIR = '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets';
+const os = require('os');
+CastManager.DEFAULT_SHEETS_DIR = path.join(os.homedir(), '.timeline-director', 'projects', '05-Awaken-The-Lyre', 'docs', 'character_sheets');
 const castManager = new CastManager(sampleCast);
 assert.strictEqual(castManager.hasCharacter('Vega'), true, 'CastManager must contain Vega after loading');
 assert.strictEqual(castManager.hasCharacter('Nova'), true, 'CastManager must contain Nova after loading');

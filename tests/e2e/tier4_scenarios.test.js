@@ -9,6 +9,7 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const { spawnSync } = require('node:child_process');
 
 const {
@@ -104,7 +105,8 @@ describe('Tier 4: Real-World Application Scenarios (5 Workflows)', () => {
 
     // 5. Populate Generation Card (prompt + references)
     shot1.prompt = 'Gran Plano General, Catedral de la Lira flotando en el abismo, suelo obsidiana reflectante, Vega al piano';
-    shot1.reference_images.push('/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png');
+    const vegaSheet = path.join(os.homedir(), '.timeline-director', 'projects', '05-Awaken-The-Lyre', 'docs', 'character_sheets', 'Vega_Character_Sheet_13views.png');
+    shot1.reference_images.push(vegaSheet);
 
     // 6. Deliver generated keyframe image
     const keyframeFile = path.join(tempDir, 'shot_01_generated.png');

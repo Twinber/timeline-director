@@ -10,6 +10,11 @@ build/
 # Test reports & artifacts
 tests/e2e/reports/report_*.json
 
+# User project & workspace data (lives in ~/.timeline-director)
+timeline_project.json
+cast_library.json
+.timeline-director/
+
 # Python cache
 __pycache__/
 *.pyc

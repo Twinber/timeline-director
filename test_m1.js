@@ -1,7 +1,10 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const { secondsToSMPTE, smpteToSeconds, CANONICAL_SHOTS } = require('./src/renderer/player.js');
+
+const CANONICAL_PROJECT_DIR = path.join(os.homedir(), '.timeline-director', 'projects', '05-Awaken-The-Lyre');
 
 console.log('====================================================');
 console.log('Running Milestone 1 Verification Suite');
@@ -46,8 +49,8 @@ console.log('✓ All 14 canonical shots are contiguous and verified keyframe ima
 
 // Test 3: Media File Verification
 console.log('\n--- Test 3: Master Media Assets Verification ---');
-const videoPath = '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/preview/Awaken_The_Lyre_Master_Preview_Animatic_1080p.mp4';
-const audioPath = '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/audio/Nova_and_Vega_-_Awaken_the_Lyre_toma1.wav';
+const videoPath = path.join(CANONICAL_PROJECT_DIR, 'video/preview/Awaken_The_Lyre_Master_Preview_Animatic_1080p.mp4');
+const audioPath = path.join(CANONICAL_PROJECT_DIR, 'audio/Nova_and_Vega_-_Awaken_the_Lyre_toma1.wav');
 assert(fs.existsSync(videoPath), `Master video must exist at ${videoPath}`);
 assert(fs.existsSync(audioPath), `Master audio must exist at ${audioPath}`);
 console.log('✓ Master video and master audio assets exist and are readable.');
@@ -195,7 +198,7 @@ console.log('✓ HTTP 206 Byte Range parser correctly calculates chunks, bounds,
 
 // Test 8: Project Serialization & Save/Open Lifecycle
 console.log('\n--- Test 8: Project Serialization & Save/Open Lifecycle ---');
-const canonicalProjPath = '/home/twinber/Nova/iaLabs/timeline_projects/05-Awaken-The-Lyre/project.json';
+const canonicalProjPath = path.join(CANONICAL_PROJECT_DIR, 'project.json');
 assert(fs.existsSync(canonicalProjPath), `Canonical project must exist at ${canonicalProjPath}`);
 const rawProj = JSON.parse(fs.readFileSync(canonicalProjPath, 'utf8'));
 assert.strictEqual(rawProj.project_name, 'Awaken The Lyre');

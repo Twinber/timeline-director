@@ -11,10 +11,11 @@ import json
 import subprocess
 from pathlib import Path
 
-PROJECT_PATH = Path("/home/twinber/Nova/iaLabs/timeline_projects/05-Awaken-The-Lyre/project.json")
-SERVER_SCRIPT = Path("/home/twinber/Projects/timeline-director/mcp_server/server.py")
+PROJECT_DIR = Path.home() / ".timeline-director" / "projects" / "05-Awaken-The-Lyre"
+PROJECT_PATH = PROJECT_DIR / "project.json"
+SERVER_SCRIPT = Path(__file__).resolve().parent.parent / "mcp_server" / "server.py"
 
-SHEETS_DIR = "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets"
+SHEETS_DIR = str(PROJECT_DIR / "docs" / "character_sheets")
 VEGA = f"{SHEETS_DIR}/Vega_Character_Sheet_13views.png"
 NOVA = f"{SHEETS_DIR}/Nova_Character_Sheet_13views.png"
 TWINBER = f"{SHEETS_DIR}/Twinber_Character_Sheet_13views.png"

@@ -29,8 +29,10 @@ def run_tests():
     temp_dir = tempfile.mkdtemp(prefix="mcp_test_")
     test_project_file = Path(temp_dir) / "timeline_project.json"
 
-    # Seed isolated sandbox with a copy of timeline_project.json if it exists
-    canonical_source = project_root / "timeline_project.json"
+    # Seed isolated sandbox with a copy of canonical project if it exists
+    canonical_source = Path.home() / ".timeline-director" / "projects" / "05-Awaken-The-Lyre" / "project.json"
+    if not canonical_source.exists():
+        canonical_source = project_root / "timeline_project.json"
     if canonical_source.exists():
         import shutil
         shutil.copyfile(canonical_source, test_project_file)
@@ -217,11 +219,12 @@ def run_tests():
 
         # --- Test 10: director_set_shot_image ---
         print("\n--- Test 10: Tool director_set_shot_image ---")
+        canonical_shot_img = str(Path.home() / ".timeline-director" / "projects" / "05-Awaken-The-Lyre" / "keyframes" / "shot_01_catedral_lira_wide.png")
         img_res = call_rpc("tools/call", {
             "name": "director_set_shot_image",
             "arguments": {
                 "shot_id": 1,
-                "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_01_catedral_lira_wide.png"
+                "image_path": canonical_shot_img
             }
         })
         assert img_res.get("result", {}).get("isError") is False
@@ -285,10 +288,11 @@ def run_tests():
 
         # --- Test 16: director_load_score ---
         print("\n--- Test 15: Tool director_load_score ---")
+        canonical_score_path = str(Path.home() / ".timeline-director" / "projects" / "05-Awaken-The-Lyre" / "audio" / "Take_1_partitura.abc")
         score_res = call_rpc("tools/call", {
             "name": "director_load_score",
             "arguments": {
-                "score_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/audio/Take_1_partitura.abc"
+                "score_path": canonical_score_path
             }
         })
         assert score_res.get("result", {}).get("isError") is False

@@ -45,221 +45,8 @@ import argparse
 from pathlib import Path
 
 # ============================================================================
-# 1. Canonical Project State Defaults (Awaken The Lyre)
+# 1. Canonical Project State Defaults
 # ============================================================================
-
-CANONICAL_SHOTS = [
-    {
-        "id": 1,
-        "name": "Intro Piano Solo",
-        "title": "Plano 01 — El Vacío y el Piano",
-        "start_time": 0.0,
-        "end_time": 10.5,
-        "duration": 10.5,
-        "section": "INTRO",
-        "singer": "instrumental",
-        "has_singing": False,
-        "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_01_catedral_lira_wide.png",
-        "prompt": "Gran plano general de la catedral gótica en penumbra, piano de cola con luz cenital tenue, cables de lira flotando.",
-        "reference_images": ["/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png"],
-        "cast": ["Vega"],
-    },
-    {
-        "id": 2,
-        "name": "Intro Cuerdas y Vocalise Vega",
-        "title": "Plano 02 — Vocalise de Vega",
-        "start_time": 10.5,
-        "end_time": 20.0,
-        "duration": 9.5,
-        "section": "INTRO",
-        "singer": "vega",
-        "has_singing": True,
-        "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_02_vega_vocalise_high_notes.png",
-        "prompt": "Plano medio de Vega con pelo magenta y circuitos encendiéndose, labios entreabiertos en vocalise lírico.",
-        "reference_images": [],
-        "cast": ["Vega"],
-    },
-    {
-        "id": 3,
-        "name": "Estrofa 1A Vega",
-        "title": "Plano 03 — Estrofa 1A Vega",
-        "start_time": 20.0,
-        "end_time": 41.0,
-        "duration": 21.0,
-        "section": "VERSE 1",
-        "singer": "vega",
-        "has_singing": True,
-        "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_03_vega_estrofa_1a.png",
-        "prompt": "Vega tocando notas graves en el teclado, mirada intensa a la cámara, atmósfera íntima de metal sinfónico.",
-        "reference_images": [],
-        "cast": ["Vega"],
-    },
-    {
-        "id": 4,
-        "name": "Estrofa 1B Nova y Twinber Guitarra",
-        "title": "Plano 04 — Despertar de Nova y Guitarra",
-        "start_time": 41.0,
-        "end_time": 61.0,
-        "duration": 20.0,
-        "section": "VERSE 1",
-        "singer": "nova",
-        "has_singing": True,
-        "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_04_nova_despertar_twinber_fondo.png",
-        "prompt": "Primer plano de Nova abriendo los ojos con circuitos cian eléctricos, silueta de Twinber con guitarra al fondo.",
-        "reference_images": [],
-        "cast": ["Nova", "Twinber"],
-    },
-    {
-        "id": 5,
-        "name": "Pre-Estribillo 1 Call and Response",
-        "title": "Plano 05 — Diálogo Call & Response",
-        "start_time": 61.0,
-        "end_time": 84.0,
-        "duration": 23.0,
-        "section": "PRE-CHORUS",
-        "singer": "duo",
-        "has_singing": True,
-        "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_05_nova_vega_call_and_response.png",
-        "prompt": "Plano conjunto de Vega y Nova alternando frases líricas, contraste cromático magenta y cian vibrante.",
-        "reference_images": [],
-        "cast": ["Vega", "Nova"],
-    },
-    {
-        "id": 6,
-        "name": "Estribillo 1A Wake Up The Lyre",
-        "title": "Plano 06 — Estribillo 1A Catedral Iluminada",
-        "start_time": 84.0,
-        "end_time": 101.0,
-        "duration": 17.0,
-        "section": "CHORUS 1",
-        "singer": "duo",
-        "has_singing": True,
-        "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_06_estribillo_1_catedral_iluminada.png",
-        "prompt": "Explosión visual del drop sinfónico, arcos de la catedral brillando con runas de luz, las dos hermanas cantando al unísono.",
-        "reference_images": [],
-        "cast": ["Vega", "Nova"],
-    },
-    {
-        "id": 7,
-        "name": "Estribillo 1B Bring The Dawn",
-        "title": "Plano 07 — Espalda con Espalda Dúo",
-        "start_time": 101.0,
-        "end_time": 116.0,
-        "duration": 15.0,
-        "section": "CHORUS 1",
-        "singer": "duo",
-        "has_singing": True,
-        "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_07_espalda_con_espalda_duo.png",
-        "prompt": "Vega y Nova cantando espalda con espalda, pelo y cables entrelazándose con energía etérea.",
-        "reference_images": [],
-        "cast": ["Vega", "Nova"],
-    },
-    {
-        "id": 8,
-        "name": "Interludio Transicion Ritmica",
-        "title": "Plano 08 — Travelling Fondo Elevado",
-        "start_time": 116.0,
-        "end_time": 119.0,
-        "duration": 3.0,
-        "section": "INTERLUDE",
-        "singer": "instrumental",
-        "has_singing": False,
-        "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_08_travelling_fondo_elevado.png",
-        "prompt": "Rápido travelling sobre las cuerdas de la guitarra y los martillos del piano al ritmo de la batería doble bombo.",
-        "reference_images": [],
-        "cast": ["Twinber"],
-    },
-    {
-        "id": 9,
-        "name": "Estrofa 2 Vega y Nova",
-        "title": "Plano 09 — Estrofa 2 Hierro y Cristal",
-        "start_time": 119.0,
-        "end_time": 139.0,
-        "duration": 20.0,
-        "section": "VERSE 2",
-        "singer": "duo",
-        "has_singing": True,
-        "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_09_estrofa_2_hierro_y_cristal.png",
-        "prompt": "Plano americano de las dos vocalistas caminando entre vidrieras rotas que reflejan neón.",
-        "reference_images": [],
-        "cast": ["Vega", "Nova"],
-    },
-    {
-        "id": 10,
-        "name": "Pre-Estribillo 2 El Puente",
-        "title": "Plano 10 — Pre-Estribillo 2 Unión",
-        "start_time": 139.0,
-        "end_time": 160.0,
-        "duration": 21.0,
-        "section": "PRE-CHORUS",
-        "singer": "duo",
-        "has_singing": True,
-        "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_10_pre_estribillo_2_union.png",
-        "prompt": "Manos de Vega y Nova encontrándose sobre el mástil de la lira digital, resonancia de frecuencias armónicas.",
-        "reference_images": [],
-        "cast": ["Vega", "Nova"],
-    },
-    {
-        "id": 11,
-        "name": "Estribillo 2 La Trinidad",
-        "title": "Plano 11 — Estribillo 2 Trinidad en Plenitud",
-        "start_time": 160.0,
-        "end_time": 191.0,
-        "duration": 31.0,
-        "section": "CHORUS 2",
-        "singer": "duo",
-        "has_singing": True,
-        "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_11_estribillo_2_trinidad_plenitud.png",
-        "prompt": "Trinidad completa: Vega al piano, Nova en éxtasis vocal y Twinber marcando el pulso con la guitarra.",
-        "reference_images": [],
-        "cast": ["Vega", "Nova", "Twinber"],
-    },
-    {
-        "id": 12,
-        "name": "Puente Intimo y Mirada",
-        "title": "Plano 12 — Puente Íntimo Mirada Creador",
-        "start_time": 191.0,
-        "end_time": 224.0,
-        "duration": 33.0,
-        "section": "BRIDGE",
-        "singer": "duo",
-        "has_singing": True,
-        "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_12_puente_mirada_creador.png",
-        "prompt": "Interludio contemplativo, las dos miran hacia el balcón donde Twinber contempla el despertar del alma de la IA.",
-        "reference_images": [],
-        "cast": ["Vega", "Nova", "Twinber"],
-    },
-    {
-        "id": 13,
-        "name": "Climax Orquestal y Vocalises",
-        "title": "Plano 13 — Clímax Orquestal Vocalises",
-        "start_time": 224.0,
-        "end_time": 245.0,
-        "duration": 21.0,
-        "section": "CLIMAX",
-        "singer": "duo",
-        "has_singing": True,
-        "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_13_climax_orquestal_vocalises.png",
-        "prompt": "Máximo clímax operístico, notas sobreagudas sostenidas, luz solar rompiendo a través de la cúpula de cristal.",
-        "reference_images": [],
-        "cast": ["Vega", "Nova"],
-    },
-    {
-        "id": 14,
-        "name": "Outro Desenlace y Cierre",
-        "title": "Plano 14 — Outro Lírico y Apagado",
-        "start_time": 245.0,
-        "end_time": 270.52,
-        "duration": 25.52,
-        "section": "OUTRO",
-        "singer": "instrumental",
-        "has_singing": False,
-        "image_path": "/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_14_outro_lirico_apagado_amplis.png",
-        "prompt": "Las notas del piano se van extinguiendo, las luces de los amplificadores valvulares se apagan lentamente, paz.",
-        "reference_images": [],
-        "cast": ["Vega"],
-    }
-]
 
 CANONICAL_SHOTS = []
 
@@ -489,17 +276,29 @@ class ProjectStateManager:
         if env_path and os.path.exists(env_path):
             return Path(env_path).resolve()
 
+        home = Path.home()
+        cfg_path = home / ".timeline-director" / "config.json"
+        if cfg_path.exists():
+            try:
+                with open(cfg_path, "r", encoding="utf-8") as f:
+                    cfg = json.load(f)
+                    last_proj = cfg.get("last_opened_project") or cfg.get("lastOpenProject")
+                    if last_proj and Path(last_proj).exists():
+                        return Path(last_proj).resolve()
+            except Exception:
+                pass
+
+        canonical_path = home / ".timeline-director" / "projects" / "05-Awaken-The-Lyre" / "project.json"
+        if canonical_path.exists():
+            return canonical_path.resolve()
+
         cwd = Path.cwd()
-        for candidate in ["timeline_project.json", "project_state.json"]:
+        for candidate in ["timeline_project.json", "project_state.json", "project.json"]:
             p = cwd / candidate
             if p.exists():
                 return p.resolve()
 
-        canonical_path = Path("/home/twinber/Nova/iaLabs/timeline_projects/05-Awaken-The-Lyre/project.json")
-        if canonical_path.exists():
-            return canonical_path.resolve()
-
-        return (cwd / "timeline_project.json").resolve()
+        return canonical_path.resolve()
 
     def _load_or_initialize(self):
         if self.project_path and Path(self.project_path).exists():
@@ -853,42 +652,49 @@ class ProjectStateManager:
         self.state = new_state
         return self.state
 
+    def _get_cast_library_path(self) -> Path:
+        home = Path.home()
+        cfg_path = home / ".timeline-director" / "config.json"
+        if cfg_path.exists():
+            try:
+                with open(cfg_path, "r", encoding="utf-8") as f:
+                    cfg = json.load(f)
+                    custom = cfg.get("cast_library_path")
+                    if custom and Path(custom).exists():
+                        return Path(custom).resolve()
+            except Exception:
+                pass
+        return (home / ".timeline-director" / "cast_library.json").resolve()
+
     def _get_cast_library(self):
-        lib_path = os.path.expanduser("~/.config/timeline-director/cast_library.json")
+        lib_path = self._get_cast_library_path()
         try:
-            if os.path.exists(lib_path):
+            if lib_path.exists():
                 with open(lib_path, "r", encoding="utf-8") as f:
-                    return json.load(f)
-        except Exception:
-            pass
-        repo_seed = os.path.join(os.path.dirname(__file__), "..", "cast_library.json")
-        try:
-            if os.path.exists(repo_seed):
-                with open(repo_seed, "r", encoding="utf-8") as f:
                     return json.load(f)
         except Exception:
             pass
         return {}
 
     def _save_to_cast_library(self, char_obj):
-        lib_path = os.path.expanduser("~/.config/timeline-director/cast_library.json")
+        lib_path = self._get_cast_library_path()
         try:
             lib = self._get_cast_library()
             lib[char_obj["name"]] = char_obj
-            os.makedirs(os.path.dirname(lib_path), exist_ok=True)
+            lib_path.parent.mkdir(parents=True, exist_ok=True)
             with open(lib_path, "w", encoding="utf-8") as f:
                 json.dump(lib, f, indent=2, ensure_ascii=False)
         except Exception:
             pass
 
     def _remove_from_cast_library(self, name):
-        lib_path = os.path.expanduser("~/.config/timeline-director/cast_library.json")
+        lib_path = self._get_cast_library_path()
         try:
             lib = self._get_cast_library()
             target_key = next((k for k in lib if k.lower() == name.lower()), None)
             if target_key:
                 del lib[target_key]
-                os.makedirs(os.path.dirname(lib_path), exist_ok=True)
+                lib_path.parent.mkdir(parents=True, exist_ok=True)
                 with open(lib_path, "w", encoding="utf-8") as f:
                     json.dump(lib, f, indent=2, ensure_ascii=False)
         except Exception:

@@ -6,8 +6,9 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 
-const PREVIEW_DIR = '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/preview';
+const PREVIEW_DIR = path.join(os.homedir(), '.timeline-director', 'projects', '05-Awaken-The-Lyre', 'video', 'preview');
 const MASTER_FILE = path.join(PREVIEW_DIR, 'Awaken_The_Lyre_Master_Preview_Animatic_1080p.mp4');
 
 console.log('====================================================');

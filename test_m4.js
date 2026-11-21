@@ -87,10 +87,12 @@ function createRpcSession(args = []) {
   const os = require('os');
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp_m4_'));
   const testProjectFile = path.join(tempDir, 'timeline_project.json');
-  fs.copyFileSync(path.join(projectRoot, 'timeline_project.json'), testProjectFile);
-  const projectFile = path.join(projectRoot, 'timeline_project.json');
-  const projectBackup = fs.existsSync(projectFile) ? fs.readFileSync(projectFile, 'utf8') : null;
-  const canonicalFile = '/home/twinber/Nova/iaLabs/timeline_projects/05-Awaken-The-Lyre/project.json';
+  const canonicalFile = path.join(os.homedir(), '.timeline-director', 'projects', '05-Awaken-The-Lyre', 'project.json');
+  if (fs.existsSync(canonicalFile)) {
+    fs.copyFileSync(canonicalFile, testProjectFile);
+  } else if (fs.existsSync(path.join(projectRoot, 'timeline_project.json'))) {
+    fs.copyFileSync(path.join(projectRoot, 'timeline_project.json'), testProjectFile);
+  }
   const canonicalBackup = fs.existsSync(canonicalFile) ? fs.readFileSync(canonicalFile, 'utf8') : null;
   try {
     // ========================================================================
@@ -227,11 +229,12 @@ function createRpcSession(args = []) {
     assert.strictEqual(updateData.shot.title, 'Interludio Armónico Modificado');
 
     // Tool 5: director_set_shot_image
+    const canonicalProjDir = path.join(os.homedir(), '.timeline-director', 'projects', '05-Awaken-The-Lyre');
     const imgRes = await session.call('tools/call', {
       name: 'director_set_shot_image',
       arguments: {
         shot_id: 1,
-        image_path: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_01_catedral_lira_wide.png'
+        image_path: path.join(canonicalProjDir, 'keyframes', 'shot_01_catedral_lira_wide.png')
       }
     });
     assert.strictEqual(imgRes.result.isError, false);
@@ -242,7 +245,7 @@ function createRpcSession(args = []) {
     const scoreRes = await session.call('tools/call', {
       name: 'director_load_score',
       arguments: {
-        score_path: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/audio/Take_1_partitura.abc'
+        score_path: path.join(canonicalProjDir, 'audio', 'Take_1_partitura.abc')
       }
     });
     assert.strictEqual(scoreRes.result.isError, false);
@@ -539,9 +542,6 @@ function createRpcSession(args = []) {
     try {
       fs.rmSync(tempDir, { recursive: true, force: true });
     } catch (_) {}
-    if (projectBackup && fs.existsSync(projectFile)) {
-      fs.writeFileSync(projectFile, projectBackup, 'utf8');
-    }
     if (canonicalBackup && fs.existsSync(canonicalFile)) {
       fs.writeFileSync(canonicalFile, canonicalBackup, 'utf8');
     }

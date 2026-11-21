@@ -345,19 +345,85 @@ function setupIPC() {
     return mainWindow ? mainWindow.isFullScreen() : false;
   });
 
+  // Work directory, configuration and project persistence
+  const WORK_DIR = path.join(os.homedir(), '.timeline-director');
+  const CONFIG_FILE = path.join(WORK_DIR, 'config.json');
+  const DEFAULT_PROJECTS_DIR = path.join(WORK_DIR, 'projects');
+  const CAST_LIBRARY_PATH = path.join(WORK_DIR, 'cast_library.json');
+  const CANONICAL_PROJECT_PATH = path.join(DEFAULT_PROJECTS_DIR, '05-Awaken-The-Lyre', 'project.json');
+
+  function loadConfig() {
+    try {
+      if (fs.existsSync(CONFIG_FILE)) {
+        return JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
+      }
+    } catch (err) {
+      console.warn('[Config] Failed to load config:', err.message);
+    }
+    return {
+      version: '1.0.0',
+      projects_dir: DEFAULT_PROJECTS_DIR,
+      last_opened_project: CANONICAL_PROJECT_PATH,
+      recent_projects: [CANONICAL_PROJECT_PATH],
+      cast_library_path: CAST_LIBRARY_PATH
+    };
+  }
+
+  function saveConfig(config) {
+    try {
+      fs.mkdirSync(WORK_DIR, { recursive: true });
+      const tmp = `${CONFIG_FILE}.tmp_${Date.now()}`;
+      fs.writeFileSync(tmp, JSON.stringify(config, null, 2), 'utf8');
+      fs.renameSync(tmp, CONFIG_FILE);
+    } catch (err) {
+      console.error('[Config] Failed to save config:', err.message);
+    }
+  }
+
+  function loadSettings() {
+    const cfg = loadConfig();
+    return {
+      recentProjects: cfg.recent_projects || cfg.recentProjects || [],
+      lastOpenProject: cfg.last_opened_project || cfg.lastOpenProject || CANONICAL_PROJECT_PATH
+    };
+  }
+
+  function saveSettings(settings) {
+    const cfg = loadConfig();
+    if (settings.recentProjects) cfg.recent_projects = settings.recentProjects;
+    if (settings.lastOpenProject) cfg.last_opened_project = settings.lastOpenProject;
+    saveConfig(cfg);
+  }
+
+  function addRecentProject(filePath) {
+    if (!filePath) return;
+    const cfg = loadConfig();
+    let recents = Array.isArray(cfg.recent_projects) ? cfg.recent_projects : [];
+    recents = [filePath, ...recents.filter(p => p !== filePath)].slice(0, 10);
+    cfg.recent_projects = recents;
+    cfg.recentProjects = recents;
+    cfg.last_opened_project = filePath;
+    cfg.lastOpenProject = filePath;
+    saveConfig(cfg);
+  }
+
   // System and verified default media paths
   ipcMain.handle('system:get-info', () => {
+    const config = loadConfig();
+    const lastProj = config.last_opened_project || config.lastOpenProject;
     return {
       platform: process.platform,
       arch: process.arch,
       versions: process.versions,
+      workDir: WORK_DIR,
+      projectsDir: config.projects_dir || DEFAULT_PROJECTS_DIR,
+      configFile: CONFIG_FILE,
+      lastOpenedProject: lastProj || null,
+      castLibraryPath: config.cast_library_path || CAST_LIBRARY_PATH,
       defaultPaths: {
-        audioMaster: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/audio/Nova_and_Vega_-_Awaken_the_Lyre_toma1.wav',
-        videoPreview: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/preview/Awaken_The_Lyre_Master_Preview_Animatic_1080p.mp4',
-        scoreAbc: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/audio/Take_1_partitura.abc',
-        subtitlesAss: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/subtitles_awaken_the_lyre.ass',
-        keyframesDir: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes',
-        characterSheetsDir: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets'
+        workDir: WORK_DIR,
+        projectsDir: config.projects_dir || DEFAULT_PROJECTS_DIR,
+        castLibraryPath: config.cast_library_path || CAST_LIBRARY_PATH
       }
     };
   });
@@ -374,49 +440,6 @@ function setupIPC() {
       data: state
     });
   });
-
-  // Project persistence & native dialogs
-  const DEFAULT_PROJECTS_DIR = '/home/twinber/Nova/iaLabs/timeline_projects';
-  const CANONICAL_PROJECT_PATH = path.join(DEFAULT_PROJECTS_DIR, '05-Awaken-The-Lyre', 'project.json');
-
-  function getSettingsPath() {
-    const userData = app && app.getPath ? app.getPath('userData') : path.join(process.env.HOME || '/home/twinber', '.config', 'timeline-director');
-    return path.join(userData, 'settings.json');
-  }
-
-  function loadSettings() {
-    try {
-      const p = getSettingsPath();
-      if (fs.existsSync(p)) {
-        return JSON.parse(fs.readFileSync(p, 'utf8'));
-      }
-    } catch (err) {
-      console.warn('[Settings] Failed to load settings:', err.message);
-    }
-    return { recentProjects: [], lastOpenProject: CANONICAL_PROJECT_PATH };
-  }
-
-  function saveSettings(settings) {
-    try {
-      const p = getSettingsPath();
-      fs.mkdirSync(path.dirname(p), { recursive: true });
-      const tmp = `${p}.tmp_${Date.now()}`;
-      fs.writeFileSync(tmp, JSON.stringify(settings, null, 2), 'utf8');
-      fs.renameSync(tmp, p);
-    } catch (err) {
-      console.error('[Settings] Failed to save settings:', err.message);
-    }
-  }
-
-  function addRecentProject(filePath) {
-    if (!filePath) return;
-    const settings = loadSettings();
-    let recents = Array.isArray(settings.recentProjects) ? settings.recentProjects : [];
-    recents = [filePath, ...recents.filter(p => p !== filePath)].slice(0, 10);
-    settings.recentProjects = recents;
-    settings.lastOpenProject = filePath;
-    saveSettings(settings);
-  }
 
   function atomicSaveProject(filePath, data) {
     if (!filePath) throw new Error('Ruta de archivo requerida para guardar el proyecto');
@@ -579,11 +602,6 @@ function setupIPC() {
   });
 
   // Shared Cast Assets Library
-  const CAST_LIBRARY_PATH = path.join(
-    app && app.getPath ? app.getPath('userData') : path.join(process.env.HOME || '/home/twinber', '.config', 'timeline-director'),
-    'cast_library.json'
-  );
-
   function loadCastLibrary() {
     try {
       if (fs.existsSync(CAST_LIBRARY_PATH)) {
@@ -592,14 +610,6 @@ function setupIPC() {
     } catch (err) {
       console.warn('[CastLibrary] Error reading user cast library:', err.message);
     }
-    const seedPath = path.join(__dirname, '..', '..', 'cast_library.json');
-    try {
-      if (fs.existsSync(seedPath)) {
-        const seedCast = JSON.parse(fs.readFileSync(seedPath, 'utf8'));
-        saveCastLibrary(seedCast);
-        return seedCast;
-      }
-    } catch (e) {}
     return {};
   }
 
@@ -659,8 +669,8 @@ function setupIPC() {
 
   ipcMain.handle('dialog:openAudio', async (_event, options = {}) => {
     if (!mainWindow) return { canceled: true };
-    const defaultAudioDir = '/home/twinber/Nova/iaLabs/proyectos';
-    const initialDir = (options && options.defaultPath) || (fs.existsSync(defaultAudioDir) ? defaultAudioDir : DEFAULT_PROJECTS_DIR);
+    const config = loadConfig();
+    const initialDir = (options && options.defaultPath) || config.projects_dir || DEFAULT_PROJECTS_DIR;
     const dialogTitle = (options && options.title) || 'Seleccionar Pista de Audio Maestro';
     const res = await dialog.showOpenDialog(mainWindow, {
       title: dialogTitle,
@@ -679,8 +689,8 @@ function setupIPC() {
 
   ipcMain.handle('dialog:openScore', async (_event, options = {}) => {
     if (!mainWindow) return { canceled: true };
-    const defaultScoreDir = '/home/twinber/Nova/iaLabs/proyectos';
-    const initialDir = (options && options.defaultPath) || (fs.existsSync(defaultScoreDir) ? defaultScoreDir : DEFAULT_PROJECTS_DIR);
+    const config = loadConfig();
+    const initialDir = (options && options.defaultPath) || config.projects_dir || DEFAULT_PROJECTS_DIR;
     const dialogTitle = (options && options.title) || 'Seleccionar Partitura Musical ABC';
     const res = await dialog.showOpenDialog(mainWindow, {
       title: dialogTitle,
@@ -699,8 +709,8 @@ function setupIPC() {
 
   ipcMain.handle('dialog:openVideo', async (_event, options = {}) => {
     if (!mainWindow) return { canceled: true };
-    const defaultVideoDir = '/home/twinber/Nova/iaLabs/proyectos';
-    const initialDir = (options && options.defaultPath) || (fs.existsSync(defaultVideoDir) ? defaultVideoDir : DEFAULT_PROJECTS_DIR);
+    const config = loadConfig();
+    const initialDir = (options && options.defaultPath) || config.projects_dir || DEFAULT_PROJECTS_DIR;
     const dialogTitle = (options && options.title) || 'Seleccionar Vídeo Animatic / Previsualización';
     const res = await dialog.showOpenDialog(mainWindow, {
       title: dialogTitle,

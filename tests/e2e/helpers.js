@@ -18,6 +18,8 @@ const net = require('node:net');
 const assert = require('node:assert/strict');
 const { spawnSync, spawn } = require('node:child_process');
 
+const CANONICAL_PROJECT_DIR = path.join(os.homedir(), '.timeline-director', 'projects', '05-Awaken-The-Lyre');
+
 // =============================================================================
 // Group 1: Sandboxing & Filesystem Isolation
 // =============================================================================
@@ -117,10 +119,10 @@ function createMockProject(overrides = {}) {
     project_name: 'Awaken The Lyre',
     version: '1.0.0',
     media: {
-      audio_master: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/audio/Nova_and_Vega_-_Awaken_the_Lyre_toma1.wav',
-      video_preview: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/preview/Awaken_The_Lyre_Master_Preview_Animatic_1080p.mp4',
-      score_abc: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/audio/Take_1_partitura.abc',
-      subtitles_ass: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/subtitles_awaken_the_lyre.ass',
+      audio_master: path.join(CANONICAL_PROJECT_DIR, 'audio/Nova_and_Vega_-_Awaken_the_Lyre_toma1.wav'),
+      video_preview: path.join(CANONICAL_PROJECT_DIR, 'video/preview/Awaken_The_Lyre_Master_Preview_Animatic_1080p.mp4'),
+      score_abc: path.join(CANONICAL_PROJECT_DIR, 'audio/Take_1_partitura.abc'),
+      subtitles_ass: path.join(CANONICAL_PROJECT_DIR, 'docs/subtitles_awaken_the_lyre.ass'),
       duration_seconds: 270.518667,
       fps: 30.0,
       bpm: 93.0
@@ -152,9 +154,9 @@ function createMockProject(overrides = {}) {
         start_time: 0.0,
         end_time: 10.5,
         duration: 10.5,
-        image_path: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_01_catedral_lira_wide.png',
+        image_path: path.join(CANONICAL_PROJECT_DIR, 'keyframes/shot_01_catedral_lira_wide.png'),
         prompt: 'Gran Plano General, Catedral de la Lira flotando en el abismo, suelo obsidiana reflectante, Vega al piano',
-        reference_images: ['/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png'],
+        reference_images: [path.join(CANONICAL_PROJECT_DIR, 'docs/character_sheets/Vega_Character_Sheet_13views.png')],
         section: 'Intro',
         cast: ['Vega'],
         has_singing: false,
@@ -169,7 +171,7 @@ function createMockProject(overrides = {}) {
         start_time: 10.5,
         end_time: 20.0,
         duration: 9.5,
-        image_path: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_02_vega_vocalise_high_notes.png',
+        image_path: path.join(CANONICAL_PROJECT_DIR, 'keyframes/shot_02_vega_vocalise_high_notes.png'),
         prompt: 'Primer plano dramático de Vega cantando vocalises agudos, contralto lírica',
         reference_images: [],
         section: 'Intro',
@@ -186,7 +188,7 @@ function createMockProject(overrides = {}) {
         start_time: 20.0,
         end_time: 41.0,
         duration: 21.0,
-        image_path: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_03_vega_estrofa_1a.png',
+        image_path: path.join(CANONICAL_PROJECT_DIR, 'keyframes/shot_03_vega_estrofa_1a.png'),
         prompt: 'Vega de pie junto a la lira monumental, filamentos cian que pulsan',
         reference_images: [],
         section: 'Verse',
@@ -203,7 +205,7 @@ function createMockProject(overrides = {}) {
         start_time: 245.0,
         end_time: 270.518667,
         duration: 25.518667,
-        image_path: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/shot_14_outro_lirico_apagado_amplis.png',
+        image_path: path.join(CANONICAL_PROJECT_DIR, 'keyframes/shot_14_outro_lirico_apagado_amplis.png'),
         prompt: 'Plano general cenital alejándose, la luz amanece suavemente sobre la catedral',
         reference_images: [],
         section: 'Outro',
@@ -231,19 +233,19 @@ function createMockCast() {
       name: 'Vega',
       role: 'cyberpunk lyre singer',
       color: '#fc84c0',
-      character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png'
+      character_sheet: path.join(CANONICAL_PROJECT_DIR, 'docs/character_sheets/Vega_Character_Sheet_Native_Gemini.png')
     },
     Nova: {
       name: 'Nova',
       role: 'Soprano lírica',
       color: '#00f0ff',
-      character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Nova_Character_Sheet_Native_Gemini.png'
+      character_sheet: path.join(CANONICAL_PROJECT_DIR, 'docs/character_sheets/Nova_Character_Sheet_Native_Gemini.png')
     },
     Twinber: {
       name: 'Twinber',
       role: 'Director y compositor',
       color: '#ffd700',
-      character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Twinber_Character_Sheet_Native_Gemini.png'
+      character_sheet: path.join(CANONICAL_PROJECT_DIR, 'docs/character_sheets/Twinber_Character_Sheet_Native_Gemini.png')
     }
   };
 }

@@ -11,6 +11,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 
 const ScoreParser = require('./src/renderer/score_parser.js');
 const TimelineEngine = require('./src/renderer/timeline.js');
@@ -33,7 +34,7 @@ console.log('====================================================');
 // ============================================================================
 console.log('\n--- Suite 1: ABC Score Parser & Polyphonic Voice Handling ---');
 
-const abcPath = '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/audio/Take_1_partitura.abc';
+const abcPath = path.join(os.homedir(), '.timeline-director', 'projects', '05-Awaken-The-Lyre', 'audio', 'Take_1_partitura.abc');
 assert.ok(fs.existsSync(abcPath), 'Authoritative ABC score file must exist at Take_1_partitura.abc');
 
 const abcContent = fs.readFileSync(abcPath, 'utf8');

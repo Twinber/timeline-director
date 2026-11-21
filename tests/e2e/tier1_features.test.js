@@ -541,8 +541,9 @@ describe('Tier 1: Feature Coverage (90 Tests)', () => {
 
     test('T1-F10-03: Cast Character Sheet Reference Checkbox Listing', () => {
       const castManager = new CastManager();
+      const vegaSheet = path.join(os.homedir(), '.timeline-director', 'projects', '05-Awaken-The-Lyre', 'docs', 'character_sheets', 'Vega_Character_Sheet_13views.png');
       castManager.addCharacter('Vega', {
-        character_sheet: '/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/Vega_Character_Sheet_13views.png'
+        character_sheet: vegaSheet
       });
       castManager.addCharacter('Ghost', { character_sheet: '/non/existent/sheet.png' });
 
@@ -612,8 +613,9 @@ describe('Tier 1: Feature Coverage (90 Tests)', () => {
 
     test('T1-F11-04: Persistence to timeline_project.json on Injection', () => {
       const testProjectFile = path.join(tempDir, 'timeline_project_test.json');
+      const canonicalProject = path.join(os.homedir(), '.timeline-director', 'projects', '05-Awaken-The-Lyre', 'project.json');
       const rootProject = path.resolve(__dirname, '../../timeline_project.json');
-      const baseData = fs.existsSync(rootProject) ? readJson(rootProject) : createMockProject();
+      const baseData = fs.existsSync(canonicalProject) ? readJson(canonicalProject) : (fs.existsSync(rootProject) ? readJson(rootProject) : createMockProject());
       writeJson(testProjectFile, baseData);
 
       const manager = new StoryboardManager(readJson(testProjectFile).shots);
@@ -937,7 +939,15 @@ describe('Tier 1: Feature Coverage (90 Tests)', () => {
     test('T1-F15-06: Direction Notes and Queue MCP Tools over Stdio', async () => {
       const serverScript = path.resolve(__dirname, '../../mcp_server/server.py');
       const tempProject = path.join(os.tmpdir(), `test_t1_f15_${Date.now()}.json`);
-      fs.copyFileSync(path.resolve(__dirname, '../../timeline_project.json'), tempProject);
+      const canonicalProject = path.join(os.homedir(), '.timeline-director', 'projects', '05-Awaken-The-Lyre', 'project.json');
+      const rootProject = path.resolve(__dirname, '../../timeline_project.json');
+      if (fs.existsSync(canonicalProject)) {
+        fs.copyFileSync(canonicalProject, tempProject);
+      } else if (fs.existsSync(rootProject)) {
+        fs.copyFileSync(rootProject, tempProject);
+      } else {
+        writeJson(tempProject, createMockProject());
+      }
       const child = spawn('python3', [serverScript, '--offline', '--project', tempProject], {
         cwd: path.resolve(__dirname, '../..'),
         stdio: ['pipe', 'pipe', 'pipe']

@@ -50,11 +50,11 @@ Compilador (`runpod_exporter.py`) que procesa el proyecto para generar `runpod_m
 
 ## Recursos de Verificación
 - Plan de implementación: `/home/twinber/Projects/timeline-director/docs/PLAN_IMPLEMENTACION.md`
-- Partitura / Estructura musical de prueba: Partitura ABC o marcas de tiempo de `iaLabs/proyectos/05-Awaken-The-Lyre/prompts/letra_original.md`
-- Audio máster: `/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/audio/master/Nova_and_Vega_-_Awaken_the_Lyre_toma1.wav`
-- Vídeo máster 1080p: `/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/video/preview/Awaken_The_Lyre_Master_Preview_Animatic_1080p.mp4`
-- Keyframes y Hojas de personaje: `/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/keyframes/` y `/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/character_sheets/`
-- Subtítulos ASS: `/home/twinber/Nova/iaLabs/proyectos/05-Awaken-The-Lyre/docs/subtitles_awaken_the_lyre.ass`
+- Partitura / Estructura musical de prueba: Partitura ABC o marcas de tiempo de `prompts/letra_original.md`
+- Audio máster: `~/.timeline-director/projects/05-Awaken-The-Lyre/audio/Nova_and_Vega_-_Awaken_the_Lyre_toma1.wav`
+- Vídeo máster 1080p: `~/.timeline-director/projects/05-Awaken-The-Lyre/video/preview/Awaken_The_Lyre_Master_Preview_Animatic_1080p.mp4`
+- Keyframes y Hojas de personaje: `~/.timeline-director/projects/05-Awaken-The-Lyre/keyframes/` y `~/.timeline-director/projects/05-Awaken-The-Lyre/docs/character_sheets/`
+- Subtítulos ASS: `~/.timeline-director/projects/05-Awaken-The-Lyre/docs/subtitles_awaken_the_lyre.ass`
 
 ---
 

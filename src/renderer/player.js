@@ -103,17 +103,52 @@ function smpteToSeconds(smpte, fps = 30.0) {
 // 2. Canonical Initial Project Manifest & Dynamic Project Loader
 // ============================================================================
 
-const CANONICAL_PROJECT_DEFAULT_PATH = '/home/twinber/Nova/iaLabs/timeline_projects/05-Awaken-The-Lyre/project.json';
+const CANONICAL_PROJECT_DEFAULT_PATH = (function() {
+  if (typeof require === 'function') {
+    try {
+      const path = require('path');
+      const os = require('os');
+      const homedir = (os && typeof os.homedir === 'function') ? os.homedir() : (process.env.HOME || '');
+      if (homedir) {
+        return path.join(homedir, '.timeline-director', 'projects', '05-Awaken-The-Lyre', 'project.json');
+      }
+    } catch (_) {}
+  }
+  return null;
+})();
 
 function getCanonicalProjectFallback() {
   if (typeof require === 'function') {
     try {
       const fs = require('fs');
       const path = require('path');
+      const os = require('os');
+      const homedir = (os && typeof os.homedir === 'function') ? os.homedir() : (process.env.HOME || '');
+
+      // 1. Read ~/.timeline-director/config.json
+      if (homedir) {
+        const cfgPath = path.join(homedir, '.timeline-director', 'config.json');
+        if (fs.existsSync(cfgPath)) {
+          try {
+            const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+            const target = cfg.last_opened_project || cfg.lastOpenProject;
+            if (target && fs.existsSync(target)) {
+              return JSON.parse(fs.readFileSync(target, 'utf8'));
+            }
+          } catch (_) {}
+        }
+
+        // 2. Default canonical project in ~/.timeline-director/projects
+        const defaultCanonical = path.join(homedir, '.timeline-director', 'projects', '05-Awaken-The-Lyre', 'project.json');
+        if (fs.existsSync(defaultCanonical)) {
+          return JSON.parse(fs.readFileSync(defaultCanonical, 'utf8'));
+        }
+      }
+
+      // 3. Fallback candidates in working directory
       const candidates = [
-        CANONICAL_PROJECT_DEFAULT_PATH,
         path.resolve(process.cwd(), 'timeline_project.json'),
-        path.resolve(__dirname, '../../../Nova/iaLabs/timeline_projects/05-Awaken-The-Lyre/project.json')
+        path.resolve(process.cwd(), 'project.json')
       ];
       for (const cand of candidates) {
         if (fs.existsSync(cand)) {
