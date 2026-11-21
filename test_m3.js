@@ -563,10 +563,14 @@ assert.ok(cssContent.includes('.char-already-added-badge'), 'styles.css must sty
 
 // 6.3 Syntax checks on all renderer JS files
 const filesToCheck = [
+  'src/renderer/timecode_utils.js',
   'src/renderer/cast_manager.js',
   'src/renderer/subtitle_editor.js',
   'src/renderer/score_parser.js',
   'src/renderer/timeline.js',
+  'src/renderer/takes_manager.js',
+  'src/renderer/preview_manager.js',
+  'src/renderer/inspector_manager.js',
   'src/renderer/player.js'
 ];
 
