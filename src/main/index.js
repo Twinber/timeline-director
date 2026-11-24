@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, protocol, net, Menu, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, net, Menu, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -6,6 +6,7 @@ const { spawn, execSync, exec } = require('child_process');
 const { Readable } = require('stream');
 const { pathToFileURL } = require('url');
 const { WebSocketServer } = require('ws');
+const { buildMontage, resolveMontageSegments } = require('./montage_builder');
 
 // 1. Hardware acceleration & Chromium flags
 if (app && app.commandLine) {
@@ -507,13 +508,15 @@ function setupIPC() {
       media: {
         audio_master: "",
         video_preview: "",
+        montage_video: "",
         score_abc: "",
         subtitles_ass: "",
         duration_seconds: 60.0,
         fps: 30.0,
         bpm: 120.0
       },
-      subtitles: []
+      subtitles: [],
+      effects: []
     };
   }
 
@@ -1025,6 +1028,39 @@ function setupIPC() {
       return { success: false, error: err.message };
     }
   });
+
+  // ==========================================================================
+  // Final Montage Deterministic Builder (Modo Montaje)
+  // ==========================================================================
+
+  ipcMain.handle('montage:generate', async (_event, params = {}) => {
+    try {
+      return await buildMontage({
+        projectData: params.projectData,
+        projectPath: params.projectPath,
+        onProgress: (progress) => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('montage:progress', progress);
+          }
+        }
+      });
+    } catch (err) {
+      console.error('[Montage] generate error:', err);
+      return { success: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('montage:checkExists', async (_event, filePath) => {
+    return Boolean(filePath && typeof filePath === 'string' && fs.existsSync(filePath));
+  });
+
+  ipcMain.handle('shell:showItemInFolder', async (_event, filePath) => {
+    if (filePath && typeof filePath === 'string' && fs.existsSync(filePath)) {
+      shell.showItemInFolder(filePath);
+      return true;
+    }
+    return false;
+  });
 }
 
 // 5. App lifecycle
@@ -1064,6 +1100,7 @@ if (app && app.whenReady) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     getMediaMimeType,
-    parseRangeHeader
+    parseRangeHeader,
+    resolveMontageSegments
   };
 }

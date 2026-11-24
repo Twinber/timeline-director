@@ -41,8 +41,18 @@ Cada vez que generes o edites un render de vídeo o un fotograma clave (keyframe
        * `take_prompts`: diccionario mapeando `{ "<ruta_del_clip>": "<prompt cinemático utilizado>" }`.
        * `subtakes`: lista de subtomas temporizadas si el plano está fragmentado.
        * `director_status`: `"review"`.
-   * **Para fotogramas clave**:
-     * Invoca `director_set_shot_image` vinculando `image_path` al plano.
+   * **Para fotogramas clave (Keyframes T0 y FLF2V)**:
+     * **PROHIBICIÓN DE PROMPTS VACÍOS**: Todo fotograma clave generado, reencuadrado o asignado debe registrar SIEMPRE su descripción/prompt visual en la pestaña Plano del inspector. Jamás dejar en blanco «PROMPT VISUAL INICIO» ni «PROMPT VISUAL FIN».
+     * **Fotograma de Inicio (T0)**: Invoca `director_set_shot_image` pasando:
+       * `shot_id`: ID del plano.
+       * `image_path`: ruta absoluta del keyframe T0.
+       * `prompt_start` (o `prompt`): prompt visual exacto que define o generó la imagen T0.
+     * **Fotograma de Fin (FLF2V)**: Invoca `director_set_shot_image` pasando:
+       * `shot_id`: ID del plano.
+       * `end_image_path`: ruta absoluta del keyframe final.
+       * `is_end_image`: `true`.
+       * `prompt_end` (o `prompt`): prompt visual exacto que define o generó la imagen final.
+     * Si se usa `director_update_shot`, incluir `prompt_start` y/o `prompt_end` en la mutación para que la ficha quede 100% documentada.
 
 3. **Posicionamiento del Cabezal**:
    * Invoca `director_seek` con el `start_time` del plano (`director_seek(time=start_time)`) para que el reproductor de Electron salte automáticamente al plano modificado y lo proyecte en pantalla.

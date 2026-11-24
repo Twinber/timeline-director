@@ -65,7 +65,7 @@ La aplicación organiza cada producción dentro del directorio del usuario:
 3. **Estructurar los planos**:
    * Modifica el plano inicial #1 con `director_update_shot` para asignar título, sección y prompt descriptivo.
    * Agrega los planos sucesivos con `director_add_shot` asegurando la contigüidad temporal de inicio y fin.
-4. **Vincular fotogramas clave**: Tras colocar las imágenes de referencia en `paths.keyframes_dir`, enlázalas a sus respectivos planos usando `director_set_shot_image`.
+4. **Vincular fotogramas clave y prompts visuales**: Tras colocar las imágenes de referencia en `paths.keyframes_dir`, enlázalas a sus respectivos planos usando `director_set_shot_image`, suministrando siempre el prompt visual correspondiente (`prompt_start` para T0 o `prompt_end` para FLF2V) para que la pestaña Plano quede documentada.
 5. **Guardar y Verificar**: Ejecuta `director_save_project` y comprueba con `director_get_state` que la secuencia quedó registrada con sus metadatos y rutas intactas.
 
 ---

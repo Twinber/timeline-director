@@ -119,13 +119,14 @@ def run_tests():
             "director_add_character",
             "director_update_character",
             "director_delete_character",
+            "director_delete_shot",
             "director_split_voice",
             "director_add_voice"
         ]
-        assert len(tools) == 17, f"Expected 17 tools, found {len(tools)}"
+        assert len(tools) == 18, f"Expected 18 tools, found {len(tools)}"
         for exp in expected_tools:
             assert exp in tool_names, f"Missing tool: {exp}"
-        print(f"✓ All 17 tools exposed with valid schemas: {tool_names}")
+        print(f"✓ All 18 tools exposed with valid schemas: {tool_names}")
 
         # --- Test 3: director_get_state ---
         print("\n--- Test 3: Tool director_get_state ---")
@@ -403,6 +404,31 @@ def run_tests():
         del_char_data = json.loads(del_char_res["result"]["content"][0]["text"])
         assert del_char_data.get("deleted") == "Kael"
         print("✓ Character Kael deleted cleanly via MCP")
+
+        # --- Test 29: director_delete_shot ---
+        print("\n--- Test 29: Tool director_delete_shot ---")
+        add_shot_res = call_rpc("tools/call", {
+            "name": "director_add_shot",
+            "arguments": {
+                "start_time": 25.0,
+                "end_time": 30.0,
+                "title": "Plano Test Deletion"
+            }
+        })
+        assert add_shot_res.get("result", {}).get("isError") is False
+        add_shot_data = json.loads(add_shot_res["result"]["content"][0]["text"])
+        target_sid = add_shot_data.get("newShot", {}).get("id") or add_shot_data.get("shot", {}).get("id")
+        assert target_sid is not None, "Added shot must have ID"
+
+        del_shot_res = call_rpc("tools/call", {
+            "name": "director_delete_shot",
+            "arguments": {"shot_id": target_sid}
+        })
+        assert del_shot_res.get("result", {}).get("isError") is False
+        del_shot_data = json.loads(del_shot_res["result"]["content"][0]["text"])
+        assert del_shot_data.get("status") == "ok"
+        assert del_shot_data.get("deleted_id") == target_sid
+        print(f"✓ Shot #{target_sid} deleted and project renumbered cleanly via MCP")
 
         # --- Test 31: director_add_voice ---
         print("\n--- Test 31: Tool director_add_voice ---")

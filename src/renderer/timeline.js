@@ -91,7 +91,7 @@
       this.zoomLevel = options.zoomLevel !== undefined ? options.zoomLevel : 1.0;
       this.pixelsPerSecond = this.calculatePixelsPerSecond(this.zoomLevel);
       this.editMode = options.editMode || 'select'; // 'select' | 'rolling' | 'ripple'
-      this.timelineMode = options.timelineMode || 'shots'; // 'shots' (Modo Plan) | 'takes' (Modo Rodaje)
+      this.timelineMode = options.timelineMode || 'shots'; // 'shots' (Plan) | 'takes' (Rodaje) | 'montage' (Montaje)
       this.bpmSnapEnabled = options.bpmSnapEnabled !== undefined ? options.bpmSnapEnabled : true;
       this.currentTime = 0.0;
       this.activeShotId = 1;
@@ -104,6 +104,7 @@
       this.shots = options.shots ? JSON.parse(JSON.stringify(options.shots)) : [];
       this.scoreData = options.scoreData || null;
       this.subtitles = options.subtitles ? JSON.parse(JSON.stringify(options.subtitles)) : [];
+      this.effects = options.effects ? JSON.parse(JSON.stringify(options.effects)) : [];
       this.pins = options.pins ? JSON.parse(JSON.stringify(options.pins)) : [];
 
       // Callbacks
@@ -119,7 +120,6 @@
       this.selectedVoiceIndex = -1;
       this.activeVoiceIndex = -1;
       this.preferredVoiceSinger = null;
-      this.timelineMode = options.timelineMode || 'shots'; // 'shots' (Modo Plan) | 'takes' (Modo Rodaje)
 
       // DOM Elements Cache
       this.container = options.container || (typeof document !== 'undefined' ? document.getElementById('bottom-timeline') : null);
@@ -133,6 +133,7 @@
       this.laneScore = typeof document !== 'undefined' ? document.getElementById('lane-score-content') : null;
       this.laneShots = typeof document !== 'undefined' ? document.getElementById('lane-shots-content') : null;
       this.laneSubtitles = typeof document !== 'undefined' ? document.getElementById('lane-subtitles-content') : null;
+      this.laneEffects = typeof document !== 'undefined' ? document.getElementById('lane-effects-content') : null;
       this.lanePins = typeof document !== 'undefined' ? document.getElementById('lane-pins-content') : null;
       this.scrubberLine = typeof document !== 'undefined' ? document.getElementById('timeline-scrubber-line') : null;
       this.snapIndicator = typeof document !== 'undefined' ? document.getElementById('timeline-snap-indicator') : null;
@@ -303,7 +304,7 @@
       if (this.trackLanes) {
         this.trackLanes.addEventListener('mousedown', (e) => {
           const t = e.target;
-          // Si el click es en un handle de recorte de borde (trim o seam), dejamos que lo procese el handler del handle
+          // 1. Si el click es en un handle de recorte de borde (trim o seam), dejamos que lo procese el handler del handle
           if (t && t.classList && (
             t.classList.contains('trim-handle') ||
             t.classList.contains('seam-handle') ||
@@ -312,7 +313,18 @@
           )) {
             return;
           }
-          // Para cualquier otro punto de las pistas (incluidos bloques de planos, tomas o espacio vacío):
+
+          // 2. Si el mousedown es sobre un bloque de elemento (plano, toma, subtoma, voz, partitura o pin):
+          // NO iniciar scrub general de la regla para no saltar a un tiempo arbitrario del ratón.
+          // Dejamos que el bloque procese su click o arrastre propio.
+          if (t && typeof t.closest === 'function') {
+            const itemBlock = t.closest('.shot-block, .take-block, .subtake-block, .vox-segment-block, .score-section-block, .pin-marker, .subtitle-block');
+            if (itemBlock) {
+              return;
+            }
+          }
+
+          // 3. Para cualquier otro punto vacío de las pistas: scrub libre con arrastre
           this.handleRulerScrubStart(e);
         });
       }
@@ -604,12 +616,12 @@
     render() {
       this.renderRuler();
       this.renderTrackScore();
-      if (this.timelineMode === 'takes') {
+      if (this.timelineMode === 'takes' || this.timelineMode === 'montage') {
         this.renderTrackTakes();
       } else {
         this.renderTrackShots();
       }
-      this.renderTrackSubtitles();
+      this.updateSecondaryTrackVisibility();
       if (this.lanePins) this.renderTrackPins();
       this.setPlayhead(this.currentTime);
     }
@@ -712,11 +724,13 @@
         // Pointer click to seek to section
         block.addEventListener('click', (e) => {
           e.stopPropagation();
-          if (this._justScrubbed) return;
+          if (this.lastDragWasMoved) {
+            this.lastDragWasMoved = false;
+            return;
+          }
           this.activeScoreSectionIndex = i;
           this.updateActiveScoreHighlight();
-          const clickTime = this.getTimeFromEvent(e);
-          this.seekTo(clickTime);
+          this.seekTo(sTime);
         });
 
         this.laneScore.appendChild(block);
@@ -745,6 +759,10 @@
     }
 
     renderTrackShots() {
+      if (this.timelineMode === 'takes' || this.timelineMode === 'montage') {
+        this.renderTrackTakes();
+        return;
+      }
       if (!this.laneShots) return;
       this.laneShots.innerHTML = '';
 
@@ -810,10 +828,11 @@
         // Thumbnail or Day Zero placeholder card
         if (shot.image_path) {
           const img = document.createElement('img');
-          img.className = 'shot-block-thumb';
+          img.className = 'shot-block-thumb shot-block-thumb-start';
           const toMed = (typeof window !== 'undefined' && typeof window.toMedia === 'function') ? window.toMedia : (p) => p;
           img.src = toMed(shot.image_path) + '?t=' + Date.now();
           img.alt = `Plano ${shot.id}`;
+          img.title = `Keyframe Inicio (T0): ${shot.title || shot.name || `Plano ${shot.id}`}`;
           block.appendChild(img);
         } else {
           const ph = document.createElement('div');
@@ -829,39 +848,119 @@
           ? window.extractCleanShotTitle(rawTitle, shot.id)
           : rawTitle.replace(/^Plano\s+\d+\s*[-—:]\s*/i, '').replace(/^#\d+\s*[-—:]?\s*/, '').trim();
 
+        const hasSubtakes = Array.isArray(shot.subtakes) && shot.subtakes.length > 0;
+        let subtakesSummary = '';
+        if (hasSubtakes) {
+          subtakesSummary = `<span class="shot-subtakes-summary" title="${shot.subtakes.length} subtomas">${shot.subtakes.map(st => {
+            const sidStr = String(st.id || '').toUpperCase();
+            const sidPadded = String(shot.id).padStart(2, '0');
+            const cleanSub = sidStr.startsWith(sidPadded) ? sidStr.slice(sidPadded.length) : sidStr;
+            return `${cleanSub}${st.video_path ? '🎬' : '⚪'}`;
+          }).join('·')}</span>`;
+        }
+
         const info = document.createElement('div');
         info.className = 'shot-block-info';
         info.innerHTML = `
-          <span class="shot-block-title">${isApproved ? '<span class="shot-validated-badge" title="Toma validada y fijada">✓</span>' : ''}#${String(shot.id).padStart(2, '0')} ${escapeHtml(cleanTitle || `Plano ${shot.id}`)}</span>
+          <span class="shot-block-title">${isApproved ? '<span class="shot-validated-badge" title="Toma validada y fijada">✓</span>' : ''}#${String(shot.id).padStart(2, '0')} ${escapeHtml(cleanTitle || `Plano ${shot.id}`)}${subtakesSummary}</span>
           <span class="shot-block-time">${formatSMPTE(shot.start_time, this.fps)} (${dur.toFixed(1)}s)</span>
         `;
         block.appendChild(info);
 
-        // Click to select & seek
+        // Visual Subtake Divider Lines inside the shot block
+        if (hasSubtakes && shot.subtakes.length > 1) {
+          for (let sIdx = 1; sIdx < shot.subtakes.length; sIdx++) {
+            const sub = shot.subtakes[sIdx];
+            const sTime = typeof sub.start_time === 'number' ? sub.start_time : shot.start_time;
+            const subRelPct = Math.max(0, Math.min(100, ((sTime - shot.start_time) / dur) * 100));
+            const div = document.createElement('div');
+            div.className = 'subtake-timeline-divider';
+            div.style.left = `${subRelPct}%`;
+            div.title = `Límite Subtoma #${shot.id}${sub.id || sIdx + 1} (${sub.name || ''}) a ${formatSMPTE(sTime, this.fps)}`;
+            block.appendChild(div);
+          }
+        }
+
+        // End Frame Thumbnail (FLF2V / End frame)
+        if (shot.end_image_path) {
+          const endImg = document.createElement('img');
+          endImg.className = 'shot-block-thumb shot-block-thumb-end';
+          const toMed = (typeof window !== 'undefined' && typeof window.toMedia === 'function') ? window.toMedia : (p) => p;
+          endImg.src = toMed(shot.end_image_path) + '?t=' + Date.now();
+          endImg.alt = `Fin Plano ${shot.id}`;
+          endImg.title = `Keyframe Fin (FLF2V): ${shot.title || shot.name || `Plano ${shot.id}`}`;
+          block.appendChild(endImg);
+        }
+
+        // Click to select & seek to shot start
         block.addEventListener('click', (e) => {
           e.stopPropagation();
-          if (this._justScrubbed) return;
+          if (this.lastDragWasMoved) {
+            this.lastDragWasMoved = false;
+            return;
+          }
           this.selectShot(shot.id);
-          const clickTime = this.getTimeFromEvent(e);
-          this.seekTo(clickTime);
+          this.seekTo(shot.start_time);
         });
 
         this.laneShots.appendChild(block);
       }
     }
 
+    updateSecondaryTrackVisibility() {
+      const isMontage = this.timelineMode === 'montage';
+      const headerSub = typeof document !== 'undefined' ? document.getElementById('track-header-subtitles') : null;
+      const headerFx = typeof document !== 'undefined' ? document.getElementById('track-header-effects') : null;
+      const laneSub = this.laneSubtitles || (typeof document !== 'undefined' ? document.getElementById('lane-subtitles-content') : null);
+      const laneFx = this.laneEffects || (typeof document !== 'undefined' ? document.getElementById('lane-effects-content') : null);
+
+      if (headerSub) headerSub.style.display = isMontage ? 'none' : '';
+      if (laneSub) laneSub.style.display = isMontage ? 'none' : '';
+      if (headerFx) headerFx.style.display = isMontage ? 'flex' : 'none';
+      if (laneFx) laneFx.style.display = isMontage ? 'flex' : 'none';
+
+      if (isMontage) {
+        this.renderTrackEffects();
+      } else {
+        this.renderTrackSubtitles();
+      }
+    }
+
+    renderTrackEffects() {
+      const lane = this.laneEffects || (typeof document !== 'undefined' ? document.getElementById('lane-effects-content') : null);
+      if (!lane) return;
+      lane.innerHTML = '';
+      if (!Array.isArray(this.effects) || this.effects.length === 0) {
+        const ph = document.createElement('div');
+        ph.className = 'effects-empty-placeholder';
+        ph.textContent = '✨ Canal de Efectos — Cartelas, transiciones y overlays (pendiente de definir)';
+        lane.appendChild(ph);
+      }
+    }
+
     setTimelineMode(mode) {
-      this.timelineMode = mode === 'takes' ? 'takes' : 'shots';
+      if (mode === 'montage') {
+        this.timelineMode = 'montage';
+      } else if (mode === 'takes') {
+        this.timelineMode = 'takes';
+      } else {
+        this.timelineMode = 'shots';
+      }
       if (this.laneShots) {
-        if (this.timelineMode === 'takes') {
+        if (this.timelineMode === 'takes' || this.timelineMode === 'montage') {
           this.renderTrackTakes();
         } else {
           this.renderTrackShots();
         }
       }
+      this.updateSecondaryTrackVisibility();
     }
 
     renderTrackTakes() {
+      if (this.timelineMode !== 'takes' && this.timelineMode !== 'montage') {
+        this.renderTrackShots();
+        return;
+      }
       if (!this.laneShots) return;
       this.laneShots.innerHTML = '';
 
@@ -875,11 +974,14 @@
           // Render each subtake as an independent block on the track
           for (let sIdx = 0; sIdx < shot.subtakes.length; sIdx++) {
             const sub = shot.subtakes[sIdx];
+            const isSubRendered = !!sub.video_path;
             const block = document.createElement('div');
             block.className = 'shot-block take-block subtake-block';
+            if (!isSubRendered) block.classList.add('take-unrendered');
             if (isApproved) block.classList.add('shot-validated');
             if (shot.id === this.activeShotId) block.classList.add('active');
-            block.dataset.shotId = String(shot.id);
+            if (!block.dataset) block.dataset = {};
+          block.dataset.shotId = String(shot.id);
             block.dataset.subtakeId = String(sub.id || sIdx);
 
             const sTime = typeof sub.start_time === 'number' ? sub.start_time : shot.start_time;
@@ -890,35 +992,49 @@
             block.style.left = `${leftPercent}%`;
             block.style.width = `${Math.max(1.0, widthPercent)}%`;
 
-            // Thumbnail
-            const thumbPath = sub.thumb_path || shot.image_path;
-            if (thumbPath) {
-              const img = document.createElement('img');
-              img.className = 'shot-block-thumb';
-              img.src = toMed(thumbPath);
-              img.alt = sub.name || `Subtoma ${sub.id}`;
-              block.appendChild(img);
+            // Thumbnail (Only if subtake is rendered!)
+            if (isSubRendered) {
+              const thumbPath = sub.thumb_path || shot.image_path;
+              if (thumbPath) {
+                const img = document.createElement('img');
+                img.className = 'shot-block-thumb';
+                img.src = toMed(thumbPath);
+                img.alt = sub.name || `Subtoma ${sub.id}`;
+                block.appendChild(img);
+              }
+            } else {
+              const ph = document.createElement('div');
+              ph.className = 'take-placeholder-stripes';
+              ph.textContent = '░ Sin rodar ░';
+              block.appendChild(ph);
             }
 
             const info = document.createElement('div');
             info.className = 'shot-block-info';
             const subLabel = sub.name || sub.label || `Subtoma ${sub.id || sIdx + 1}`;
             let subIdStr = sub.id ? String(sub.id).toUpperCase() : '';
-            if (subIdStr.startsWith(String(shot.id))) {
-              subIdStr = subIdStr.slice(String(shot.id).length);
+            const sidStr = String(shot.id);
+            const sidPadded = sidStr.padStart(2, '0');
+            if (subIdStr.startsWith(sidPadded)) {
+              subIdStr = subIdStr.slice(sidPadded.length);
+            } else if (subIdStr.startsWith(sidStr)) {
+              subIdStr = subIdStr.slice(sidStr.length);
             }
+            subIdStr = subIdStr.replace(/^SUBTAKE_?/, '');
             info.innerHTML = `
-              <span class="shot-block-title">${isApproved ? '<span class="shot-validated-badge">✓</span>' : ''}🎬 #${String(shot.id).padStart(2, '0')}${subIdStr} ${escapeHtml(subLabel)}</span>
+              <span class="shot-block-title">${isApproved ? '<span class="shot-validated-badge">✓</span>' : ''}${isSubRendered ? '🎬' : '⚪'} #${sidPadded}${subIdStr} ${escapeHtml(subLabel)}</span>
               <span class="shot-block-time">${formatSMPTE(sTime, this.fps)} (${dur.toFixed(1)}s)</span>
             `;
             block.appendChild(info);
 
             block.addEventListener('click', (e) => {
               e.stopPropagation();
-              if (this._justScrubbed) return;
+              if (this.lastDragWasMoved) {
+                this.lastDragWasMoved = false;
+                return;
+              }
               this.selectShot(shot.id);
-              const clickTime = this.getTimeFromEvent(e);
-              this.seekTo(clickTime);
+              this.seekTo(sTime);
             });
 
             this.laneShots.appendChild(block);
@@ -931,6 +1047,7 @@
           if (!isRendered) block.classList.add('take-unrendered');
           if (isApproved) block.classList.add('shot-validated');
           if (shot.id === this.activeShotId) block.classList.add('active');
+          if (!block.dataset) block.dataset = {};
           block.dataset.shotId = String(shot.id);
 
           const leftPercent = (shot.start_time / this.totalDuration) * 100;
@@ -943,9 +1060,10 @@
 
           if (isRendered && shot.image_path) {
             const img = document.createElement('img');
-            img.className = 'shot-block-thumb';
-            img.src = toMed(shot.image_path);
+            img.className = 'shot-block-thumb shot-block-thumb-start';
+            img.src = toMed(shot.image_path) + '?t=' + Date.now();
             img.alt = `Toma ${shot.id}`;
+            img.title = `Keyframe Inicio (T0): ${shot.title || shot.name || `Plano ${shot.id}`}`;
             block.appendChild(img);
           } else if (!isRendered) {
             const ph = document.createElement('div');
@@ -967,12 +1085,23 @@
           `;
           block.appendChild(info);
 
+          if (isRendered && shot.end_image_path) {
+            const endImg = document.createElement('img');
+            endImg.className = 'shot-block-thumb shot-block-thumb-end';
+            endImg.src = toMed(shot.end_image_path) + '?t=' + Date.now();
+            endImg.alt = `Fin Toma ${shot.id}`;
+            endImg.title = `Keyframe Fin (FLF2V): ${shot.title || shot.name || `Plano ${shot.id}`}`;
+            block.appendChild(endImg);
+          }
+
           block.addEventListener('click', (e) => {
             e.stopPropagation();
-            if (this._justScrubbed) return;
+            if (this.lastDragWasMoved) {
+              this.lastDragWasMoved = false;
+              return;
+            }
             this.selectShot(shot.id);
-            const clickTime = this.getTimeFromEvent(e);
-            this.seekTo(clickTime);
+            this.seekTo(shot.start_time);
           });
 
           this.laneShots.appendChild(block);
@@ -1212,16 +1341,14 @@
             this.startDrag(e, 'move-vox', idx, { offsetTime });
           });
 
-          // Click to select & seek playhead to clicked time
+          // Click to select & seek playhead to start of phrase
           block.addEventListener('click', (e) => {
             e.stopPropagation();
-            if (this.lastDragWasMoved || this._justScrubbed) {
+            if (this.lastDragWasMoved) {
               this.lastDragWasMoved = false;
               return;
             }
-            this.selectVoice(idx, false, 'user_click');
-            const clickTime = this.getTimeFromEvent(e);
-            this.seekTo(clickTime);
+            this.selectVoice(idx, true, 'user_click');
           });
 
           block.addEventListener('dblclick', (e) => {
@@ -1237,6 +1364,7 @@
     selectVoice(index, seekToStart = false, source = 'user_click') {
       this.selectedVoiceIndex = index;
       this.activeVoiceIndex = index;
+      this.lastSelectedTrack = 'voice';
       const seg = (index >= 0 && index < this.subtitles.length) ? this.subtitles[index] : null;
       if (seg && seg.singer) {
         this.preferredVoiceSinger = seg.singer;
@@ -1442,6 +1570,7 @@
 
     selectShot(shotId) {
       this.activeShotId = shotId;
+      this.lastSelectedTrack = 'shot';
       if (this.laneShots) {
         const blocks = this.laneShots.querySelectorAll('.shot-block');
         blocks.forEach((b) => {
@@ -1735,6 +1864,12 @@
         this.shots[i].end_time = Number((this.shots[i].end_time - delta).toFixed(6));
       }
 
+      // Re-number remaining shots sequentially
+      for (let i = 0; i < this.shots.length; i++) {
+        this.shots[i].id = i + 1;
+      }
+
+      this.activeShotId = this.shots[Math.min(idx, this.shots.length - 1)]?.id || 1;
       this.renderTrackShots();
       this.notifyProjectChange();
       return this.shots;
@@ -1939,7 +2074,40 @@
       const shot = this.shots.find((s) => s.id === shotId);
       if (!shot) throw new Error(`Shot ID ${shotId} not found`);
       shot.image_path = imagePath;
+      if (options.prompt_start !== undefined) shot.prompt_start = options.prompt_start;
+      if (options.prompt_end !== undefined) shot.prompt_end = options.prompt_end;
       this.renderTrackShots();
+      this.notifyProjectChange();
+      return shot;
+    }
+
+    /**
+     * Updates end image path (FLF2V) for a shot and re-renders track shots.
+     * @param {number} shotId
+     * @param {string|null} endImagePath
+     * @param {object} [options={}]
+     * @returns {object}
+     */
+    setShotEndImage(shotId, endImagePath, options = {}) {
+      if (endImagePath !== null && endImagePath !== undefined && endImagePath !== '') {
+        const ext = String(endImagePath).split('.').pop().toLowerCase();
+        const allowed = ['png', 'jpg', 'jpeg', 'webp'];
+        if (!allowed.includes(ext)) {
+          throw new Error('Unsupported image format. Allowed: PNG, JPG, WEBP');
+        }
+      } else {
+        endImagePath = null;
+      }
+      const shot = this.shots.find((s) => s.id === shotId);
+      if (!shot) throw new Error(`Shot ID ${shotId} not found`);
+      shot.end_image_path = endImagePath;
+      if (options.prompt_start !== undefined) shot.prompt_start = options.prompt_start;
+      if (options.prompt_end !== undefined) shot.prompt_end = options.prompt_end;
+      if (this.timelineMode === 'takes') {
+        this.renderTrackTakes();
+      } else {
+        this.renderTrackShots();
+      }
       this.notifyProjectChange();
       return shot;
     }

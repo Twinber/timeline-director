@@ -112,6 +112,21 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
 
   /**
+   * Final Montage Deterministic Builder & File System Helpers
+   */
+  generateMontage: (params) => ipcRenderer.invoke('montage:generate', params),
+  onMontageProgress: (callback) => {
+    if (typeof callback !== 'function') return () => {};
+    const handler = (_event, data) => callback(data);
+    ipcRenderer.on('montage:progress', handler);
+    return () => {
+      ipcRenderer.removeListener('montage:progress', handler);
+    };
+  },
+  checkFileExists: (filePath) => ipcRenderer.invoke('montage:checkExists', filePath),
+  showItemInFolder: (filePath) => ipcRenderer.invoke('shell:showItemInFolder', filePath),
+
+  /**
    * Convert an absolute local file path to a streaming media-file:// URL.
    * @param {string} absolutePath
    * @returns {string}

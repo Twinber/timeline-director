@@ -183,8 +183,9 @@ class DualPlayerEngine {
     this.isDirty = false;
     this.media = (_canonicalFallback && _canonicalFallback.media) ? JSON.parse(JSON.stringify(_canonicalFallback.media)) : {};
 
-    // Shot list & active shot
+    // Shot list, effects & active shot
     this.shots = JSON.parse(JSON.stringify(CANONICAL_SHOTS));
+    this.effects = [];
     this.activeShotIndex = 0;
     this.imagesCache = new Map();
 
@@ -192,6 +193,7 @@ class DualPlayerEngine {
     this.video = document.getElementById('video-preview');
     this.audio = document.getElementById('audio-master');
     this.canvas = document.getElementById('keyframe-canvas');
+    this.montageVideoPlayer = document.getElementById('montage-video-player');
     this.ctx = this.canvas ? this.canvas.getContext('2d') : null;
 
     // HUD Elements
@@ -310,10 +312,11 @@ class DualPlayerEngine {
     this.shotDirectorNotesInput = this.inspectorManager?.shotDirectorNotesInput || document.getElementById('shot-director-notes-input');
     this.shotNotesSavedBadge = this.inspectorManager?.shotNotesSavedBadge || document.getElementById('shot-notes-saved-badge');
 
-    // Workspace Mode Elements (Modo Plan vs Modo Composición Side-by-Side)
-    this.workspaceMode = 'plan'; // 'plan' | 'composition'
+    // Workspace Mode Elements (Plan / Rodaje / Montaje)
+    this.workspaceMode = 'plan'; // 'plan' | 'composition' | 'montage'
     this.btnModePlan = document.getElementById('btn-switch-mode-plan') || document.getElementById('btn-mode-plan');
     this.btnModeComp = document.getElementById('btn-switch-mode-comp') || document.getElementById('btn-mode-composition');
+    this.btnModeMontage = document.getElementById('btn-switch-mode-montage');
     this.mainWorkspace = document.getElementById('main-workspace');
     this.sideInspector = document.getElementById('side-inspector');
 
@@ -510,8 +513,20 @@ class DualPlayerEngine {
       // 7. Shot trims update player.shots, mark dirty, and broadcast state
       window.timelineEngine.onProjectChange((newShots) => {
         if (Array.isArray(newShots)) {
-          this.shots = JSON.parse(JSON.stringify(newShots));
-          const current = this.shots[this.activeShotIndex];
+          // Merge to preserve rich properties (subtakes, prompts, video_clips, etc.)
+          for (const ns of newShots) {
+            const existing = this.shots.find(s => s.id === ns.id);
+            if (existing) {
+              for (const [key, val] of Object.entries(ns)) {
+                if (val !== undefined) {
+                  existing[key] = val;
+                }
+              }
+            } else {
+              this.shots.push(ns);
+            }
+          }
+          const current = this.shots[this.activeShotIndex] || this.getShotAtTime(this.currentTime);
           if (current) {
             this.updateActiveShot(current);
           }
@@ -551,23 +566,39 @@ class DualPlayerEngine {
 
     if (this.video) {
       this.video.addEventListener('timeupdate', () => {
-        if (this.mode === 'MODE_A' && this.state !== 'REVERSE') {
+        if (this.workspaceMode !== 'montage' && this.mode === 'MODE_A' && this.state !== 'REVERSE') {
           this.currentTime = this.video.currentTime;
           this.updateUI(this.currentTime);
         }
       });
-      this.video.addEventListener('ended', () => this.handlePlaybackEnd());
+      this.video.addEventListener('ended', () => {
+        if (this.workspaceMode !== 'montage') this.handlePlaybackEnd();
+      });
     }
 
     if (this.audio) {
       this.audio.addEventListener('timeupdate', () => {
-        if (this.mode === 'MODE_B' && this.state !== 'REVERSE') {
+        if (this.workspaceMode !== 'montage' && this.mode === 'MODE_B' && this.state !== 'REVERSE') {
           this.currentTime = this.audio.currentTime;
           this.updateUI(this.currentTime);
           this.renderCanvasFrame(this.currentTime);
         }
       });
-      this.audio.addEventListener('ended', () => this.handlePlaybackEnd());
+      this.audio.addEventListener('ended', () => {
+        if (this.workspaceMode !== 'montage') this.handlePlaybackEnd();
+      });
+    }
+
+    if (this.montageVideoPlayer) {
+      this.montageVideoPlayer.addEventListener('timeupdate', () => {
+        if (this.workspaceMode === 'montage' && this.state !== 'REVERSE') {
+          this.currentTime = this.montageVideoPlayer.currentTime;
+          this.updateUI(this.currentTime);
+        }
+      });
+      this.montageVideoPlayer.addEventListener('ended', () => {
+        if (this.workspaceMode === 'montage') this.handlePlaybackEnd();
+      });
     }
   }
 
@@ -615,6 +646,7 @@ class DualPlayerEngine {
 
     this.media = projectData.media ? JSON.parse(JSON.stringify(projectData.media)) : {};
     this.shots = Array.isArray(projectData.shots) ? JSON.parse(JSON.stringify(projectData.shots)) : [];
+    this.effects = Array.isArray(projectData.effects) ? JSON.parse(JSON.stringify(projectData.effects)) : [];
     this.activeShotIndex = 0;
 
     // Load media sources from project
@@ -631,6 +663,7 @@ class DualPlayerEngine {
       window.timelineEngine.fps = this.fps;
       window.timelineEngine.bpm = this.bpm;
       window.timelineEngine.shots = JSON.parse(JSON.stringify(this.shots));
+      window.timelineEngine.effects = JSON.parse(JSON.stringify(this.effects || []));
       if (Array.isArray(projectData.subtitles)) {
         window.timelineEngine.subtitles = JSON.parse(JSON.stringify(projectData.subtitles));
       }
@@ -691,6 +724,15 @@ class DualPlayerEngine {
     this.lastSavedProjectSnapshot = this.captureStateSnapshot('Guardado');
     this.setDirty(false);
     this.updateProjectHeaderUI();
+    if (this.takesManager) {
+      if (this.montageVideoPlayer) this.montageVideoPlayer.removeAttribute('data-loaded-path');
+      if (typeof this.takesManager.updateMontageButtonState === 'function') {
+        this.takesManager.updateMontageButtonState();
+      }
+      if (typeof this.takesManager.refreshMontageAvailability === 'function') {
+        this.takesManager.refreshMontageAvailability().catch(() => {});
+      }
+    }
     if (typeof this.refreshPreviewVersions === 'function') {
       this.refreshPreviewVersions().catch(() => {});
     }
@@ -721,7 +763,10 @@ class DualPlayerEngine {
         ? JSON.parse(JSON.stringify(window.timelineEngine.subtitles))
         : ((window.subtitleEditor && Array.isArray(window.subtitleEditor.subtitles))
           ? JSON.parse(JSON.stringify(window.subtitleEditor.subtitles))
-          : [])
+          : []),
+      effects: (window.timelineEngine && Array.isArray(window.timelineEngine.effects))
+        ? JSON.parse(JSON.stringify(window.timelineEngine.effects))
+        : JSON.parse(JSON.stringify(this.effects || []))
     };
   }
 
@@ -757,7 +802,10 @@ class DualPlayerEngine {
       cast: (window.castManager && window.castManager.cast) ? JSON.parse(JSON.stringify(window.castManager.cast)) : {},
       subtitles: (window.timelineEngine && Array.isArray(window.timelineEngine.subtitles))
         ? JSON.parse(JSON.stringify(window.timelineEngine.subtitles))
-        : ((window.subtitleEditor && Array.isArray(window.subtitleEditor.subtitles)) ? JSON.parse(JSON.stringify(window.subtitleEditor.subtitles)) : [])
+        : ((window.subtitleEditor && Array.isArray(window.subtitleEditor.subtitles)) ? JSON.parse(JSON.stringify(window.subtitleEditor.subtitles)) : []),
+      effects: (window.timelineEngine && Array.isArray(window.timelineEngine.effects))
+        ? JSON.parse(JSON.stringify(window.timelineEngine.effects))
+        : JSON.parse(JSON.stringify(this.effects || []))
     };
   }
 
@@ -804,13 +852,21 @@ class DualPlayerEngine {
     if (!snapshot || !Array.isArray(snapshot.shots)) return;
     this._isHistoryRestoring = true;
 
-    // 1. Restore shots
+    // 1. Restore shots & effects
     this.shots = JSON.parse(JSON.stringify(snapshot.shots));
+    if (Array.isArray(snapshot.effects)) {
+      this.effects = JSON.parse(JSON.stringify(snapshot.effects));
+    }
 
     // 2. Synchronize with timeline engine
     if (window.timelineEngine) {
       window.timelineEngine.shots = JSON.parse(JSON.stringify(this.shots));
-      if (typeof window.timelineEngine.renderTrackShots === 'function') {
+      if (Array.isArray(snapshot.effects)) {
+        window.timelineEngine.effects = JSON.parse(JSON.stringify(this.effects));
+      }
+      if ((window.timelineEngine.timelineMode === 'takes' || window.timelineEngine.timelineMode === 'montage') && typeof window.timelineEngine.renderTrackTakes === 'function') {
+        window.timelineEngine.renderTrackTakes();
+      } else if (typeof window.timelineEngine.renderTrackShots === 'function') {
         window.timelineEngine.renderTrackShots();
       }
       if (typeof window.timelineEngine.render === 'function') {
@@ -857,6 +913,9 @@ class DualPlayerEngine {
       this.setDirty(true);
     }
 
+    if (this.takesManager && typeof this.takesManager.updateMontageButtonState === 'function') {
+      this.takesManager.updateMontageButtonState();
+    }
     this.broadcastState();
     this.updateHistoryButtonsUI();
     this._isHistoryRestoring = false;
@@ -1160,6 +1219,9 @@ class DualPlayerEngine {
     if (this.compVideoPlayer) {
       this.compVideoPlayer.pause();
     }
+    if (this.montageVideoPlayer) {
+      this.montageVideoPlayer.pause();
+    }
 
     this.updateShuttleBadge();
     this.btnPlayPause.textContent = '▶';
@@ -1225,7 +1287,17 @@ class DualPlayerEngine {
     this.state = 'FORWARD';
     this.shuttleSpeed = speed;
 
-    if (this.mode === 'MODE_A') {
+    if (this.workspaceMode === 'montage' && this.montageVideoPlayer) {
+      this.video.pause();
+      this.audio.pause();
+      if (this.compVideoPlayer) this.compVideoPlayer.pause();
+      if (this.takesManager && typeof this.takesManager.syncMontageView === 'function') {
+        this.takesManager.syncMontageView(this.currentTime);
+      }
+      this.montageVideoPlayer.muted = false;
+      this.montageVideoPlayer.playbackRate = speed;
+      this.montageVideoPlayer.play().catch((err) => console.warn('Montage play error:', err));
+    } else if (this.mode === 'MODE_A') {
       this.video.muted = false;
       this.video.playbackRate = speed;
       this.video.play().catch((err) => console.warn('Video play error:', err));
@@ -1266,6 +1338,13 @@ class DualPlayerEngine {
 
     if (this.compVideoPlayer) {
       this.compVideoPlayer.pause();
+    }
+    if (this.montageVideoPlayer) {
+      this.montageVideoPlayer.pause();
+      this.montageVideoPlayer.muted = true;
+    }
+    if (this.montageVideoPlayer) {
+      this.montageVideoPlayer.pause();
     }
 
     this.updateShuttleBadge();
@@ -1415,7 +1494,14 @@ class DualPlayerEngine {
     const clamped = Math.max(0, Math.min(this.totalDuration, targetSeconds));
     this.currentTime = clamped;
 
-    if (this.mode === 'MODE_A') {
+    if (this.workspaceMode === 'montage' && this.montageVideoPlayer) {
+      try {
+        this.montageVideoPlayer.currentTime = clamped;
+      } catch (_) {}
+      if (this.takesManager && typeof this.takesManager.syncMontageView === 'function') {
+        this.takesManager.syncMontageView(clamped);
+      }
+    } else if (this.mode === 'MODE_A') {
       this.video.currentTime = clamped;
     } else {
       this.audio.currentTime = clamped;
@@ -1695,8 +1781,11 @@ class DualPlayerEngine {
     // Dynamic lyrics HUD update in viewer stage
     this.updateLyricsOverlay(time);
 
-    // Sync composition side-by-side view in real-time
+    // Sync composition / montage views in real-time
     this.syncCompositionView(time);
+    if (this.workspaceMode === 'montage' && this.takesManager && typeof this.takesManager.syncMontageView === 'function') {
+      this.takesManager.syncMontageView(time);
+    }
 
     // Notify registered onTimeUpdate listeners
     for (const fn of this.timeUpdateListeners) {
@@ -1883,8 +1972,13 @@ class DualPlayerEngine {
   }
 
   handleDeleteSelected() {
-    // 1. Voice segment takes priority if selected
-    if (window.timelineEngine && window.timelineEngine.selectedVoiceIndex >= 0) {
+    // 1. Voice segment takes priority if on voice tab or explicitly selected voice
+    const isVoiceTab = (typeof document !== 'undefined') &&
+      (document.getElementById('tab-btn-voice')?.classList.contains('active') ||
+       document.getElementById('tab-voice')?.classList.contains('active'));
+    const isExplicitVoice = (window.timelineEngine && window.timelineEngine.lastSelectedTrack === 'voice') || isVoiceTab;
+
+    if (isExplicitVoice && window.timelineEngine && window.timelineEngine.selectedVoiceIndex >= 0) {
       const idx = window.timelineEngine.selectedVoiceIndex;
       this.pushHistory(`Eliminar tramo vocal #${idx}`);
       const deleted = window.timelineEngine.deleteVoiceSegment(idx);
@@ -1917,6 +2011,9 @@ class DualPlayerEngine {
             this.shots[i].start_time = Number((this.shots[i].start_time - removed.duration).toFixed(6));
             this.shots[i].end_time = Number((this.shots[i].end_time - removed.duration).toFixed(6));
           }
+          for (let i = 0; i < this.shots.length; i++) {
+            this.shots[i].id = i + 1;
+          }
         }
       }
       this.setDirty(true);
@@ -1924,7 +2021,7 @@ class DualPlayerEngine {
       const newActive = this.getShotAtTime(this.currentTime) || this.shots[0];
       this.currentShot = newActive;
       this.updateInspectorForShot(newActive);
-      this.showHistoryToast(`🗑️ Plano #${selectedShotId} eliminado`);
+      this.showHistoryToast(`🗑️ Plano #${selectedShotId} eliminado y planos re-enumerados`);
       this.broadcastState();
       return true;
     }
@@ -1959,7 +2056,7 @@ class DualPlayerEngine {
       if (activeShot) {
         window.timelineEngine.activeShotId = activeShot.id;
       }
-      if (this.workspaceMode === 'composition' && typeof window.timelineEngine.renderTrackTakes === 'function') {
+      if ((this.workspaceMode === 'composition' || this.workspaceMode === 'montage') && typeof window.timelineEngine.renderTrackTakes === 'function') {
         window.timelineEngine.renderTrackTakes();
       } else if (typeof window.timelineEngine.renderTrackShots === 'function') {
         window.timelineEngine.renderTrackShots();
@@ -1980,10 +2077,11 @@ class DualPlayerEngine {
       block.style.left = `${leftPercent}%`;
       block.style.width = `${Math.max(1.2, widthPercent)}%`;
 
+      const dur = typeof shot.duration === 'number' ? shot.duration : (typeof shot.end_time === 'number' && typeof shot.start_time === 'number' ? shot.end_time - shot.start_time : 0);
       block.innerHTML = `
         <div class="shot-block-info">
           <span class="shot-block-title">#${String(shot.id).padStart(2, '0')} ${shot.name || shot.title}</span>
-          <span class="shot-block-time">${secondsToSMPTE(shot.start_time)} (${shot.duration.toFixed(1)}s)</span>
+          <span class="shot-block-time">${secondsToSMPTE(shot.start_time)} (${dur.toFixed(1)}s)</span>
         </div>
       `;
 
@@ -2116,10 +2214,19 @@ class DualPlayerEngine {
           return;
         }
 
-        // Toggle Workspace Mode (Modo Plan vs Modo Composición) with KeyM
+        // Cycle Workspace Mode (Plan -> Rodaje -> Montaje when available) with KeyM
         if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
           e.preventDefault();
-          this.setWorkspaceMode(this.workspaceMode === 'plan' ? 'composition' : 'plan');
+          const hasMontage = this.takesManager && this.takesManager.areAllShotsValidated() && this.takesManager.hasMontageVideo();
+          let nextMode = 'plan';
+          if (this.workspaceMode === 'plan') {
+            nextMode = 'composition';
+          } else if (this.workspaceMode === 'composition') {
+            nextMode = hasMontage ? 'montage' : 'plan';
+          } else {
+            nextMode = 'plan';
+          }
+          this.setWorkspaceMode(nextMode);
           return;
         }
 
@@ -3047,12 +3154,34 @@ class DualPlayerEngine {
           }
           try {
             let s;
-            if (params.is_end_image || params.end_image_path !== undefined) {
-              s = this.setShotEndImage(Number(params.shot_id), params.end_image_path !== undefined ? params.end_image_path : params.image_path);
-              result.data = { shot_id: s.id, end_image_path: s.end_image_path };
+            const isEnd = Boolean(params.is_end_image || params.end_image_path !== undefined);
+            const targetPath = params.end_image_path !== undefined ? params.end_image_path : params.image_path;
+            if (isEnd) {
+              s = this.setShotEndImage(Number(params.shot_id), targetPath);
+              if (params.prompt_end !== undefined || params.prompt !== undefined) {
+                s.prompt_end = params.prompt_end !== undefined ? params.prompt_end : params.prompt;
+              }
+              result.data = { shot_id: s.id, end_image_path: s.end_image_path, prompt_end: s.prompt_end };
             } else {
-              s = this.setShotImage(Number(params.shot_id), params.image_path);
-              result.data = { shot_id: s.id, image_path: s.image_path };
+              s = this.setShotImage(Number(params.shot_id), targetPath);
+              if (params.prompt_start !== undefined || params.prompt !== undefined) {
+                s.prompt_start = params.prompt_start !== undefined ? params.prompt_start : params.prompt;
+              }
+              result.data = { shot_id: s.id, image_path: s.image_path, prompt_start: s.prompt_start };
+            }
+            if (params.prompt_start !== undefined) s.prompt_start = params.prompt_start;
+            if (params.prompt_end !== undefined) s.prompt_end = params.prompt_end;
+
+            // Immediately update inspector and broadcast
+            const activeShot = this.getShotAtTime(this.currentTime);
+            if ((activeShot && activeShot.id === s.id) || (this.currentShot && this.currentShot.id === s.id)) {
+              if (typeof this.updateActiveShot === 'function') {
+                this.updateActiveShot(s);
+              }
+            }
+            this.setDirty(true);
+            if (typeof this.broadcastState === 'function') {
+              this.broadcastState();
             }
           } catch (err) {
             result = { status: 'error', error: err.message, requestId };
@@ -3088,16 +3217,90 @@ class DualPlayerEngine {
         }
         break;
 
+      case 'director_update_subtake':
       case 'director_update_shot':
         if (params && params.shot_id !== undefined) {
           const sid = Number(params.shot_id);
           const s = this.shots.find(sh => sh.id === sid);
           if (s) {
+            const subId = params.subtake_id !== undefined ? String(params.subtake_id) : (params.patch && params.patch.subtake_id !== undefined ? String(params.patch.subtake_id) : null);
+
+            // Subtake-specific atomic update
+            if (subId && Array.isArray(s.subtakes) && s.subtakes.length > 0) {
+              const targetSub = s.subtakes.find(sub => String(sub.id).toLowerCase() === subId.toLowerCase());
+              if (!targetSub) {
+                result = { status: 'error', error: `Subtake ${subId} not found in Shot ${sid}`, requestId };
+                break;
+              }
+              this.pushHistory(`Actualizar subtoma #${sid}${subId}`);
+              const patch = params.patch || params.updates || { ...params };
+              delete patch.shot_id;
+              delete patch.subtake_id;
+              delete patch.action;
+              delete patch.requestId;
+
+              if (patch.video_path) {
+                targetSub.video_path = patch.video_path;
+                if (!Array.isArray(targetSub.video_clips)) {
+                  targetSub.video_clips = [];
+                }
+                if (!targetSub.video_clips.includes(patch.video_path)) {
+                  targetSub.video_clips.push(patch.video_path);
+                }
+                delete patch.video_path;
+              }
+
+              for (const [key, val] of Object.entries(patch)) {
+                if (val !== undefined) {
+                  targetSub[key] = val;
+                }
+              }
+
+              if (typeof window !== 'undefined' && window.timelineEngine && Array.isArray(window.timelineEngine.shots)) {
+                const engShot = window.timelineEngine.shots.find(sh => sh.id === sid);
+                if (engShot && Array.isArray(engShot.subtakes)) {
+                  const engSub = engShot.subtakes.find(sub => String(sub.id).toLowerCase() === subId.toLowerCase());
+                  if (engSub) {
+                    Object.assign(engSub, targetSub);
+                  }
+                }
+              }
+
+              if (typeof this.buildTimelineTrackShots === 'function') {
+                this.buildTimelineTrackShots();
+              }
+              if (this.takesManager && typeof this.takesManager.syncCompositionView === 'function') {
+                this.takesManager.syncCompositionView(this.currentTime);
+              }
+              this.setDirty(true);
+              if (typeof this.broadcastState === 'function') {
+                this.broadcastState();
+              }
+              result.data = { shot_id: sid, subtake: targetSub };
+              break;
+            }
+
+            // Normal shot update
             this.pushHistory(`Actualizar plano ${sid}`);
             const patch = params.patch || params.updates || { ...params };
             delete patch.shot_id;
+            delete patch.subtake_id;
             delete patch.action;
             delete patch.requestId;
+
+            // Defensive filtering: never allow subtake files inside shot.video_clips
+            if (Array.isArray(patch.video_clips) && Array.isArray(s.subtakes) && s.subtakes.length > 0) {
+              patch.video_clips = patch.video_clips.filter(p => {
+                return !s.subtakes.some(sub => {
+                  if (sub.video_path === p) return true;
+                  if (Array.isArray(sub.video_clips) && sub.video_clips.includes(p)) return true;
+                  const subIdStr = String(sub.id).toLowerCase();
+                  const base = String(p).toLowerCase();
+                  return base.includes(`_${subIdStr}_`) || base.includes(`_${sid}${subIdStr}_`) || base.includes(`shot_${String(sid).padStart(2, '0')}${subIdStr}`);
+                });
+              });
+            }
+
             if (patch.in_point !== undefined || patch.start_time !== undefined) {
               const inVal = patch.in_point !== undefined ? patch.in_point : patch.start_time;
               this.applyShotInPoint(sid, inVal, false);
@@ -3110,7 +3313,21 @@ class DualPlayerEngine {
               delete patch.out_point;
               delete patch.end_time;
             }
-            Object.assign(s, patch);
+            for (const [key, val] of Object.entries(patch)) {
+              if (val !== undefined) {
+                s[key] = val;
+              }
+            }
+            if (typeof window !== 'undefined' && window.timelineEngine && Array.isArray(window.timelineEngine.shots)) {
+              const engShot = window.timelineEngine.shots.find(sh => sh.id === sid);
+              if (engShot) {
+                for (const [key, val] of Object.entries(patch)) {
+                  if (val !== undefined) {
+                    engShot[key] = val;
+                  }
+                }
+              }
+            }
             if (patch.image_path !== undefined) {
               try { this.setShotImage(sid, patch.image_path); } catch (_) {}
             }
@@ -3124,9 +3341,14 @@ class DualPlayerEngine {
               if (typeof this.renderReferenceImages === 'function') {
                 this.renderReferenceImages(s);
               }
-              if (typeof this.updateShotInspector === 'function') {
+              if (typeof this.updateActiveShot === 'function') {
+                this.updateActiveShot(s);
+              } else if (typeof this.updateShotInspector === 'function') {
                 this.updateShotInspector(s);
               }
+            }
+            if (this.takesManager && typeof this.takesManager.updateMontageButtonState === 'function') {
+              this.takesManager.updateMontageButtonState();
             }
             this.setDirty(true);
             if (typeof this.broadcastState === 'function') {
@@ -3489,6 +3711,47 @@ class DualPlayerEngine {
         }
         break;
 
+      case 'director_delete_shot':
+        {
+          const shotIdToDel = params ? (params.shot_id ?? params.shotId ?? params.id) : null;
+          if (shotIdToDel !== null && shotIdToDel !== undefined) {
+            const sidNum = Number(shotIdToDel);
+            if (this.shots.length <= 1) {
+              result = { status: 'error', error: 'No se puede eliminar el único plano del proyecto', requestId };
+            } else {
+              const sIdx = this.shots.findIndex(s => s.id === sidNum);
+              if (sIdx === -1) {
+                result = { status: 'error', error: `Plano #${sidNum} no encontrado`, requestId };
+              } else {
+                this.pushHistory(`Eliminar Plano #${sidNum}`);
+                if (window.timelineEngine && typeof window.timelineEngine.rippleDelete === 'function') {
+                  window.timelineEngine.rippleDelete(sidNum);
+                  this.shots = JSON.parse(JSON.stringify(window.timelineEngine.shots));
+                } else {
+                  const removed = this.shots.splice(sIdx, 1)[0];
+                  for (let i = sIdx; i < this.shots.length; i++) {
+                    this.shots[i].start_time = Number((this.shots[i].start_time - removed.duration).toFixed(6));
+                    this.shots[i].end_time = Number((this.shots[i].end_time - removed.duration).toFixed(6));
+                  }
+                  for (let i = 0; i < this.shots.length; i++) {
+                    this.shots[i].id = i + 1;
+                  }
+                }
+                this.setDirty(true);
+                this.buildTimelineTrackShots();
+                const newActive = this.getShotAtTime(this.currentTime) || this.shots[0];
+                this.currentShot = newActive;
+                this.updateInspectorForShot(newActive);
+                this.broadcastState();
+                result.data = { status: 'ok', deleted_id: sidNum, shots_count: this.shots.length };
+              }
+            }
+          } else {
+            result = { status: 'error', error: 'Missing shot_id parameter', requestId };
+          }
+        }
+        break;
+
       case 'director_undo':
         {
           const undone = this.undo();
@@ -3773,7 +4036,7 @@ class DualPlayerEngine {
 
     // 1. Update timeline block thumbnail
     if (typeof window !== 'undefined' && window.timelineEngine && typeof window.timelineEngine.setShotImage === 'function') {
-      window.timelineEngine.setShotImage(Number(shotId), imagePath);
+      window.timelineEngine.setShotImage(Number(shotId), imagePath, { prompt_start: s.prompt_start, prompt_end: s.prompt_end });
     } else if (typeof this.buildTimelineTrackShots === 'function') {
       this.buildTimelineTrackShots();
     }
@@ -3785,7 +4048,7 @@ class DualPlayerEngine {
 
     // 3. Update inspector if currently active
     const activeShot = this.getShotAtTime(this.currentTime);
-    if (activeShot && activeShot.id === s.id) {
+    if ((activeShot && activeShot.id === s.id) || (this.currentShot && this.currentShot.id === s.id)) {
       this.updateActiveShot(s);
     }
 
@@ -3824,7 +4087,14 @@ class DualPlayerEngine {
       this.imagesCache.set(endImagePath, img);
     }
 
-    // Update inspector if currently active
+    // 1. Update timeline block end thumbnail
+    if (typeof window !== 'undefined' && window.timelineEngine && typeof window.timelineEngine.setShotEndImage === 'function') {
+      window.timelineEngine.setShotEndImage(Number(shotId), endImagePath, { prompt_start: s.prompt_start, prompt_end: s.prompt_end });
+    } else if (typeof this.buildTimelineTrackShots === 'function') {
+      this.buildTimelineTrackShots();
+    }
+
+    // 2. Update inspector if currently active
     const activeShot = this.getShotAtTime(this.currentTime);
     if (activeShot && activeShot.id === s.id) {
       this.updateActiveShot(s);
@@ -3931,7 +4201,9 @@ class DualPlayerEngine {
 
     if (typeof window !== 'undefined' && window.timelineEngine) {
       window.timelineEngine.shots = shotList;
-      if (typeof window.timelineEngine.renderTrackShots === 'function') {
+      if (window.timelineEngine.timelineMode === 'takes' && typeof window.timelineEngine.renderTrackTakes === 'function') {
+        window.timelineEngine.renderTrackTakes();
+      } else if (typeof window.timelineEngine.renderTrackShots === 'function') {
         window.timelineEngine.renderTrackShots();
       }
       if (typeof window.timelineEngine.notifyProjectChange === 'function') {
@@ -3996,7 +4268,9 @@ class DualPlayerEngine {
 
     if (typeof window !== 'undefined' && window.timelineEngine) {
       window.timelineEngine.shots = shotList;
-      if (typeof window.timelineEngine.renderTrackShots === 'function') {
+      if (window.timelineEngine.timelineMode === 'takes' && typeof window.timelineEngine.renderTrackTakes === 'function') {
+        window.timelineEngine.renderTrackTakes();
+      } else if (typeof window.timelineEngine.renderTrackShots === 'function') {
         window.timelineEngine.renderTrackShots();
       }
       if (typeof window.timelineEngine.notifyProjectChange === 'function') {

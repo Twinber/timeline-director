@@ -60,9 +60,32 @@
       // DOM Elements
       this.btnModePlan = null;
       this.btnModeComp = null;
+      this.btnModeMontage = null;
+      this.montageBtnIcon = null;
+      this.montageBtnLabel = null;
       this.mainWorkspace = null;
+      this.viewerStage = null;
       this.compViewerStage = null;
       this.compVideoPlayer = null;
+      this.montageViewerStage = null;
+      this.montageVideoPlayer = null;
+      this.montageStageShotId = null;
+      this.montageStageShotTitle = null;
+      this.montageVersionBadge = null;
+      this.btnRegenerateMontage = null;
+      this.btnRevealMontage = null;
+      this.montageLoadingOverlay = null;
+      this.montageLoadingSpinner = null;
+      this.montageLoadingTitle = null;
+      this.montageLoadingStatus = null;
+      this.montageLoadingBarFill = null;
+      this.montageLoadingPercent = null;
+      this.montageLoadingDetail = null;
+      this.montageLoadingError = null;
+      this.montageLoadingErrorText = null;
+      this.btnCloseMontageError = null;
+      this.montageVideoExists = true;
+      this.isGeneratingMontage = false;
       this.compNoRenderBox = null;
       this.compStageShotId = null;
       this.compStageShotTitle = null;
@@ -91,13 +114,35 @@
 
       this.btnModePlan = document.getElementById('btn-switch-mode-plan');
       this.btnModeComp = document.getElementById('btn-switch-mode-comp');
+      this.btnModeMontage = document.getElementById('btn-switch-mode-montage');
+      this.montageBtnIcon = document.getElementById('montage-btn-icon');
+      this.montageBtnLabel = document.getElementById('montage-btn-label');
       this.mainWorkspace = document.getElementById('main-workspace');
+      this.viewerStage = document.getElementById('viewer-stage');
 
       this.compViewerStage = document.getElementById('comp-viewer-stage');
       this.compVideoPlayer = document.getElementById('comp-video-player');
       if (this.compVideoPlayer) {
         this.compVideoPlayer.muted = true;
       }
+
+      this.montageViewerStage = document.getElementById('montage-viewer-stage');
+      this.montageVideoPlayer = document.getElementById('montage-video-player');
+      this.montageStageShotId = document.getElementById('montage-stage-shot-id');
+      this.montageStageShotTitle = document.getElementById('montage-stage-shot-title');
+      this.montageVersionBadge = document.getElementById('montage-version-badge');
+      this.btnRegenerateMontage = document.getElementById('btn-regenerate-montage');
+      this.btnRevealMontage = document.getElementById('btn-reveal-montage');
+      this.montageLoadingOverlay = document.getElementById('montage-loading-overlay');
+      this.montageLoadingSpinner = document.getElementById('montage-loading-spinner');
+      this.montageLoadingTitle = document.getElementById('montage-loading-title');
+      this.montageLoadingStatus = document.getElementById('montage-loading-status');
+      this.montageLoadingBarFill = document.getElementById('montage-loading-bar-fill');
+      this.montageLoadingPercent = document.getElementById('montage-loading-percent');
+      this.montageLoadingDetail = document.getElementById('montage-loading-detail');
+      this.montageLoadingError = document.getElementById('montage-loading-error');
+      this.montageLoadingErrorText = document.getElementById('montage-loading-error-text');
+      this.btnCloseMontageError = document.getElementById('btn-close-montage-error');
       this.compNoRenderBox = document.getElementById('comp-no-render-box');
       this.compStageShotId = document.getElementById('comp-stage-shot-id');
       this.compStageShotTitle = document.getElementById('comp-stage-shot-title');
@@ -132,6 +177,37 @@
           this.setWorkspaceMode('composition');
         });
       }
+      if (this.btnModeMontage) {
+        this.btnModeMontage.addEventListener('click', () => {
+          if (this.hasMontageVideo()) {
+            this.setWorkspaceMode('montage');
+          } else {
+            this.generateMontage(false);
+          }
+        });
+      }
+      if (this.btnRegenerateMontage) {
+        this.btnRegenerateMontage.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.generateMontage(true);
+        });
+      }
+      if (this.btnRevealMontage) {
+        this.btnRevealMontage.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const p = this.player && this.player.media && this.player.media.montage_video;
+          if (p && typeof window !== 'undefined' && window.electronAPI && typeof window.electronAPI.showItemInFolder === 'function') {
+            window.electronAPI.showItemInFolder(p);
+          }
+        });
+      }
+      if (this.btnCloseMontageError) {
+        this.btnCloseMontageError.addEventListener('click', () => {
+          if (this.montageLoadingOverlay) {
+            this.montageLoadingOverlay.style.display = 'none';
+          }
+        });
+      }
 
       // Validate / Lock Shot Button
       if (this.btnCompValidateShot) {
@@ -156,18 +232,8 @@
           shot.video_path = chosenPath;
           this.player.setDirty(true);
 
-          if (this.compVideoPlayer) {
-            this.compVideoPlayer.setAttribute('data-loaded-path', chosenPath);
-            this.compVideoPlayer.src = toMediaUrl(chosenPath);
-            const localTime = Math.max(0, this.player.currentTime - shot.start_time);
-            this.compVideoPlayer.currentTime = localTime;
-            if (this.player.state === 'FORWARD') {
-              this.compVideoPlayer.play().catch(() => {});
-            } else {
-              this.compVideoPlayer.pause();
-            }
-          }
-
+          this.syncCompositionView(this.player.currentTime);
+          this.updateTakeSelector(shot);
           this.syncTakePromptPopover(shot);
 
           if (typeof this.player.saveProject === 'function') {
@@ -301,27 +367,249 @@
     }
 
     /**
-     * Switch between Plan Mode and Composition / Rodaje Mode
-     * @param {'plan'|'composition'} mode
+     * Check whether every shot in the project is validated/approved.
+     * @returns {boolean}
+     */
+    areAllShotsValidated() {
+      const shots = (this.player && Array.isArray(this.player.shots)) ? this.player.shots : [];
+      return shots.length > 0 && shots.every((s) => s && (s.director_status === 'approved' || s.is_locked === true));
+    }
+
+    /**
+     * Check whether a final assembled montage video exists for the project.
+     * @returns {boolean}
+     */
+    hasMontageVideo() {
+      const p = this.player && this.player.media && this.player.media.montage_video;
+      return Boolean(p && typeof p === 'string' && p.trim().length > 0 && this.montageVideoExists !== false);
+    }
+
+    /**
+     * Verify montage video presence on disk and refresh button state.
+     */
+    async refreshMontageAvailability() {
+      const p = this.player && this.player.media && this.player.media.montage_video;
+      if (!p || typeof p !== 'string' || !p.trim()) {
+        this.montageVideoExists = false;
+      } else if (typeof window !== 'undefined' && window.electronAPI && typeof window.electronAPI.checkFileExists === 'function') {
+        try {
+          this.montageVideoExists = await window.electronAPI.checkFileExists(p);
+        } catch (_) {
+          this.montageVideoExists = true;
+        }
+      } else {
+        this.montageVideoExists = true;
+      }
+      this.updateMontageButtonState();
+    }
+
+    /**
+     * Update visibility, icon, text and active state of the 3rd header button:
+     * hidden -> "GENERAR MONTAJE" -> "MONTAJE".
+     */
+    updateMontageButtonState() {
+      const allApproved = this.areAllShotsValidated();
+      const hasMontage = allApproved && this.hasMontageVideo();
+
+      if (!allApproved && this.player && this.player.workspaceMode === 'montage') {
+        this.setWorkspaceMode('composition');
+      }
+
+      if (!this.btnModeMontage) return;
+
+      if (!allApproved) {
+        this.btnModeMontage.style.display = 'none';
+        this.btnModeMontage.classList.remove('active', 'btn-montage-generate');
+        return;
+      }
+
+      this.btnModeMontage.style.display = 'inline-flex';
+      if (!hasMontage) {
+        this.btnModeMontage.classList.add('btn-montage-generate');
+        this.btnModeMontage.classList.remove('active');
+        this.btnModeMontage.title = 'Todos los planos validados — Generar montaje final determinista';
+        if (this.montageBtnIcon) this.montageBtnIcon.textContent = '✨';
+        if (this.montageBtnLabel) this.montageBtnLabel.textContent = 'GENERAR MONTAJE';
+      } else {
+        this.btnModeMontage.classList.remove('btn-montage-generate');
+        this.btnModeMontage.classList.toggle('active', Boolean(this.player && this.player.workspaceMode === 'montage'));
+        this.btnModeMontage.title = 'Montaje: Visor del vídeo final ensamblado + Canal de Efectos';
+        if (this.montageBtnIcon) this.montageBtnIcon.textContent = '🎞️';
+        if (this.montageBtnLabel) this.montageBtnLabel.textContent = 'MONTAJE';
+      }
+    }
+
+    /**
+     * Execute deterministic montage generation with progress overlay.
+     * @param {boolean} isRegenerate
+     */
+    async generateMontage(isRegenerate = false) {
+      if (this.isGeneratingMontage) return { success: false, error: 'Generación ya en curso' };
+      if (!this.areAllShotsValidated()) {
+        return { success: false, error: 'Faltan planos por validar antes de generar el montaje.' };
+      }
+
+      if (typeof window === 'undefined' || !window.electronAPI || typeof window.electronAPI.generateMontage !== 'function') {
+        return { success: false, error: 'Motor de montaje no disponible fuera de Electron.' };
+      }
+
+      this.isGeneratingMontage = true;
+      if (typeof this.player.pause === 'function') {
+        this.player.pause();
+      }
+
+      // Reset & show loading overlay
+      if (this.montageLoadingOverlay) this.montageLoadingOverlay.style.display = 'flex';
+      if (this.montageLoadingSpinner) this.montageLoadingSpinner.style.display = 'block';
+      if (this.montageLoadingTitle) this.montageLoadingTitle.textContent = isRegenerate ? 'Regenerando montaje final...' : 'Generando montaje final...';
+      if (this.montageLoadingStatus) this.montageLoadingStatus.textContent = 'Analizando planos y resoluciones...';
+      if (this.montageLoadingBarFill) this.montageLoadingBarFill.style.width = '2%';
+      if (this.montageLoadingPercent) this.montageLoadingPercent.textContent = '2%';
+      if (this.montageLoadingDetail) this.montageLoadingDetail.textContent = 'Ensamblaje determinista FFmpeg';
+      if (this.montageLoadingError) this.montageLoadingError.style.display = 'none';
+
+      let unsub = null;
+      if (typeof window.electronAPI.onMontageProgress === 'function') {
+        unsub = window.electronAPI.onMontageProgress((p) => {
+          if (!p) return;
+          const pct = Math.max(0, Math.min(100, Number(p.percent) || 0));
+          if (this.montageLoadingBarFill) this.montageLoadingBarFill.style.width = `${pct}%`;
+          if (this.montageLoadingPercent) this.montageLoadingPercent.textContent = `${pct}%`;
+          if (p.message && this.montageLoadingStatus) this.montageLoadingStatus.textContent = p.message;
+          if (p.current && p.total && this.montageLoadingDetail) {
+            this.montageLoadingDetail.textContent = `Segmento ${p.current} / ${p.total}`;
+          }
+        });
+      }
+
+      try {
+        const serialized = typeof this.player.serializeProject === 'function'
+          ? this.player.serializeProject()
+          : { shots: this.player.shots, media: this.player.media, fps: this.player.fps };
+
+        const res = await window.electronAPI.generateMontage({
+          projectData: serialized,
+          projectPath: this.player.projectPath
+        });
+
+        if (res && res.success && res.filePath) {
+          this.player.media = this.player.media || {};
+          this.player.media.montage_video = res.filePath;
+          this.player.media.montage_generated_at = new Date().toISOString();
+          this.player.media.montage_version = res.versionNum || 1;
+          this.montageVideoExists = true;
+
+          if (this.montageVideoPlayer) {
+            this.montageVideoPlayer.removeAttribute('data-loaded-path');
+          }
+
+          if (typeof this.player.setDirty === 'function') this.player.setDirty(true);
+          if (typeof this.player.saveProject === 'function') {
+            await this.player.saveProject();
+          }
+
+          if (this.montageLoadingOverlay) this.montageLoadingOverlay.style.display = 'none';
+          this.updateMontageButtonState();
+          this.setWorkspaceMode('montage');
+          if (!isRegenerate && typeof this.player.seek === 'function') {
+            this.player.seek(0);
+          }
+          return res;
+        }
+
+        const errMsg = (res && res.error) ? res.error : 'Error desconocido generando el montaje final.';
+        if (this.montageLoadingSpinner) this.montageLoadingSpinner.style.display = 'none';
+        if (this.montageLoadingStatus) this.montageLoadingStatus.textContent = 'No se pudo completar el montaje';
+        if (this.montageLoadingError) this.montageLoadingError.style.display = 'flex';
+        if (this.montageLoadingErrorText) this.montageLoadingErrorText.textContent = errMsg;
+        return { success: false, error: errMsg };
+      } catch (err) {
+        if (this.montageLoadingSpinner) this.montageLoadingSpinner.style.display = 'none';
+        if (this.montageLoadingStatus) this.montageLoadingStatus.textContent = 'No se pudo completar el montaje';
+        if (this.montageLoadingError) this.montageLoadingError.style.display = 'flex';
+        if (this.montageLoadingErrorText) this.montageLoadingErrorText.textContent = err.message;
+        return { success: false, error: err.message };
+      } finally {
+        if (typeof unsub === 'function') unsub();
+        this.isGeneratingMontage = false;
+      }
+    }
+
+    /**
+     * Synchronize the assembled montage video player and HUD with current playhead.
+     * @param {number} time
+     */
+    syncMontageView(time) {
+      if (!this.player || this.player.workspaceMode !== 'montage') return;
+      const t = typeof time === 'number' ? time : this.player.currentTime;
+      const shot = typeof this.player.getShotAtTime === 'function' ? this.player.getShotAtTime(t) : null;
+
+      if (this.montageStageShotId && shot) {
+        this.montageStageShotId.textContent = `#${String(shot.id).padStart(2, '0')}`;
+      }
+      if (this.montageStageShotTitle && shot) {
+        this.montageStageShotTitle.textContent = extractCleanTitle(shot.title || shot.name, shot.id);
+      }
+      if (this.montageVersionBadge) {
+        const ver = (this.player.media && this.player.media.montage_version) || 1;
+        this.montageVersionBadge.textContent = `v${String(ver).padStart(2, '0')}`;
+      }
+
+      const montagePath = this.player.media && this.player.media.montage_video;
+      if (this.montageVideoPlayer && montagePath) {
+        if (this.montageVideoPlayer.getAttribute('data-loaded-path') !== montagePath) {
+          this.montageVideoPlayer.setAttribute('data-loaded-path', montagePath);
+          this.montageVideoPlayer.src = `${toMediaUrl(montagePath)}?v=${Date.now()}`;
+        }
+        this.montageVideoPlayer.muted = false;
+        if (Math.abs(this.montageVideoPlayer.currentTime - t) > 0.2) {
+          try {
+            this.montageVideoPlayer.currentTime = t;
+          } catch (_) {}
+        }
+      }
+    }
+
+    /**
+     * Switch between Plan, Composition (Rodaje) and Montage Modes
+     * @param {'plan'|'composition'|'montage'} mode
      */
     setWorkspaceMode(mode) {
-      this.player.workspaceMode = mode === 'composition' ? 'composition' : 'plan';
-      const isRodaje = this.player.workspaceMode === 'composition';
+      let targetMode = 'plan';
+      if (mode === 'composition') targetMode = 'composition';
+      else if (mode === 'montage') targetMode = 'montage';
+
+      if (targetMode === 'montage' && (!this.areAllShotsValidated() || !this.hasMontageVideo())) {
+        targetMode = 'composition';
+      }
+
+      const prevMode = this.player.workspaceMode;
+      this.player.workspaceMode = targetMode;
+      const isPlan = targetMode === 'plan';
+      const isRodaje = targetMode === 'composition';
+      const isMontage = targetMode === 'montage';
 
       if (this.btnModePlan) {
-        this.btnModePlan.classList.toggle('active', !isRodaje);
+        this.btnModePlan.classList.toggle('active', isPlan);
       }
       if (this.btnModeComp) {
         this.btnModeComp.classList.toggle('active', isRodaje);
       }
       if (this.mainWorkspace) {
         this.mainWorkspace.classList.toggle('mode-composition-active', isRodaje);
+        this.mainWorkspace.classList.toggle('mode-montage-active', isMontage);
+      }
+      if (this.viewerStage) {
+        this.viewerStage.style.display = isMontage ? 'none' : '';
       }
       if (this.compViewerStage) {
         this.compViewerStage.style.display = isRodaje ? 'flex' : 'none';
       }
+      if (this.montageViewerStage) {
+        this.montageViewerStage.style.display = isMontage ? 'flex' : 'none';
+      }
       if (this.player.sideInspector) {
-        this.player.sideInspector.style.display = isRodaje ? 'none' : 'flex';
+        this.player.sideInspector.style.display = isPlan ? 'flex' : 'none';
       }
 
       const watermark = document.getElementById('viewer-watermark');
@@ -334,14 +622,28 @@
       // Update timeline track header (🎬 Tomas vs 🎞️ Planos)
       const trackIcon = document.getElementById('track-shots-icon');
       const trackName = document.getElementById('track-shots-name');
-      if (trackIcon) trackIcon.textContent = isRodaje ? '🎬' : '🎞️';
-      if (trackName) trackName.textContent = isRodaje ? 'Tomas' : 'Planos';
+      if (trackIcon) trackIcon.textContent = isPlan ? '🎞️' : '🎬';
+      if (trackName) trackName.textContent = isPlan ? 'Planos' : 'Tomas';
 
       if (window.timelineEngine && typeof window.timelineEngine.setTimelineMode === 'function') {
-        window.timelineEngine.setTimelineMode(isRodaje ? 'takes' : 'shots');
+        window.timelineEngine.setTimelineMode(isMontage ? 'montage' : (isRodaje ? 'takes' : 'shots'));
       }
 
-      if (isRodaje) {
+      if (prevMode === 'montage' && !isMontage && this.montageVideoPlayer && !this.montageVideoPlayer.paused) {
+        this.montageVideoPlayer.pause();
+      }
+
+      if (isMontage) {
+        if (this.player.video && !this.player.video.paused) this.player.video.pause();
+        if (this.player.audio && !this.player.audio.paused) this.player.audio.pause();
+        if (this.compVideoPlayer && !this.compVideoPlayer.paused) this.compVideoPlayer.pause();
+        if (this.compPromptPopover) this.compPromptPopover.style.display = 'none';
+        this.syncMontageView(this.player.currentTime);
+        if (this.player.state === 'FORWARD' && this.montageVideoPlayer && this.montageVideoPlayer.paused) {
+          this.montageVideoPlayer.playbackRate = this.player.shuttleSpeed || 1.0;
+          this.montageVideoPlayer.play().catch(() => {});
+        }
+      } else if (isRodaje) {
         if (this.player.keyframeCanvas) {
           this.player.keyframeCanvas.style.display = 'block';
         }
@@ -361,7 +663,11 @@
           if (this.player.keyframeCanvas) this.player.keyframeCanvas.style.display = 'none';
         }
       }
-      this.player.broadcastState();
+
+      this.updateMontageButtonState();
+      if (typeof this.player.broadcastState === 'function') {
+        this.player.broadcastState();
+      }
     }
 
     showPopoverSavedBadge(text = '✓ Guardado') {
@@ -442,7 +748,16 @@
         if (Array.isArray(shot.subtakes) && shot.subtakes.length > 0) {
           const activeSub = shot.subtakes.find((s) => t >= s.start_time && t < s.end_time) || shot.subtakes[0];
           if (activeSub && activeSub.id) {
-            shotIdText = `#${String(shot.id).padStart(2, '0')}${activeSub.id.toUpperCase()}`;
+            let subIdStr = String(activeSub.id).toUpperCase();
+            const sidStr = String(shot.id);
+            const sidPadded = sidStr.padStart(2, '0');
+            if (subIdStr.startsWith(sidPadded)) {
+              subIdStr = subIdStr.slice(sidPadded.length);
+            } else if (subIdStr.startsWith(sidStr)) {
+              subIdStr = subIdStr.slice(sidStr.length);
+            }
+            subIdStr = subIdStr.replace(/^SUBTAKE_?/, '');
+            shotIdText = `#${sidPadded}${subIdStr}`;
           }
         }
         this.compStageShotId.textContent = shotIdText;
@@ -476,21 +791,60 @@
         this.player.shotDirectorNotesInput.value = shot.director_notes || '';
       }
 
-      const hasVideo = shot && shot.video_path;
+      // Resolve video to play (with automatic subtake fallback)
+      let activeVideoPath = null;
+      let localTime = 0;
+
+      let activeSub = null;
+      if (shot && Array.isArray(shot.subtakes) && shot.subtakes.length > 0) {
+        activeSub = shot.subtakes.find((s) => t >= s.start_time && t < s.end_time);
+      }
+
+      const shotRelTime = shot ? Math.max(0, t - shot.start_time) : 0;
+      const subRelTime = activeSub ? Math.max(0, t - activeSub.start_time) : 0;
+
+      // Check if shot has a master video or if its video_path points to an individual subtake
+      const isShotVideoASubtake = shot && shot.video_path && Array.isArray(shot.subtakes) && shot.subtakes.some(s => {
+        if (s.video_path === shot.video_path) return true;
+        const subId = String(s.id).toLowerCase();
+        const base = shot.video_path.toLowerCase();
+        return base.includes(`_${subId}_`) || base.includes(`_${shot.id}${subId}_`) || base.includes(`shot_${String(shot.id).padStart(2, '0')}${subId}`);
+      });
+
+      if (isShotVideoASubtake) {
+        // shot.video_path points to an individual subtake: only play if this active subtake has its own render!
+        if (activeSub && activeSub.video_path) {
+          activeVideoPath = activeSub.video_path;
+          localTime = subRelTime;
+        } else {
+          // Subtake is unrendered or pending: NEVER replay another subtake's video!
+          activeVideoPath = null;
+          localTime = 0;
+        }
+      } else if (shot && shot.video_path) {
+        // shot.video_path is a full master covering the entire shot
+        activeVideoPath = shot.video_path;
+        localTime = shotRelTime;
+      } else if (activeSub && activeSub.video_path) {
+        // Fallback: shot has no master, play active subtake render
+        activeVideoPath = activeSub.video_path;
+        localTime = subRelTime;
+      }
+
+      const hasVideo = !!activeVideoPath;
       if (hasVideo) {
         if (this.compNoRenderBox) {
           this.compNoRenderBox.style.display = 'none';
         }
         if (this.compVideoPlayer) {
           this.compVideoPlayer.style.display = 'block';
-          const expectedSrc = toMediaUrl(shot.video_path);
-          if (this.compVideoPlayer.getAttribute('data-loaded-path') !== shot.video_path) {
-            this.compVideoPlayer.setAttribute('data-loaded-path', shot.video_path);
+          const expectedSrc = toMediaUrl(activeVideoPath);
+          if (this.compVideoPlayer.getAttribute('data-loaded-path') !== activeVideoPath) {
+            this.compVideoPlayer.setAttribute('data-loaded-path', activeVideoPath);
             this.compVideoPlayer.src = expectedSrc;
           }
           this.compVideoPlayer.muted = true;
 
-          const localTime = Math.max(0, t - shot.start_time);
           if (Math.abs(this.compVideoPlayer.currentTime - localTime) > 0.15) {
             this.compVideoPlayer.currentTime = localTime;
           }
@@ -546,6 +900,7 @@
 
         this.updateValidateShotButtons(shot);
         this.updateTakeSelector(shot);
+        this.updateMontageButtonState();
 
         if (window.timelineEngine) {
           const s = window.timelineEngine.shots.find((sh) => sh.id === shot.id);
@@ -554,7 +909,11 @@
             s.is_locked = true;
             s.director_notes = '';
           }
-          window.timelineEngine.renderTrackShots();
+          if (window.timelineEngine.timelineMode === 'takes') {
+            window.timelineEngine.renderTrackTakes();
+          } else {
+            window.timelineEngine.renderTrackShots();
+          }
         }
 
         this.player.setDirty(true);
@@ -569,6 +928,7 @@
 
         this.updateValidateShotButtons(shot);
         this.updateTakeSelector(shot);
+        this.updateMontageButtonState();
 
         if (window.timelineEngine) {
           const s = window.timelineEngine.shots.find((sh) => sh.id === shot.id);
@@ -576,7 +936,11 @@
             s.director_status = 'review';
             s.is_locked = false;
           }
-          window.timelineEngine.renderTrackShots();
+          if (window.timelineEngine.timelineMode === 'takes') {
+            window.timelineEngine.renderTrackTakes();
+          } else {
+            window.timelineEngine.renderTrackShots();
+          }
         }
 
         this.player.setDirty(true);
@@ -611,12 +975,25 @@
       const currentVideoPath = shot ? shot.video_path : null;
 
       const clips = [];
+      const hasSubtakes = shot && Array.isArray(shot.subtakes) && shot.subtakes.length > 0;
+
+      const isSubtakeClip = (p) => {
+        if (!hasSubtakes || !p) return false;
+        return shot.subtakes.some(sub => {
+          if (sub.video_path === p) return true;
+          if (Array.isArray(sub.video_clips) && sub.video_clips.includes(p)) return true;
+          const subId = String(sub.id).toLowerCase();
+          const base = String(p).toLowerCase();
+          return base.includes(`_${subId}_`) || base.includes(`_${shot.id}${subId}_`) || base.includes(`shot_${String(shot.id).padStart(2, '0')}${subId}`);
+        });
+      };
+
       if (shot && Array.isArray(shot.video_clips)) {
         shot.video_clips.forEach((p) => {
-          if (p && !clips.includes(p)) clips.push(p);
+          if (p && !isSubtakeClip(p) && !clips.includes(p)) clips.push(p);
         });
       }
-      if (shot && shot.video_path && !clips.includes(shot.video_path)) {
+      if (shot && shot.video_path && !isSubtakeClip(shot.video_path) && !clips.includes(shot.video_path)) {
         clips.push(shot.video_path);
       }
 
@@ -639,7 +1016,7 @@
         if (clips.length === 0) {
           const opt = document.createElement('option');
           opt.value = '';
-          opt.textContent = 'Sin renders';
+          opt.textContent = hasSubtakes ? 'Subtomas en producción (Sin master)' : 'Sin renders';
           this.selectCompShotTake.appendChild(opt);
           this.selectCompShotTake.disabled = true;
           return;
@@ -653,12 +1030,14 @@
           opt.value = clipPath;
           const takeNum = idx + 1;
           let label = `Try ${takeNum}/${totalTakes}`;
-          if (clipPath.includes('v1_initial_takes') || (idx === 0 && totalTakes > 1)) {
-            label += ' (V1 Inicial)';
-          } else if (idx === totalTakes - 1 && totalTakes > 1) {
-            label += ` (V${takeNum} Actual)`;
+          if (idx === totalTakes - 1 && totalTakes > 1) {
+            label += ` (V${takeNum} Actual · Master Completo)`;
+          } else if (clipPath.includes('v1_initial_takes') || (idx === 0 && totalTakes > 1)) {
+            label += ` (V1 Inicial)`;
           } else if (totalTakes > 1) {
             label += ` (V${takeNum})`;
+          } else {
+            label += ` (Master Completo)`;
           }
           opt.textContent = label;
           if (clipPath === shot.video_path) {

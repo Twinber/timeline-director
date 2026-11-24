@@ -12,7 +12,7 @@ Dual-Mode Transport:
   2. Offline Disk Fallback: If Electron is closed or unreachable, seamlessly reads
      and atomically updates project state on disk (timeline_project.json).
 
-Exposes 17 Timeline Director tools:
+Exposes 18 Timeline Director tools:
   1. director_get_state
   2. director_seek
   3. director_add_shot
@@ -30,6 +30,7 @@ Exposes 17 Timeline Director tools:
   15. director_add_character
   16. director_update_character
   17. director_delete_character
+  18. director_delete_shot
 """
 
 import sys
@@ -500,8 +501,11 @@ class ProjectStateManager:
         self._atomic_save()
         return {"status": "ok", "newShot": new_shot}
 
-    def update_shot(self, shot_id, patch=None, updates=None):
+    def update_shot(self, shot_id, patch=None, updates=None, subtake_id=None, **kwargs):
         data = patch or updates or {}
+        if not data and kwargs:
+            data = kwargs
+        sub_id = subtake_id or data.get("subtake_id")
         try:
             target_id = int(shot_id)
         except (ValueError, TypeError):
@@ -517,16 +521,41 @@ class ProjectStateManager:
         if not target_shot:
             raise KeyError(f"Shot ID {shot_id} not found in project")
 
+        if sub_id and "subtakes" in target_shot:
+            target_sub = None
+            for sub in target_shot["subtakes"]:
+                if str(sub.get("id")).lower() == str(sub_id).lower():
+                    target_sub = sub
+                    break
+            if target_sub:
+                for k, v in data.items():
+                    if k not in ["shot_id", "subtake_id", "action"]:
+                        target_sub[k] = v
+                if "video_path" in data and data["video_path"]:
+                    v_clips = target_sub.setdefault("video_clips", [])
+                    if data["video_path"] not in v_clips:
+                        v_clips.append(data["video_path"])
+                self._atomic_save()
+                return {"status": "ok", "shot_id": target_id, "subtake": target_sub}
+
         for k, v in data.items():
-            target_shot[k] = v
+            if k not in ["shot_id", "subtake_id", "action"]:
+                target_shot[k] = v
 
         if "start_time" in target_shot and "end_time" in target_shot:
             target_shot["duration"] = round(target_shot["end_time"] - target_shot["start_time"], 6)
 
+        # Defensive: Segregate subtake files out of shot.video_clips
+        if "video_clips" in target_shot and isinstance(target_shot["video_clips"], list) and "subtakes" in target_shot:
+            target_shot["video_clips"] = [
+                c for c in target_shot["video_clips"]
+                if not re.search(r'shot_\d+[a-z]_|subtake', os.path.basename(str(c)), re.IGNORECASE)
+            ]
+
         self._atomic_save()
         return {"status": "ok", "shot": target_shot}
 
-    def set_shot_image(self, shot_id, image_path, is_end_image=False, end_image_path=None):
+    def set_shot_image(self, shot_id, image_path=None, is_end_image=False, end_image_path=None, prompt=None, prompt_start=None, prompt_end=None):
         target_path = end_image_path if end_image_path is not None else image_path
         if target_path is not None and str(target_path).strip() != "":
             ext = str(target_path).split(".")[-1].lower()
@@ -535,8 +564,24 @@ class ProjectStateManager:
         else:
             target_path = None
 
-        field = "end_image_path" if (is_end_image or end_image_path is not None) else "image_path"
-        return self.update_shot(shot_id, {field: target_path})
+        patch = {}
+        if is_end_image or end_image_path is not None:
+            patch["end_image_path"] = target_path
+            p = prompt_end if prompt_end is not None else prompt
+            if p is not None:
+                patch["prompt_end"] = str(p)
+        else:
+            patch["image_path"] = target_path
+            p = prompt_start if prompt_start is not None else prompt
+            if p is not None:
+                patch["prompt_start"] = str(p)
+
+        if prompt_start is not None and "prompt_start" not in patch:
+            patch["prompt_start"] = str(prompt_start)
+        if prompt_end is not None and "prompt_end" not in patch:
+            patch["prompt_end"] = str(prompt_end)
+
+        return self.update_shot(shot_id, patch)
 
     def load_score(self, score_path):
         if not score_path or not str(score_path).strip():
@@ -826,6 +871,31 @@ class ProjectStateManager:
             self._remove_from_cast_library(name)
         return {"status": "ok", "deleted": name, "cast": self.state["cast"]}
 
+    def delete_shot(self, shot_id: int):
+        shots = self.state.get("shots", [])
+        if len(shots) <= 1:
+            raise ValueError("No se puede eliminar el único plano del proyecto")
+        idx = -1
+        for i, s in enumerate(shots):
+            if s.get("id") == shot_id:
+                idx = i
+                break
+        if idx == -1:
+            raise KeyError(f"Plano #{shot_id} no encontrado")
+        removed = shots.pop(idx)
+        dur = removed.get("duration")
+        if dur is None:
+            dur = max(0.0, float(removed.get("end_time", 0.0)) - float(removed.get("start_time", 0.0)))
+        delta = float(dur)
+        for i in range(idx, len(shots)):
+            shots[i]["start_time"] = round(float(shots[i]["start_time"]) - delta, 6)
+            shots[i]["end_time"] = round(float(shots[i]["end_time"]) - delta, 6)
+        for i in range(len(shots)):
+            shots[i]["id"] = i + 1
+        self.state["shots"] = shots
+        self._atomic_save()
+        return {"status": "ok", "deleted_id": shot_id, "shots_count": len(shots)}
+
 # ============================================================================
 # 5. MCP 17 Tools Schemas
 # ============================================================================
@@ -873,12 +943,16 @@ MCP_TOOLS = [
     },
     {
         "name": "director_update_shot",
-        "description": "Update properties or patch fields of an existing shot.",
+        "description": "Update properties or patch fields of an existing shot, or an individual subtake if subtake_id is provided.",
         "inputSchema": {
             "type": "object",
             "required": ["shot_id"],
             "properties": {
                 "shot_id": {"type": "integer", "description": "ID of the shot to modify"},
+                "subtake_id": {"type": "string", "description": "Optional subtake ID (e.g. '5a', '5b', '5c') to update an individual subtake"},
+                "video_path": {"type": "string", "description": "Video render path for the shot or subtake"},
+                "director_status": {"type": "string", "description": "Status (review, approved, pending)"},
+                "take_prompts": {"type": "object", "description": "Dictionary of prompts per clip"},
                 "patch": {"type": "object", "description": "Dictionary of fields to merge"},
                 "updates": {"type": "object", "description": "Alias for patch dictionary"}
             }
@@ -886,13 +960,18 @@ MCP_TOOLS = [
     },
     {
         "name": "director_set_shot_image",
-        "description": "Set or update the keyframe image path for a specific shot.",
+        "description": "Set or update the keyframe image path (T0 start or FLF2V end) and visual prompt for a specific shot.",
         "inputSchema": {
             "type": "object",
-            "required": ["shot_id", "image_path"],
+            "required": ["shot_id"],
             "properties": {
                 "shot_id": {"type": "integer", "description": "Shot ID"},
-                "image_path": {"type": "string", "description": "Absolute or relative path to image (.png, .jpg, .webp)"}
+                "image_path": {"type": "string", "description": "Absolute or relative path to start image (.png, .jpg, .webp)"},
+                "end_image_path": {"type": "string", "description": "Absolute or relative path to end image (FLF2V) (.png, .jpg, .webp)"},
+                "is_end_image": {"type": "boolean", "description": "True if image_path is the end keyframe"},
+                "prompt": {"type": "string", "description": "Visual prompt used to generate or describe the keyframe"},
+                "prompt_start": {"type": "string", "description": "Visual prompt specifically for start frame (T0)"},
+                "prompt_end": {"type": "string", "description": "Visual prompt specifically for end frame (FLF2V)"}
             }
         }
     },
@@ -1044,6 +1123,17 @@ MCP_TOOLS = [
                 "delete_from_library": {"type": "boolean", "description": "Eliminar también de la galería global compartida (default: false)"}
             }
         }
+    },
+    {
+        "name": "director_delete_shot",
+        "description": "Elimina un plano del proyecto por su shot_id, ejecutando ripple delete y re-enumerando automáticamente los planos restantes.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["shot_id"],
+            "properties": {
+                "shot_id": {"type": "integer", "description": "ID del plano a eliminar"}
+            }
+        }
     }
 ]
 
@@ -1120,10 +1210,11 @@ class MCPServer:
                 )
                 return json.dumps(res, ensure_ascii=False), False
 
-            elif tool_name == "director_update_shot":
+            elif tool_name in ["director_update_shot", "director_update_subtake"]:
                 res = self.disk.update_shot(
                     shot_id=args.get("shot_id"),
-                    patch=args.get("patch"),
+                    subtake_id=args.get("subtake_id"),
+                    patch=args.get("patch") or args,
                     updates=args.get("updates")
                 )
                 return json.dumps(res, ensure_ascii=False), False
@@ -1135,7 +1226,10 @@ class MCPServer:
                     shot_id=args.get("shot_id"),
                     image_path=args.get("image_path"),
                     is_end_image=args.get("is_end_image", False),
-                    end_image_path=args.get("end_image_path")
+                    end_image_path=args.get("end_image_path"),
+                    prompt=args.get("prompt"),
+                    prompt_start=args.get("prompt_start"),
+                    prompt_end=args.get("prompt_end")
                 )
                 return json.dumps(res, ensure_ascii=False), False
 
@@ -1216,6 +1310,11 @@ class MCPServer:
                 name = args.get("name")
                 del_lib = args.get("delete_from_library", False)
                 res = self.disk.delete_character(name=name, delete_from_library=del_lib)
+                return json.dumps(res, ensure_ascii=False), False
+
+            elif tool_name == "director_delete_shot":
+                shot_id = int(args.get("shot_id") if "shot_id" in args else args.get("id"))
+                res = self.disk.delete_shot(shot_id=shot_id)
                 return json.dumps(res, ensure_ascii=False), False
 
             else:

@@ -106,16 +106,20 @@
       </div>
       
       <div class="header-right">
-        <!-- Workspace Mode Switcher (Modo Plan vs Modo Composición Side-by-Side) -->
+        <!-- Workspace Mode Switcher (Plan / Rodaje / Montaje) -->
         <div class="workspace-mode-switch-group">
           <div class="segmented-mode-switch">
-            <button type="button" id="btn-switch-mode-plan" class="btn-seg-mode active" title="Modo Plan: Visor de Planificación + Guión Técnico e Inspector">
+            <button type="button" id="btn-switch-mode-plan" class="btn-seg-mode active" title="Plan: Visor de Planificación + Guión Técnico e Inspector">
               <span class="seg-icon">📋</span>
-              <span class="seg-label">MODO PLAN</span>
+              <span class="seg-label">PLAN</span>
             </button>
-            <button type="button" id="btn-switch-mode-comp" class="btn-seg-mode" title="Modo Rodaje: Visor Doble Lado con Lado y Pista de Tomas Reales">
+            <button type="button" id="btn-switch-mode-comp" class="btn-seg-mode" title="Rodaje: Visor Doble Lado con Lado y Pista de Tomas Reales">
               <span class="seg-icon">🎬</span>
-              <span class="seg-label">MODO RODAJE</span>
+              <span class="seg-label">RODAJE</span>
+            </button>
+            <button type="button" id="btn-switch-mode-montage" class="btn-seg-mode btn-montage-generate" style="display: none;" title="Todos los planos validados — Generar montaje final determinista">
+              <span id="montage-btn-icon" class="seg-icon">✨</span>
+              <span id="montage-btn-label" class="seg-label">GENERAR MONTAJE</span>
             </button>
           </div>
         </div>
@@ -258,6 +262,26 @@
 
           <!-- Watermark in right viewer -->
           <div id="comp-viewer-watermark" class="viewer-watermark">OMNI FLASH · RENDER MASTER</div>
+        </div>
+      </section>
+
+      <!-- Mode Montage Stage: Single Full-Size Final Assembled Video Monitor -->
+      <section id="montage-viewer-stage" style="display: none;">
+        <div class="aspect-16-9-wrapper">
+          <video id="montage-video-player" playsinline preload="auto"></video>
+          <div class="comp-stage-hud montage-stage-hud">
+            <div class="comp-stage-badge">
+              <span class="comp-badge-pill montage-badge-pill">MONTAJE</span>
+              <span id="montage-stage-shot-id" class="comp-stage-id">#01</span>
+              <span id="montage-stage-shot-title" class="comp-stage-title">Montaje Final</span>
+              <span id="montage-version-badge" class="montage-version-pill">v01</span>
+            </div>
+            <div class="comp-stage-actions">
+              <button type="button" id="btn-regenerate-montage" class="btn-montage-action" title="Volver a generar el montaje final desde las tomas aprobadas">↻ Regenerar</button>
+              <button type="button" id="btn-reveal-montage" class="btn-montage-action" title="Mostrar archivo de montaje final en la carpeta">📂 Carpeta</button>
+            </div>
+          </div>
+          <div id="montage-viewer-watermark" class="viewer-watermark">MONTAJE FINAL · MASTER</div>
         </div>
       </section>
       
@@ -507,6 +531,10 @@
           <div class="track-header track-subtitles" id="track-header-subtitles">
             <span class="track-icon">🎤</span> Voces
           </div>
+          <div class="track-header track-effects" id="track-header-effects" style="display: none;">
+            <span class="track-icon">✨</span>
+            <span class="track-name">Efectos</span>
+          </div>
         </div>
 
         <!-- Right Scrolling Viewport: Unified Horizontal Scrollbar at bottom -->
@@ -528,6 +556,9 @@
 
               <!-- Subtitles Track Content (88px) -->
               <div class="track-lane-content track-subtitles" id="lane-subtitles-content"></div>
+
+              <!-- Effects Track Content (88px, visible in Montaje) -->
+              <div class="track-lane-content track-effects" id="lane-effects-content" style="display: none;"></div>
 
               <!-- Visual Scrubber Playhead Line across all tracks -->
               <div id="timeline-scrubber-line" class="timeline-scrubber-line"></div>
@@ -1211,6 +1242,26 @@
       <div class="image-modal-footer project-modal-footer" style="justify-content: space-between;">
         <span style="font-size: 11px; color: var(--text-muted);">💡 Los atajos están activos siempre que no haya un campo de texto con el foco.</span>
         <button type="button" id="btn-cancel-shortcuts-modal" class="btn-subtle">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Deterministic Montage Builder Loading Overlay -->
+  <div id="montage-loading-overlay" class="montage-loading-overlay" style="display: none;">
+    <div class="montage-loading-card">
+      <div id="montage-loading-spinner" class="montage-spinner"></div>
+      <h3 id="montage-loading-title" class="montage-loading-title">Generando montaje final...</h3>
+      <p id="montage-loading-status" class="montage-loading-status">Preparando planos validados...</p>
+      <div class="montage-progress-track">
+        <div id="montage-loading-bar-fill" class="montage-progress-fill" style="width: 0%;"></div>
+      </div>
+      <div class="montage-progress-meta">
+        <span id="montage-loading-percent" class="montage-loading-percent">0%</span>
+        <span id="montage-loading-detail" class="montage-loading-detail">Ensamblaje determinista FFmpeg</span>
+      </div>
+      <div id="montage-loading-error" class="montage-loading-error" style="display: none;">
+        <p id="montage-loading-error-text"></p>
+        <button type="button" id="btn-close-montage-error" class="btn-secondary">Cerrar</button>
       </div>
     </div>
   </div>

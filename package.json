@@ -13,7 +13,9 @@
     "test:m4": "node test_m4.js",
     "test:voice": "node test_voice_track.js",
     "test:shortcuts": "node test_shortcuts.js",
-    "test": "node test_m1.js && node test_m2.js && node test_m3.js && node test_m4.js && node test_voice_track.js && node test_shortcuts.js"
+    "test:subtakes": "node test_subtakes_hierarchy.js",
+    "test:montage": "node test_montage_mode.js",
+    "test": "node test_m1.js && node test_m2.js && node test_m3.js && node test_m4.js && node test_voice_track.js && node test_shortcuts.js && node test_subtakes_hierarchy.js && node test_montage_mode.js"
   },
   "dependencies": {
     "ws": "^8.18.0"

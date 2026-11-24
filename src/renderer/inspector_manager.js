@@ -303,7 +303,11 @@
               if (s) {
                 s.title = val;
                 s.name = val;
-                window.timelineEngine.renderTrackShots();
+                if (window.timelineEngine.timelineMode === 'takes') {
+                  window.timelineEngine.renderTrackTakes();
+                } else {
+                  window.timelineEngine.renderTrackShots();
+                }
               }
             }
             this.player.setDirty(true);
@@ -916,7 +920,8 @@
       // Keyframe Start Image
       if (this.shotThumbImg && this.shotThumbPlaceholder) {
         if (shot.image_path) {
-          this.shotThumbImg.src = toMediaUrl(shot.image_path);
+          const bust = (shot.image_path.includes('?') ? '&' : '?') + 't=' + Date.now();
+          this.shotThumbImg.src = toMediaUrl(shot.image_path) + bust;
           this.shotThumbImg.style.display = 'block';
           this.shotThumbPlaceholder.style.display = 'none';
           if (this.btnRemoveStartImg) this.btnRemoveStartImg.style.display = 'inline-block';
@@ -930,7 +935,8 @@
       // Keyframe End Image (FLF2V)
       if (this.shotEndThumbImg && this.shotEndThumbPlaceholder) {
         if (shot.end_image_path) {
-          this.shotEndThumbImg.src = toMediaUrl(shot.end_image_path);
+          const bust = (shot.end_image_path.includes('?') ? '&' : '?') + 't=' + Date.now();
+          this.shotEndThumbImg.src = toMediaUrl(shot.end_image_path) + bust;
           this.shotEndThumbImg.style.display = 'block';
           this.shotEndThumbPlaceholder.style.display = 'none';
           if (this.btnRemoveEndImg) this.btnRemoveEndImg.style.display = 'inline-block';

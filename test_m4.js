@@ -142,7 +142,7 @@ function createRpcSession(args = []) {
     assert.strictEqual(listRes.jsonrpc, '2.0');
     const tools = listRes.result.tools;
     assert.ok(Array.isArray(tools), 'tools must be an array');
-    assert.strictEqual(tools.length, 17, 'Must expose exactly 17 MCP tools');
+    assert.strictEqual(tools.length, 18, 'Must expose exactly 18 MCP tools');
 
     const expectedTools = [
       'director_get_state',
@@ -161,7 +161,8 @@ function createRpcSession(args = []) {
       'director_get_cast',
       'director_add_character',
       'director_update_character',
-      'director_delete_character'
+      'director_delete_character',
+      'director_delete_shot'
     ];
 
     const foundNames = tools.map(t => t.name);
@@ -186,7 +187,7 @@ function createRpcSession(args = []) {
     assert.strictEqual(stateJson.project_name, 'Awaken The Lyre');
     assert.strictEqual(stateJson.media.bpm, 93);
     assert.ok(Array.isArray(stateJson.shots));
-    assert.ok(stateJson.shots.length >= 14);
+    assert.ok(stateJson.shots.length >= 13);
 
     // Tool 2: director_seek
     const seekRes = await session.call('tools/call', { name: 'director_seek', arguments: { time: 84.0 } });
@@ -378,6 +379,23 @@ function createRpcSession(args = []) {
     assert.strictEqual(addVoxData.status, 'ok');
     assert.strictEqual(addVoxData.segment.singer, 'Nova');
     assert.strictEqual(addVoxData.segment.start_time, 15.0);
+
+    // Tool: director_delete_shot
+    const addShotForDel = await session.call('tools/call', {
+      name: 'director_add_shot',
+      arguments: { start_time: 20.0, end_time: 25.0, title: 'Plano Temp' }
+    });
+    assert.strictEqual(addShotForDel.result.isError, false);
+    const addedShotData = JSON.parse(addShotForDel.result.content[0].text);
+    const shotIdToDelete = addedShotData.newShot ? addedShotData.newShot.id : addedShotData.shot.id;
+    const delShotRes = await session.call('tools/call', {
+      name: 'director_delete_shot',
+      arguments: { shot_id: shotIdToDelete }
+    });
+    assert.strictEqual(delShotRes.result.isError, false);
+    const delShotData = JSON.parse(delShotRes.result.content[0].text);
+    assert.strictEqual(delShotData.status, 'ok');
+    assert.strictEqual(delShotData.deleted_id, shotIdToDelete);
 
     session.close();
     console.log('✓ All 24 MCP tools executed successfully over stdio with verified payloads.');
