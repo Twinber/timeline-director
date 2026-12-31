@@ -2,11 +2,11 @@ const { app, BrowserWindow, ipcMain, protocol, net, Menu, dialog, shell } = requ
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { spawn, execSync, exec } = require('child_process');
+const { spawn, spawnSync, execSync, exec } = require('child_process');
 const { Readable } = require('stream');
 const { pathToFileURL } = require('url');
 const { WebSocketServer } = require('ws');
-const { buildMontage, resolveMontageSegments } = require('./montage_builder');
+const { buildMontage, resolveMontageSegments, formatFfconcatPath } = require('./montage_builder');
 
 // 1. Hardware acceleration & Chromium flags
 if (app && app.commandLine) {
@@ -177,6 +177,7 @@ function initWebSocketServer() {
 function createMainWindow() {
   Menu.setApplicationMenu(null);
 
+  const appIconPath = path.join(__dirname, '../../assets/icons/icon.png');
   mainWindow = new BrowserWindow({
     width: 1600,
     height: 900,
@@ -184,6 +185,7 @@ function createMainWindow() {
     minHeight: 720,
     title: 'Timeline Director Suite — La Mesa de Dirección de la Lira',
     backgroundColor: '#0a0b10',
+    icon: fs.existsSync(appIconPath) ? appIconPath : undefined,
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -273,15 +275,31 @@ function parseRangeHeader(rangeHeader, fileSize) {
 }
 
 // 3. Register media-file:// and media:// protocol handlers with full Byte-Range (HTTP 206) support
+function resolveMediaUrlToFilePath(rawUrl, platform = process.platform) {
+  const urlObj = new URL(rawUrl);
+  let filePath = decodeURIComponent(urlObj.pathname);
+
+  if (platform === 'win32') {
+    if (!urlObj.host && /^\/[A-Za-z]:[\\/]/.test(filePath)) {
+      filePath = filePath.slice(1);
+    } else if (urlObj.host && /^[A-Za-z]$/.test(urlObj.host)) {
+      filePath = `${urlObj.host.toUpperCase()}:${filePath}`;
+    } else if (urlObj.host && urlObj.host !== 'localhost') {
+      filePath = `//${urlObj.host}${filePath}`;
+    }
+    return path.win32.normalize(filePath);
+  }
+
+  if (urlObj.host && urlObj.host !== 'localhost' && !filePath.startsWith('/' + urlObj.host)) {
+    filePath = '/' + urlObj.host + filePath;
+  }
+  return filePath;
+}
+
 function registerMediaProtocol() {
   const handleMediaRequest = async (request) => {
     try {
-      const urlObj = new URL(request.url);
-      let filePath = decodeURIComponent(urlObj.pathname);
-      // Handle host if present (e.g., media-file://path/to/file or media:///path)
-      if (urlObj.host && urlObj.host !== 'localhost' && !filePath.startsWith('/' + urlObj.host)) {
-        filePath = '/' + urlObj.host + filePath;
-      }
+      const filePath = resolveMediaUrlToFilePath(request.url);
 
       if (!fs.existsSync(filePath)) {
         return new Response(`Media file not found: ${filePath}`, { status: 404 });
@@ -903,7 +921,25 @@ function setupIPC() {
           tempFiles.push(placeholderPath);
           const titleEsc = (sh.title || sh.name || `Plano ${sh.id}`).replace(/['"\\]/g, ' ');
           try {
-            execSync(`ffmpeg -y -f lavfi -i color=c=0x141622:s=1920x1080:d=1 -vf "drawtext=text='Plano ${sh.id} — ${titleEsc}':fontcolor=0x38bdf8:fontsize=48:x=(w-text_w)/2:y=(h-text_h)/2" -frames:v 1 "${placeholderPath}"`, { stdio: 'ignore' });
+            const drawRes = spawnSync(
+              'ffmpeg',
+              [
+                '-y',
+                '-f', 'lavfi',
+                '-i', 'color=c=0x141622:s=1920x1080:d=1',
+                '-vf', `drawtext=text='Plano ${sh.id} — ${titleEsc}':fontcolor=0x38bdf8:fontsize=48:x=(w-text_w)/2:y=(h-text_h)/2`,
+                '-frames:v', '1',
+                placeholderPath
+              ],
+              { stdio: 'ignore' }
+            );
+            if (drawRes.status !== 0 || !fs.existsSync(placeholderPath)) {
+              spawnSync(
+                'ffmpeg',
+                ['-y', '-f', 'lavfi', '-i', 'color=c=0x141622:s=1920x1080:d=1', '-frames:v', '1', placeholderPath],
+                { stdio: 'ignore' }
+              );
+            }
             imgPath = placeholderPath;
           } catch (_) {
             imgPath = sh.image_path;
@@ -911,7 +947,7 @@ function setupIPC() {
         }
 
         if (imgPath && fs.existsSync(imgPath)) {
-          concatLines.push(`file '${imgPath.replace(/'/g, "'\\''")}'`);
+          concatLines.push(`file '${formatFfconcatPath(imgPath)}'`);
           concatLines.push(`duration ${dur}`);
         }
       }
@@ -1056,7 +1092,7 @@ function setupIPC() {
 
   ipcMain.handle('shell:showItemInFolder', async (_event, filePath) => {
     if (filePath && typeof filePath === 'string' && fs.existsSync(filePath)) {
-      shell.showItemInFolder(filePath);
+      shell.showItemInFolder(path.normalize(filePath));
       return true;
     }
     return false;
@@ -1101,6 +1137,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     getMediaMimeType,
     parseRangeHeader,
-    resolveMontageSegments
+    resolveMontageSegments,
+    resolveMediaUrlToFilePath
   };
 }

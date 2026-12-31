@@ -142,6 +142,36 @@ Añade el servidor a tu configuración de MCP (`mcp_config.json`):
   }
 }
 ```
+*(En Windows, usa `"command": "python"` si `python3` no está en tu `PATH`.)*
+
+---
+
+## 📦 Empaquetado e Instaladores (Windows & Linux)
+
+La suite usa **`electron-builder`** para generar ejecutables independientes sin necesidad de instalar Node.js:
+
+```bash
+# Empaquetar AppImage para Linux (en dist/)
+npm run dist:linux
+
+# Empaquetar instalador NSIS + portable .exe para Windows (en Windows)
+npm run dist:win
+
+# Empaquetar versión portátil .zip para Windows x64 desde Linux (sin Wine)
+npm run dist:win:zip
+```
+
+### Descargar `.exe` compilados desde GitHub Actions
+Cada push a `master` (o tag `v*`) ejecuta el workflow [`.github/workflows/build.yml`](.github/workflows/build.yml) que corre los tests en **Linux y Windows** y publica como artefactos descargables:
+* **`timeline-director-windows-x64`**: instalador Setup `.exe` y versión portable `.exe`.
+* **`timeline-director-linux-x64`**: `.AppImage` para Linux x64.
+
+### FFmpeg en Windows (para generar previews y montaje final)
+La app funciona en Windows sin instalar nada más para abrir proyectos, reproducir medios y editar la línea de tiempo. Para **exportar previews animatic o el montaje final MP4**, instala FFmpeg en el sistema:
+```powershell
+winget install Gyan.FFmpeg
+```
+*(Después reinicia la aplicación para que detecte `ffmpeg` y `ffprobe` en el `PATH`.)*
 
 ---
 

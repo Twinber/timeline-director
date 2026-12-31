@@ -133,7 +133,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
    */
   toMediaUrl: (absolutePath) => {
     if (!absolutePath || typeof absolutePath !== 'string') return '';
-    const normalized = absolutePath.replace(/\\/g, '/');
+    const trimmed = absolutePath.trim();
+    if (!trimmed) return '';
+    if (/^(media-file:\/\/|media:\/\/|https?:\/\/|file:\/\/|blob:|data:)/i.test(trimmed)) {
+      return trimmed;
+    }
+    const normalized = trimmed.replace(/\\/g, '/');
+    if (normalized.startsWith('//')) {
+      return `media-file://${encodeURI(normalized.slice(2))}`;
+    }
     const pathWithSlash = normalized.startsWith('/') ? normalized : '/' + normalized;
     return `media-file://${encodeURI(pathWithSlash)}`;
   }

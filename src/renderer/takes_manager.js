@@ -698,7 +698,7 @@
             this.popoverPromptBadge.textContent = `#${String(shot.id).padStart(2, '0')}${activeSub.id ? activeSub.id.toUpperCase() : ''} · ${subLabel}`;
           }
           if (this.popoverPromptClipName) {
-            const fn = (activeSub.video_path || '').split('/').pop() || subLabel;
+            const fn = (activeSub.video_path || '').split(/[\\/]/).pop() || subLabel;
             this.popoverPromptClipName.textContent = `${subLabel}: ${fn}`;
           }
         }
@@ -706,7 +706,7 @@
 
       if (!p) {
         const currentClip = shot.video_path || (shot.video_clips && shot.video_clips.length > 0 ? shot.video_clips[shot.video_clips.length - 1] : '');
-        const filename = currentClip ? currentClip.split('/').pop() : 'Sin toma';
+        const filename = currentClip ? currentClip.split(/[\\/]/).pop() : 'Sin toma';
         const clips = Array.isArray(shot.video_clips) ? shot.video_clips : (shot.video_path ? [shot.video_path] : []);
         let takeIdx = clips.indexOf(currentClip);
         if (takeIdx < 0 && clips.length > 0) takeIdx = clips.length - 1;

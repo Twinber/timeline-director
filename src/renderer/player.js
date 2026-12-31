@@ -71,7 +71,7 @@ const CANONICAL_PROJECT_DEFAULT_PATH = (function() {
     try {
       const path = require('path');
       const os = require('os');
-      const homedir = (os && typeof os.homedir === 'function') ? os.homedir() : (process.env.HOME || '');
+      const homedir = (os && typeof os.homedir === 'function') ? os.homedir() : (process.env.HOME || process.env.USERPROFILE || '');
       if (homedir) {
         return path.join(homedir, '.timeline-director', 'projects', '05-Awaken-The-Lyre', 'project.json');
       }
@@ -86,7 +86,7 @@ function getCanonicalProjectFallback() {
       const fs = require('fs');
       const path = require('path');
       const os = require('os');
-      const homedir = (os && typeof os.homedir === 'function') ? os.homedir() : (process.env.HOME || '');
+      const homedir = (os && typeof os.homedir === 'function') ? os.homedir() : (process.env.HOME || process.env.USERPROFILE || '');
 
       // 1. Default canonical project in ~/.timeline-director/projects
       if (homedir) {
@@ -1159,7 +1159,7 @@ class DualPlayerEngine {
             const el = document.createElement('button');
             el.type = 'button';
             el.className = 'dropdown-item dropdown-item-recent';
-            const name = item.name || item.path.split('/').pop().replace('.json', '');
+            const name = item.name || item.path.split(/[\\/]/).pop().replace('.json', '');
             el.innerHTML = `
               <span class="item-icon">🕒</span>
               <span class="item-label" title="${item.path}">${name}</span>
@@ -3572,7 +3572,7 @@ class DualPlayerEngine {
         let targetPath = null;
         try {
           const os = require('os');
-          const homedir = (os && typeof os.homedir === 'function') ? os.homedir() : (process.env.HOME || '');
+          const homedir = (os && typeof os.homedir === 'function') ? os.homedir() : (process.env.HOME || process.env.USERPROFILE || '');
           const safeSlug = pName.replace(/[/\\?%*:|"<> ]+/g, '_').replace(/^_+|_+$/g, '') || 'nuevo_proyecto';
           const projDir = homedir ? path.join(homedir, '.timeline-director', 'projects', safeSlug) : null;
           if (projDir) {

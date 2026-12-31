@@ -15,13 +15,71 @@
     "test:shortcuts": "node test_shortcuts.js",
     "test:subtakes": "node test_subtakes_hierarchy.js",
     "test:montage": "node test_montage_mode.js",
+    "test:win": "node test_windows_compat.js",
+    "pack": "electron-builder --dir",
+    "dist:linux": "electron-builder --linux",
+    "dist:win": "electron-builder --win",
+    "dist:win:zip": "electron-builder --win zip --x64 -c.win.signAndEditExecutable=false",
     "test": "node test_m1.js && node test_m2.js && node test_m3.js && node test_m4.js && node test_voice_track.js && node test_shortcuts.js && node test_subtakes_hierarchy.js && node test_montage_mode.js"
   },
   "dependencies": {
     "ws": "^8.18.0"
   },
   "devDependencies": {
-    "electron": "^33.2.0"
+    "electron": "^33.2.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "net.twinber.timeline-director",
+    "productName": "Timeline Director Suite",
+    "directories": {
+      "buildResources": "assets/icons",
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "assets/icons/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "AudioVideo",
+      "icon": "assets/icons/icon.png",
+      "executableName": "timeline-director"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icons/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Timeline Director Suite"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.video",
+      "icon": "assets/icons/icon.png"
+    }
   },
   "keywords": [
     "electron",

@@ -159,6 +159,10 @@ function runFfmpeg(args) {
   });
 }
 
+function formatFfconcatPath(filePath) {
+  return String(filePath || '').replace(/\\/g, '/').replace(/'/g, "'\\''");
+}
+
 function makeEven(n, fallback) {
   const v = Number(n) || fallback;
   return v % 2 === 0 ? v : v - 1;
@@ -343,7 +347,7 @@ async function buildMontage({ projectData, projectPath, onProgress } = {}) {
 
     const concatListPath = path.join(tmpDir, 'concat_list.txt');
     const concatContent = normalizedPaths
-      .map((p) => `file '${p.replace(/'/g, "'\\''")}'`)
+      .map((p) => `file '${formatFfconcatPath(p)}'`)
       .join('\n');
     fs.writeFileSync(concatListPath, concatContent, 'utf8');
 
@@ -421,6 +425,7 @@ async function buildMontage({ projectData, projectPath, onProgress } = {}) {
 module.exports = {
   isShotVideoASubtake,
   resolveMontageSegments,
+  formatFfconcatPath,
   probeVideoInfo,
   runFfmpeg,
   buildMontage

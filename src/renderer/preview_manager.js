@@ -282,7 +282,7 @@
             displayName = 'Master Original';
           }
         } else if (curPath) {
-          const basename = curPath.split('/').pop().replace(/\.mp4$/i, '');
+          const basename = curPath.split(/[\\/]/).pop().replace(/\.mp4$/i, '');
           displayName = basename.toLowerCase().includes('master') ? 'Master Original' : basename;
         }
 
@@ -370,7 +370,7 @@
         // Active Box in Modal
         const activeVer = versions.find((v) => v.isActive);
         if (this.previewActiveName) {
-          this.previewActiveName.textContent = activeVer ? activeVer.name : (curPath ? curPath.split('/').pop() : 'Ninguno asignado');
+          this.previewActiveName.textContent = activeVer ? activeVer.name : (curPath ? curPath.split(/[\\/]/).pop() : 'Ninguno asignado');
         }
         if (this.previewActiveDetails) {
           if (activeVer) {
@@ -515,7 +515,7 @@
       const wasPlaying = this.player.isPlaying;
       if (wasPlaying) this.player.pause();
 
-      this.player.pushHistory(`Cambiar versión preview a ${newPath.split('/').pop()}`);
+      this.player.pushHistory(`Cambiar versión preview a ${newPath.split(/[\\/]/).pop()}`);
       this.player.media.video_preview = newPath;
 
       if (this.player.video) {
@@ -529,7 +529,7 @@
 
       this.player.setDirty(true);
       this.player.broadcastState();
-      this.player.showHistoryToast(`Cargada versión: ${newPath.split('/').pop()}`);
+      this.player.showHistoryToast(`Cargada versión: ${newPath.split(/[\\/]/).pop()}`);
       await this.refreshPreviewVersions();
     }
 

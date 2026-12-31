@@ -1201,7 +1201,7 @@
             if (!card.dataset) card.dataset = {};
             card.dataset.refPath = refPath;
 
-            const rawName = String(refPath).split('/').pop().replace(/\.[^/.]+$/, '');
+            const rawName = String(refPath).split(/[\\/]/).pop().replace(/\.[^/.]+$/, '');
             const cleanName = rawName.replace(/_/g, ' ');
 
             // Thumbnail preview container
@@ -1271,8 +1271,8 @@
           if (!ref.character_sheet) continue;
           const isAttached = shot.reference_images.some(p => {
             if (p === ref.character_sheet) return true;
-            const pBase = String(p).split('/').pop().toLowerCase();
-            const refBase = String(ref.character_sheet).split('/').pop().toLowerCase();
+            const pBase = String(p).split(/[\\/]/).pop().toLowerCase();
+            const refBase = String(ref.character_sheet).split(/[\\/]/).pop().toLowerCase();
             if (pBase === refBase) return true;
             if (ref.name && ref.name.toLowerCase() === 'vega' && /turnaround_vega/i.test(pBase)) return true;
             if (ref.name && ref.name.toLowerCase() === 'nova' && /turnaround_nova/i.test(pBase)) return true;
@@ -1296,8 +1296,8 @@
               if (p === ref.character_sheet) {
                 matchingIndices.push(i);
               } else {
-                const pBase = String(p).split('/').pop().toLowerCase();
-                const refBase = String(ref.character_sheet).split('/').pop().toLowerCase();
+                const pBase = String(p).split(/[\\/]/).pop().toLowerCase();
+                const refBase = String(ref.character_sheet).split(/[\\/]/).pop().toLowerCase();
                 if (pBase === refBase) {
                   matchingIndices.push(i);
                 } else if (ref.name && ref.name.toLowerCase() === 'vega' && /turnaround_vega/i.test(pBase)) {
@@ -2132,7 +2132,7 @@
         }
       }
       if (this.reviewOrigPath) {
-        this.reviewOrigPath.textContent = origPath ? origPath.split('/').pop() : '(Sin imagen previa)';
+        this.reviewOrigPath.textContent = origPath ? origPath.split(/[\\/]/).pop() : '(Sin imagen previa)';
         this.reviewOrigPath.title = origPath || '';
       }
 
@@ -2146,7 +2146,7 @@
         }
       }
       if (this.reviewCandPath) {
-        this.reviewCandPath.textContent = candPath ? candPath.split('/').pop() : '';
+        this.reviewCandPath.textContent = candPath ? candPath.split(/[\\/]/).pop() : '';
         this.reviewCandPath.title = candPath || '';
       }
 
