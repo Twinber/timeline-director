@@ -44,6 +44,7 @@ import time
 import struct
 import random
 import argparse
+import math
 from pathlib import Path
 
 # ============================================================================
@@ -59,7 +60,7 @@ CANONICAL_MEDIA = {
     "video_preview": "",
     "score_abc": "",
     "subtitles_ass": "",
-    "duration_seconds": 60.0,
+    "duration_seconds": 0.0,
     "fps": 30.0,
     "bpm": 120.0
 }
@@ -290,17 +291,43 @@ class ProjectStateManager:
             except Exception:
                 pass
 
-        canonical_path = home / ".timeline-director" / "projects" / "05-Awaken-The-Lyre" / "project.json"
-        if canonical_path.exists():
-            return canonical_path.resolve()
-
         cwd = Path.cwd()
         for candidate in ["timeline_project.json", "project_state.json", "project.json"]:
             p = cwd / candidate
             if p.exists():
                 return p.resolve()
 
-        return canonical_path.resolve()
+        return None
+
+    def _empty_state(self):
+        return {
+            "project_loaded": False,
+            "project_name": None,
+            "version": "1.0.0",
+            "currentTime": 0.0,
+            "smpte": "00:00:00:00",
+            "frame": 0,
+            "duration": 0.0,
+            "fps": 30.0,
+            "bpm": 120.0,
+            "mode": "MODE_B",
+            "playbackState": "paused",
+            "currentBar": 0,
+            "activeShotId": None,
+            "shots": [],
+            "cast": {},
+            "media": dict(CANONICAL_MEDIA),
+            "subtitles": []
+        }
+
+    def _has_active_project(self):
+        return bool(self.project_path) and bool(self.state.get("project_loaded", True))
+
+    def _require_active_project(self):
+        if not self._has_active_project():
+            raise ValueError(
+                "No active project loaded. Create one with director_new_project or open one with director_open_project."
+            )
 
     def _load_or_initialize(self):
         if self.project_path and Path(self.project_path).exists():
@@ -312,26 +339,8 @@ class ProjectStateManager:
             except Exception as e:
                 sys.stderr.write(f"[server.py] Warning loading {self.project_path}: {e}\n")
 
-        # Initialize default canonical project
-        default_state = {
-            "project_name": "Awaken The Lyre",
-            "version": "1.0.0",
-            "currentTime": 0.0,
-            "smpte": "00:00:00:00",
-            "frame": 0,
-            "duration": 270.518667,
-            "fps": 30.0,
-            "bpm": 93.0,
-            "mode": "MODE_B",
-            "playbackState": "paused",
-            "currentBar": 1,
-            "activeShotId": 1,
-            "shots": [dict(s) for s in CANONICAL_SHOTS],
-            "cast": dict(CANONICAL_CAST),
-            "media": dict(CANONICAL_MEDIA)
-        }
-        self._atomic_save(default_state)
-        return default_state
+        # Never auto-create or preload a hardcoded default project on first run
+        return self._empty_state()
 
     def _atomic_save(self, state=None):
         if state is not None:
@@ -358,22 +367,31 @@ class ProjectStateManager:
     def get_paths(self):
         home = Path.home()
         work_dir = (home / ".timeline-director").resolve()
+        projects_dir = (work_dir / "projects").resolve()
         if self.project_path:
             p = Path(self.project_path).resolve()
             project_dir = p.parent
-            project_file = p
-        else:
-            project_dir = (work_dir / "projects" / "05-Awaken-The-Lyre").resolve()
-            project_file = (project_dir / "project.json").resolve()
+            return {
+                "work_dir": str(work_dir),
+                "projects_dir": str(projects_dir),
+                "project_dir": str(project_dir),
+                "project_file": str(p),
+                "keyframes_dir": str((project_dir / "keyframes").resolve()),
+                "video_dir": str((project_dir / "video" / "omni_renders").resolve()),
+                "preview_dir": str((project_dir / "video" / "preview").resolve()),
+                "cast_docs_dir": str((project_dir / "docs" / "character_sheets").resolve()),
+                "cast_library_file": str(self._get_cast_library_path().resolve())
+            }
 
         return {
             "work_dir": str(work_dir),
-            "project_dir": str(project_dir),
-            "project_file": str(project_file),
-            "keyframes_dir": str((project_dir / "keyframes").resolve()),
-            "video_dir": str((project_dir / "video" / "omni_renders").resolve()),
-            "preview_dir": str((project_dir / "video" / "preview").resolve()),
-            "cast_docs_dir": str((project_dir / "docs" / "character_sheets").resolve()),
+            "projects_dir": str(projects_dir),
+            "project_dir": None,
+            "project_file": None,
+            "keyframes_dir": None,
+            "video_dir": None,
+            "preview_dir": None,
+            "cast_docs_dir": None,
             "cast_library_file": str(self._get_cast_library_path().resolve())
         }
 
@@ -405,7 +423,11 @@ class ProjectStateManager:
     # ------------------------------------------------------------------------
 
     def get_state(self, include_shots=True, include_cast=True):
+        project_loaded = self._has_active_project()
         cur_time = float(self.state.get("currentTime", 0.0))
+        duration = float(self.state.get("duration", 0.0))
+        fps = float(self.state.get("fps", 30.0))
+        bpm = float(self.state.get("bpm", 120.0))
         active_shot = None
         for s in self.state.get("shots", []):
             if s.get("start_time", 0.0) <= cur_time <= s.get("end_time", 0.0):
@@ -414,22 +436,24 @@ class ProjectStateManager:
         if not active_shot and self.state.get("shots"):
             active_shot = self.state["shots"][0]
 
-        bpm = float(self.state.get("bpm", 93.0))
-        bar_duration = (60.0 / bpm) * 4.0
-        current_bar = min(105, int(cur_time / bar_duration) + 1)
+        bar_duration = (60.0 / bpm) * 4.0 if bpm > 0 else 2.0
+        total_bars = max(1, math.ceil(duration / bar_duration)) if duration > 0 else 0
+        current_bar = min(total_bars, int(cur_time / bar_duration) + 1) if total_bars > 0 else 0
 
         result = {
-            "project_name": self.state.get("project_name", "Awaken The Lyre"),
+            "project_loaded": project_loaded,
+            "project_name": self.state.get("project_name") if project_loaded else None,
             "version": self.state.get("version", "1.0.0"),
             "currentTime": cur_time,
-            "smpte": seconds_to_smpte(cur_time, self.state.get("fps", 30.0)),
-            "frame": int(cur_time * self.state.get("fps", 30.0) + 0.0001),
-            "duration": self.state.get("duration", 270.518667),
-            "fps": self.state.get("fps", 30.0),
+            "smpte": seconds_to_smpte(cur_time, fps),
+            "frame": int(cur_time * fps + 0.0001),
+            "duration": duration,
+            "fps": fps,
             "bpm": bpm,
             "mode": self.state.get("mode", "MODE_B"),
             "playbackState": self.state.get("playbackState", "paused"),
             "currentBar": current_bar,
+            "totalBars": total_bars,
             "activeShotId": active_shot.get("id") if active_shot else None,
             "activeShot": active_shot,
             "shots": self.state.get("shots", []) if include_shots else [],
@@ -439,12 +463,13 @@ class ProjectStateManager:
         }
         # Ensure media has bpm and duration
         result["media"]["bpm"] = bpm
-        result["media"]["duration_seconds"] = self.state.get("duration", 270.518667)
-        result["media"]["fps"] = self.state.get("fps", 30.0)
+        result["media"]["duration_seconds"] = duration
+        result["media"]["fps"] = fps
         return result
 
     def seek(self, target_time):
-        total_dur = float(self.state.get("duration", 270.518667))
+        self._require_active_project()
+        total_dur = float(self.state.get("duration", 0.0))
         sec = 0.0
         try:
             if isinstance(target_time, (int, float)):
@@ -465,13 +490,14 @@ class ProjectStateManager:
         return {"currentTime": sec, "smpte": self.state["smpte"]}
 
     def add_shot(self, start_time, end_time, title=None, prompt=None, character_id=None, section=None):
+        self._require_active_project()
         try:
             st = float(start_time)
             et = float(end_time)
         except (ValueError, TypeError):
             raise ValueError("start_time and end_time must be numbers")
 
-        total_dur = float(self.state.get("duration", 270.518667))
+        total_dur = float(self.state.get("duration", 0.0))
         if st < 0.0 or st >= total_dur:
             raise ValueError(f"Cannot create shot outside project duration (start_time {st} >= {total_dur})")
         if st >= et:
@@ -502,6 +528,7 @@ class ProjectStateManager:
         return {"status": "ok", "newShot": new_shot}
 
     def update_shot(self, shot_id, patch=None, updates=None, subtake_id=None, **kwargs):
+        self._require_active_project()
         data = patch or updates or {}
         if not data and kwargs:
             data = kwargs
@@ -584,6 +611,7 @@ class ProjectStateManager:
         return self.update_shot(shot_id, patch)
 
     def load_score(self, score_path):
+        self._require_active_project()
         if not score_path or not str(score_path).strip():
             raise ValueError("score_path must be a non-empty string")
         media = self.state.setdefault("media", {})
@@ -592,6 +620,7 @@ class ProjectStateManager:
         return {"status": "ok", "score_path": str(score_path)}
 
     def set_note(self, shot_id, note):
+        self._require_active_project()
         try:
             target_id = int(shot_id)
         except Exception:
@@ -607,6 +636,7 @@ class ProjectStateManager:
         return {"status": "ok", "shot_id": target_id, "note": str(note)}
 
     def update_subtitle(self, subtitle_index, singer=None, text=None):
+        self._require_active_project()
         try:
             idx = int(subtitle_index)
         except Exception:
@@ -626,6 +656,7 @@ class ProjectStateManager:
         return {"status": "ok", "subtitle_index": idx, "subtitle": sub}
 
     def add_voice(self, start_time=None, end_time=None, duration=None, singer=None, text=None):
+        self._require_active_project()
         subtitles = self.state.setdefault("subtitles", [])
         st = float(start_time) if start_time is not None else float(self.state.get("currentTime", 0.0))
         dur = float(duration) if duration is not None else (float(end_time) - st if end_time is not None else 3.0)
@@ -653,6 +684,7 @@ class ProjectStateManager:
         return {"status": "ok", "index": insert_idx, "segment": new_seg, "subtitles_count": len(subtitles)}
 
     def split_voice(self, time=None):
+        self._require_active_project()
         split_time = float(time) if time is not None else float(self.state.get("currentTime", 0.0))
         subtitles = self.state.setdefault("subtitles", [])
         idx = -1
@@ -689,6 +721,8 @@ class ProjectStateManager:
     def save_project(self, project_path=None):
         if project_path:
             self.project_path = Path(project_path).resolve()
+        else:
+            self._require_active_project()
         self._atomic_save()
         return {
             "status": "ok",
@@ -820,6 +854,7 @@ class ProjectStateManager:
         return res
 
     def add_character(self, name, role=None, tag=None, color=None, character_sheet=None, avatar=None, save_to_library=False):
+        self._require_active_project()
         if not name:
             raise ValueError("Character name is required")
         if "cast" not in self.state or not isinstance(self.state["cast"], dict):
@@ -843,6 +878,7 @@ class ProjectStateManager:
         return {"status": "ok", "character": char_obj, "cast": self.state["cast"]}
 
     def update_character(self, name, save_to_library=False, **kwargs):
+        self._require_active_project()
         if not name or "cast" not in self.state or name not in self.state["cast"]:
             raise KeyError(f"Character '{name}' not found in project cast")
         char = self.state["cast"][name]
@@ -860,6 +896,7 @@ class ProjectStateManager:
         return {"status": "ok", "character": char, "cast": self.state["cast"]}
 
     def delete_character(self, name, delete_from_library=False):
+        self._require_active_project()
         if not name or "cast" not in self.state or name not in self.state["cast"]:
             raise KeyError(f"Character '{name}' not found in project cast")
         del self.state["cast"][name]
@@ -872,6 +909,7 @@ class ProjectStateManager:
         return {"status": "ok", "deleted": name, "cast": self.state["cast"]}
 
     def delete_shot(self, shot_id: int):
+        self._require_active_project()
         shots = self.state.get("shots", [])
         if len(shots) <= 1:
             raise ValueError("No se puede eliminar el único plano del proyecto")
@@ -1446,7 +1484,8 @@ def main():
         sys.stderr.write("Running Timeline Director MCP server diagnostics...\n")
         manager = ProjectStateManager(project_path=args.project)
         state = manager.get_state()
-        sys.stderr.write(f"✓ Project: {state.get('project_name')} with {len(state.get('shots', []))} shots\n")
+        proj_label = state.get('project_name') or 'No active project loaded'
+        sys.stderr.write(f"✓ Project: {proj_label} with {len(state.get('shots', []))} shots\n")
         sys.stderr.write(f"✓ {len(MCP_TOOLS)} Tools defined: {[t['name'] for t in MCP_TOOLS]}\n")
         sys.stderr.write("✓ Self-test passed successfully.\n")
         sys.exit(0)
