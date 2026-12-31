@@ -357,6 +357,59 @@ function registerMediaProtocol() {
   protocol.handle('media', handleMediaRequest);
 }
 
+// Default filesystem paths helper (injectable for isolated testing)
+function getWorkPaths(homeDir = os.homedir()) {
+  const workDir = path.join(homeDir, '.timeline-director');
+  return {
+    workDir,
+    configFile: path.join(workDir, 'config.json'),
+    defaultProjectsDir: path.join(workDir, 'projects'),
+    castLibraryPath: path.join(workDir, 'cast_library.json')
+  };
+}
+
+function loadConfig(paths = getWorkPaths()) {
+  try {
+    if (fs.existsSync(paths.configFile)) {
+      return JSON.parse(fs.readFileSync(paths.configFile, 'utf8'));
+    }
+  } catch (err) {
+    console.warn('[Config] Failed to load config:', err.message);
+  }
+  return {
+    version: '1.0.0',
+    projects_dir: paths.defaultProjectsDir,
+    last_opened_project: null,
+    recent_projects: [],
+    cast_library_path: paths.castLibraryPath
+  };
+}
+
+function loadSettings(paths = getWorkPaths()) {
+  const cfg = loadConfig(paths);
+  return {
+    recentProjects: cfg.recent_projects || cfg.recentProjects || [],
+    lastOpenProject: cfg.last_opened_project || cfg.lastOpenProject || null
+  };
+}
+
+function resolveInitialProject(paths = getWorkPaths()) {
+  const settings = loadSettings(paths);
+  const targetPath = settings.lastOpenProject;
+  if (targetPath && typeof targetPath === 'string' && fs.existsSync(targetPath)) {
+    try {
+      const raw = fs.readFileSync(targetPath, 'utf8');
+      const data = JSON.parse(raw);
+      if (data && typeof data === 'object') {
+        return { path: targetPath, data };
+      }
+    } catch (err) {
+      console.warn(`[Project] Error loading last project ${targetPath}:`, err.message);
+    }
+  }
+  return { path: null, data: null };
+}
+
 // 4. Setup IPC communication
 function setupIPC() {
   // Fullscreen IPC endpoints
@@ -378,28 +431,11 @@ function setupIPC() {
   });
 
   // Work directory, configuration and project persistence
-  const WORK_DIR = path.join(os.homedir(), '.timeline-director');
-  const CONFIG_FILE = path.join(WORK_DIR, 'config.json');
-  const DEFAULT_PROJECTS_DIR = path.join(WORK_DIR, 'projects');
-  const CAST_LIBRARY_PATH = path.join(WORK_DIR, 'cast_library.json');
-  const CANONICAL_PROJECT_PATH = path.join(DEFAULT_PROJECTS_DIR, '05-Awaken-The-Lyre', 'project.json');
-
-  function loadConfig() {
-    try {
-      if (fs.existsSync(CONFIG_FILE)) {
-        return JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
-      }
-    } catch (err) {
-      console.warn('[Config] Failed to load config:', err.message);
-    }
-    return {
-      version: '1.0.0',
-      projects_dir: DEFAULT_PROJECTS_DIR,
-      last_opened_project: CANONICAL_PROJECT_PATH,
-      recent_projects: [CANONICAL_PROJECT_PATH],
-      cast_library_path: CAST_LIBRARY_PATH
-    };
-  }
+  const WORK_PATHS = getWorkPaths();
+  const WORK_DIR = WORK_PATHS.workDir;
+  const CONFIG_FILE = WORK_PATHS.configFile;
+  const DEFAULT_PROJECTS_DIR = WORK_PATHS.defaultProjectsDir;
+  const CAST_LIBRARY_PATH = WORK_PATHS.castLibraryPath;
 
   function saveConfig(config) {
     try {
@@ -412,24 +448,16 @@ function setupIPC() {
     }
   }
 
-  function loadSettings() {
-    const cfg = loadConfig();
-    return {
-      recentProjects: cfg.recent_projects || cfg.recentProjects || [],
-      lastOpenProject: cfg.last_opened_project || cfg.lastOpenProject || CANONICAL_PROJECT_PATH
-    };
-  }
-
   function saveSettings(settings) {
-    const cfg = loadConfig();
-    if (settings.recentProjects) cfg.recent_projects = settings.recentProjects;
-    if (settings.lastOpenProject) cfg.last_opened_project = settings.lastOpenProject;
+    const cfg = loadConfig(WORK_PATHS);
+    if (settings.recentProjects !== undefined) cfg.recent_projects = settings.recentProjects;
+    if (settings.lastOpenProject !== undefined) cfg.last_opened_project = settings.lastOpenProject;
     saveConfig(cfg);
   }
 
   function addRecentProject(filePath) {
     if (!filePath) return;
-    const cfg = loadConfig();
+    const cfg = loadConfig(WORK_PATHS);
     let recents = Array.isArray(cfg.recent_projects) ? cfg.recent_projects : [];
     recents = [filePath, ...recents.filter(p => p !== filePath)].slice(0, 10);
     cfg.recent_projects = recents;
@@ -539,23 +567,7 @@ function setupIPC() {
   }
 
   ipcMain.handle('project:getInitial', async () => {
-    const settings = loadSettings();
-    let targetPath = settings.lastOpenProject || CANONICAL_PROJECT_PATH;
-    if (fs.existsSync(targetPath)) {
-      try {
-        const raw = fs.readFileSync(targetPath, 'utf8');
-        return { path: targetPath, data: JSON.parse(raw) };
-      } catch (err) {
-        console.warn(`[Project] Error loading last project ${targetPath}:`, err.message);
-      }
-    }
-    if (fs.existsSync(CANONICAL_PROJECT_PATH)) {
-      try {
-        const raw = fs.readFileSync(CANONICAL_PROJECT_PATH, 'utf8');
-        return { path: CANONICAL_PROJECT_PATH, data: JSON.parse(raw) };
-      } catch (_) {}
-    }
-    return { path: null, data: createProjectTemplate() };
+    return resolveInitialProject(WORK_PATHS);
   });
 
   ipcMain.handle('project:open', async (_event, filePath) => {
@@ -1138,6 +1150,10 @@ if (typeof module !== 'undefined' && module.exports) {
     getMediaMimeType,
     parseRangeHeader,
     resolveMontageSegments,
-    resolveMediaUrlToFilePath
+    resolveMediaUrlToFilePath,
+    getWorkPaths,
+    loadConfig,
+    loadSettings,
+    resolveInitialProject
   };
 }

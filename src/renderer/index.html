@@ -19,7 +19,7 @@
             <span class="brand-divider">/</span>
             <span class="project-pill">
               <span class="project-folder-icon">📁</span>
-              <span id="project-name-display" class="project-name">Awaken The Lyre</span>
+              <span id="project-name-display" class="project-name">Sin proyecto</span>
               <span id="project-dirty-indicator" class="dirty-indicator" title="Cambios sin guardar" style="display:none">•</span>
               <span class="dropdown-caret">▾</span>
             </span>
@@ -99,7 +99,7 @@
         <div class="transport-hud header-centered-hud">
           <div id="timecode-display" class="timecode-box">00:00:00:00</div>
           <div class="hud-meta">
-            <span id="frame-display" class="frame-box">F: 0000 / 8115</span>
+            <span id="frame-display" class="frame-box">F: 0000 / 0000</span>
             <span id="shuttle-badge" class="shuttle-badge">PAUSED</span>
           </div>
         </div>
@@ -130,7 +130,7 @@
             <button id="btn-monitor-menu" type="button" class="btn-monitor-dropdown" title="Fuente del Monitor (Vídeo Preview o Storyboard Dinámico)">
               <span id="monitor-icon" class="monitor-icon">📺</span>
               <span class="monitor-label">MONITOR:</span>
-              <span id="monitor-current-display" class="monitor-current-display">Master Original</span>
+              <span id="monitor-current-display" class="monitor-current-display">Sin vídeo</span>
               <span class="dropdown-caret">▾</span>
             </button>
             <div id="monitor-dropdown-menu" class="monitor-dropdown-menu" style="display: none;">
@@ -176,12 +176,25 @@
           <audio id="audio-master" preload="auto"></audio>
           
           <!-- Live Shot Banner Overlay (HUD) -->
-          <div id="shot-overlay" class="shot-overlay-banner">
+          <div id="shot-overlay" class="shot-overlay-banner" style="display: none;">
             <div class="overlay-row">
-              <span id="overlay-shot-id" class="shot-overlay-id">#01</span>
-              <span id="overlay-section" class="shot-overlay-section">[INTRO]</span>
+              <span id="overlay-shot-id" class="shot-overlay-id">--</span>
+              <span id="overlay-section" class="shot-overlay-section"></span>
             </div>
-            <div id="overlay-shot-title" class="shot-overlay-title">El Vacío y el Piano</div>
+            <div id="overlay-shot-title" class="shot-overlay-title"></div>
+          </div>
+
+          <!-- Empty / Welcome State (shown when no project is open) -->
+          <div id="welcome-empty-state" class="welcome-empty-state" style="display: none;">
+            <div class="welcome-card">
+              <div class="welcome-icon">🎬</div>
+              <h2 class="welcome-title">Timeline Director Suite</h2>
+              <p class="welcome-subtitle">No hay ningún proyecto abierto. Crea un proyecto nuevo o abre uno existente para empezar a dirigir.</p>
+              <div class="welcome-actions">
+                <button type="button" id="btn-welcome-new" class="btn-cta-cyan">📄 Nuevo Proyecto</button>
+                <button type="button" id="btn-welcome-open" class="btn-secondary">📂 Abrir Proyecto...</button>
+              </div>
+            </div>
           </div>
 
           <!-- Live Lyrics / Voice HUD Overlay -->
@@ -211,8 +224,8 @@
           <div class="comp-stage-hud">
             <div class="comp-stage-badge">
               <span class="comp-badge-pill">RODAJE</span>
-              <span id="comp-stage-shot-id" class="comp-stage-id">#01</span>
-              <span id="comp-stage-shot-title" class="comp-stage-title">El Vacío y el Piano</span>
+              <span id="comp-stage-shot-id" class="comp-stage-id">--</span>
+              <span id="comp-stage-shot-title" class="comp-stage-title">Sin proyecto</span>
             </div>
             
             <div class="comp-stage-actions">
@@ -300,8 +313,8 @@
             <div class="form-group">
               <label for="shot-title-input">Identificador & Título del Plano</label>
               <div class="shot-title-group">
-                <span id="shot-id-badge" class="shot-id-badge" title="Número de plano automático">#01</span>
-                <input id="shot-title-input" type="text" class="input-dark shot-title-input" placeholder="Nombre o descripción del plano..." value="El Vacío y el Piano">
+                <span id="shot-id-badge" class="shot-id-badge" title="Número de plano automático">--</span>
+                <input id="shot-title-input" type="text" class="input-dark shot-title-input" placeholder="Nombre o descripción del plano..." value="">
               </div>
             </div>
             
@@ -371,8 +384,8 @@
           <!-- Tab 2: Action, Animation & Reference Character Sheets -->
           <div id="tab-action" class="tab-pane">
             <div class="action-tab-header">
-              <span id="action-shot-id-badge" class="shot-id-badge">#01</span>
-              <span id="action-shot-title" class="action-shot-title">El Vacío y el Piano</span>
+              <span id="action-shot-id-badge" class="shot-id-badge">--</span>
+              <span id="action-shot-title" class="action-shot-title">Sin plano activo</span>
             </div>
 
             <div class="form-group">
@@ -483,9 +496,9 @@
       <div class="timeline-toolbar">
         <div class="toolbar-left">
           <button id="btn-bpm-snap" type="button" class="snap-badge active btn-snap-toggle" title="Imantado Magnético BPM (Tecla B)">
-            <span class="snap-dot active"></span> SNAP: 93 BPM · 4/4 (Activo)
+            <span class="snap-dot active"></span> SNAP: 120 BPM · 4/4 (Activo)
           </button>
-          <span id="current-bar-display" class="bar-badge">COMPÁS 1 / 105</span>
+          <span id="current-bar-display" class="bar-badge">COMPÁS — / —</span>
           <button id="btn-add-shot" class="btn-subtle" style="display: none;">+ Nuevo Plano (Shift+N)</button>
           <button id="btn-add-voice" class="btn-subtle" title="Añadir tramo de voz o locución en el cabezal (Tecla V)" style="display: none;">🎤 + Añadir Voz (V)</button>
         </div>
@@ -511,7 +524,7 @@
             <span id="zoom-level-badge" class="zoom-level-badge">1.0x</span>
             <button type="button" id="btn-zoom-fit" class="btn-zoom-fit" title="Ajustar canción completa a la pantalla (1x)">Ajustar</button>
           </div>
-          <span id="audio-duration-display" class="mono-display">04:30:15 / 270.52s</span>
+          <span id="audio-duration-display" class="mono-display">00:00:00:00 / 0.00s</span>
         </div>
       </div>
       
@@ -521,7 +534,7 @@
         <div class="timeline-headers-sidebar" id="timeline-headers-sidebar">
           <div class="ruler-header" id="ruler-header">
             <div class="ruler-header-top">⏱ TIEMPO</div>
-            <div class="ruler-header-bottom"><span class="track-icon">🎼</span> 93 BPM</div>
+            <div class="ruler-header-bottom"><span class="track-icon">🎼</span> 120 BPM</div>
           </div>
           <div class="track-header track-shots" id="header-shots">
             <span id="track-shots-icon" class="track-icon">🎞</span>
@@ -807,7 +820,7 @@
         <!-- Nombre del Proyecto -->
         <div class="form-group mb-12">
           <label for="new-proj-name" class="form-label">Nombre del Proyecto</label>
-          <input type="text" id="new-proj-name" class="input-dark" placeholder="Ej: Awaken The Lyre — Toma 2" value="Nuevo Proyecto Musical">
+          <input type="text" id="new-proj-name" class="input-dark" placeholder="Ej: Mi Proyecto Cinematográfico" value="Nuevo Proyecto Musical">
         </div>
 
         <!-- Pista de Audio Maestro -->
@@ -862,7 +875,7 @@
         <div class="form-row-grid-3 mb-12">
           <div class="form-group">
             <label for="new-proj-bpm" class="form-label">Tempo (BPM)</label>
-            <input type="number" id="new-proj-bpm" class="input-dark mono-input" value="93" step="0.1" min="30" max="300">
+            <input type="number" id="new-proj-bpm" class="input-dark mono-input" value="120" step="0.1" min="30" max="300">
           </div>
           <div class="form-group">
             <label for="new-proj-fps" class="form-label">FPS (Fotogramas)</label>
@@ -1000,7 +1013,7 @@
           <div class="active-box-header">
             <span class="active-dot"></span>
             <span class="active-label">VERSIÓN EN REPRODUCCIÓN:</span>
-            <span id="preview-active-name" class="active-filename">Awaken_The_Lyre_Master_Preview_Animatic_1080p.mp4</span>
+            <span id="preview-active-name" class="active-filename">Ninguno</span>
           </div>
           <div id="preview-active-details" class="active-details">
             Cargando detalles de la versión activa...

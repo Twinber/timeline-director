@@ -16,6 +16,7 @@
     "test:subtakes": "node test_subtakes_hierarchy.js",
     "test:montage": "node test_montage_mode.js",
     "test:win": "node test_windows_compat.js",
+    "test:first-run": "node test_first_run.js",
     "pack": "electron-builder --dir",
     "dist:linux": "electron-builder --linux",
     "dist:win": "electron-builder --win",

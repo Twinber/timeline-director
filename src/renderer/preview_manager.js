@@ -275,7 +275,7 @@
         const curPath = (this.player.media && (this.player.media.video_preview || this.player.media.videoPreview)) || '';
         const activeVer = versions.find((v) => v.isActive) || versions.find((v) => v.path === curPath);
 
-        let displayName = 'Master Original';
+        let displayName = 'Sin vídeo';
         if (activeVer) {
           displayName = activeVer.label || activeVer.name;
           if (displayName.toLowerCase().includes('master')) {
@@ -330,12 +330,25 @@
         });
 
         if (!res || !res.success) {
+          this._previewVersionsData = [];
+          if (this.previewVersionsCount) {
+            this.previewVersionsCount.textContent = '0';
+          }
+          if (this.previewActiveName) {
+            this.previewActiveName.textContent = curPath ? curPath.split(/[\\/]/).pop() : 'Ninguno';
+          }
+          if (this.previewActiveDetails) {
+            this.previewActiveDetails.textContent = this.player.projectPath
+              ? 'No se encontraron versiones de preview para este proyecto.'
+              : 'Abre o crea un proyecto para gestionar versiones de vídeo.';
+          }
           if (this.selectPreviewVersion) {
             this.selectPreviewVersion.innerHTML = '<option value="">Sin versiones detectadas</option>';
           }
           if (this.previewVersionsList) {
             this.previewVersionsList.innerHTML = '<div class="version-meta-text" style="padding:12px;text-align:center;">No se encontró carpeta de preview</div>';
           }
+          this.updateMonitorDropdownDisplay();
           return;
         }
 

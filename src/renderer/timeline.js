@@ -67,25 +67,11 @@
     return `rgba(0, 240, 255, ${alpha})`;
   }
 
-  const DEFAULT_SCORE_SECTIONS = [
-    { name: 'Intro', start_bar: 1, end_bar: 9, start_time: 0.0, end_time: 23.226, color: '#4338ca' },
-    { name: 'Verse', start_bar: 10, end_bar: 25, start_time: 23.226, end_time: 64.516, color: '#7e22ce' },
-    { name: 'Pre-Chorus', start_bar: 26, end_bar: 34, start_time: 64.516, end_time: 87.742, color: '#a21caf' },
-    { name: 'Chorus', start_bar: 35, end_bar: 44, start_time: 87.742, end_time: 113.548, color: '#06b6d4' },
-    { name: 'Interlude', start_bar: 45, end_bar: 48, start_time: 113.548, end_time: 123.871, color: '#0284c7' },
-    { name: 'Verse', start_bar: 49, end_bar: 56, start_time: 123.871, end_time: 144.516, color: '#7e22ce' },
-    { name: 'Pre-Chorus', start_bar: 57, end_bar: 65, start_time: 144.516, end_time: 167.742, color: '#a21caf' },
-    { name: 'Chorus', start_bar: 66, end_bar: 75, start_time: 167.742, end_time: 193.548, color: '#06b6d4' },
-    { name: 'Bridge', start_bar: 76, end_bar: 89, start_time: 193.548, end_time: 229.677, color: '#d97706' },
-    { name: 'Interlude', start_bar: 90, end_bar: 101, start_time: 229.677, end_time: 260.645, color: '#0284c7' },
-    { name: 'Outro', start_bar: 102, end_bar: 105, start_time: 260.645, end_time: 270.52, color: '#059669' }
-  ];
-
   class TimelineEngine {
     constructor(options = {}) {
-      this.totalDuration = options.totalDuration !== undefined ? options.totalDuration : 270.518667;
+      this.totalDuration = options.totalDuration !== undefined ? options.totalDuration : 0.0;
       this.fps = options.fps || 30.0;
-      this.bpm = options.bpm || 93.0;
+      this.bpm = options.bpm || 120.0;
       this.minDuration = 1.0 / this.fps; // 0.033333s (1 frame)
 
       this.zoomLevel = options.zoomLevel !== undefined ? options.zoomLevel : 1.0;
@@ -94,11 +80,11 @@
       this.timelineMode = options.timelineMode || 'shots'; // 'shots' (Plan) | 'takes' (Rodaje) | 'montage' (Montaje)
       this.bpmSnapEnabled = options.bpmSnapEnabled !== undefined ? options.bpmSnapEnabled : true;
       this.currentTime = 0.0;
-      this.activeShotId = 1;
+      this.activeShotId = options.shots && options.shots.length > 0 ? options.shots[0].id : null;
       this.activeScoreSectionIndex = -1;
-      this.scoreSections = (options.scoreData && options.scoreData.sections)
+      this.scoreSections = (options.scoreData && Array.isArray(options.scoreData.sections))
         ? JSON.parse(JSON.stringify(options.scoreData.sections))
-        : JSON.parse(JSON.stringify(DEFAULT_SCORE_SECTIONS));
+        : [];
 
       // Project datasets
       this.shots = options.shots ? JSON.parse(JSON.stringify(options.shots)) : [];
@@ -558,11 +544,14 @@
         }
       }
 
-      // Update current bar counter
+      // Update current bar counter dynamically from project BPM and duration
       const barDuration = this.calculateBarDuration(this.bpm, '4/4');
-      const currentBar = Math.min(105, Math.floor(t / barDuration) + 1);
+      const totalBars = (this.totalDuration > 0 && barDuration > 0)
+        ? Math.max(1, Math.ceil(this.totalDuration / barDuration))
+        : 0;
+      const currentBar = totalBars > 0 ? Math.min(totalBars, Math.floor(t / barDuration) + 1) : 0;
       if (this.currentBarDisplay) {
-        this.currentBarDisplay.textContent = `COMPÁS ${currentBar} / 105`;
+        this.currentBarDisplay.textContent = totalBars > 0 ? `COMPÁS ${currentBar} / ${totalBars}` : 'COMPÁS — / —';
       }
 
       // Dynamic score section tracking under playhead
@@ -675,23 +664,15 @@
     renderTrackScore() {
       if (!this.laneScore) return;
       this.laneScore.innerHTML = '';
+      if (this.totalDuration <= 0) {
+        this.scoreSections = [];
+        return;
+      }
 
-      // 1. Render sections banners
-      const sections = (this.scoreData && this.scoreData.sections && this.scoreData.sections.length > 0)
+      // 1. Render sections banners only when provided by the loaded project score
+      const sections = (this.scoreData && Array.isArray(this.scoreData.sections) && this.scoreData.sections.length > 0)
         ? this.scoreData.sections
-        : [
-            { name: 'Intro', start_bar: 1, end_bar: 9, start_time: 0.0, end_time: 23.226, color: '#4338ca' },
-            { name: 'Verse', start_bar: 10, end_bar: 25, start_time: 23.226, end_time: 64.516, color: '#7e22ce' },
-            { name: 'Pre-Chorus', start_bar: 26, end_bar: 34, start_time: 64.516, end_time: 87.742, color: '#a21caf' },
-            { name: 'Chorus', start_bar: 35, end_bar: 44, start_time: 87.742, end_time: 113.548, color: '#06b6d4' },
-            { name: 'Interlude', start_bar: 45, end_bar: 48, start_time: 113.548, end_time: 123.871, color: '#0284c7' },
-            { name: 'Verse', start_bar: 49, end_bar: 56, start_time: 123.871, end_time: 144.516, color: '#7e22ce' },
-            { name: 'Pre-Chorus', start_bar: 57, end_bar: 65, start_time: 144.516, end_time: 167.742, color: '#a21caf' },
-            { name: 'Chorus', start_bar: 66, end_bar: 75, start_time: 167.742, end_time: 193.548, color: '#06b6d4' },
-            { name: 'Bridge', start_bar: 76, end_bar: 89, start_time: 193.548, end_time: 229.677, color: '#d97706' },
-            { name: 'Interlude', start_bar: 90, end_bar: 101, start_time: 229.677, end_time: 260.645, color: '#0284c7' },
-            { name: 'Outro', start_bar: 102, end_bar: 105, start_time: 260.645, end_time: 270.52, color: '#059669' }
-          ];
+        : [];
 
       this.scoreSections = sections;
 
@@ -718,7 +699,7 @@
           block.style.color = sec.color;
           block.style.backgroundColor = `${sec.color}2e`;
         }
-        block.textContent = `[${sec.name.toUpperCase()}] c${sec.start_bar || 1}..c${sec.end_bar || 105}`;
+        block.textContent = `[${sec.name.toUpperCase()}] c${sec.start_bar || 1}..c${sec.end_bar || 1}`;
         block.title = `${sec.name}: Compases ${sec.start_bar}..${sec.end_bar} (${sTime.toFixed(1)}s - ${eTime.toFixed(1)}s)`;
 
         // Pointer click to seek to section
@@ -736,9 +717,9 @@
         this.laneScore.appendChild(block);
       }
 
-      // 2. Render bar tick marks
+      // 2. Render bar tick marks dynamically
       const barDur = this.calculateBarDuration(this.bpm, '4/4');
-      const totalBars = 105;
+      const totalBars = barDur > 0 ? Math.ceil(this.totalDuration / barDur) : 0;
       for (let i = 1; i <= totalBars; i++) {
         const barTime = (i - 1) * barDur;
         if (barTime >= this.totalDuration) break;
@@ -765,6 +746,7 @@
       }
       if (!this.laneShots) return;
       this.laneShots.innerHTML = '';
+      if (this.totalDuration <= 0) return;
 
       for (let i = 0; i < this.shots.length; i++) {
         const shot = this.shots[i];
@@ -963,6 +945,7 @@
       }
       if (!this.laneShots) return;
       this.laneShots.innerHTML = '';
+      if (this.totalDuration <= 0) return;
 
       const toMed = (typeof window !== 'undefined' && typeof window.toMedia === 'function') ? window.toMedia : (p) => p;
 

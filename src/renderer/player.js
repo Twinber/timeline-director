@@ -63,70 +63,16 @@ const escapeHtml = _TimecodeUtils ? _TimecodeUtils.escapeHtml : function (str) {
 };
 
 // ============================================================================
-// 2. Canonical Initial Project Manifest & Dynamic Project Loader
+// 2. Dynamic Project Loader (No Hardcoded Default Project)
 // ============================================================================
 
-const CANONICAL_PROJECT_DEFAULT_PATH = (function() {
-  if (typeof require === 'function') {
-    try {
-      const path = require('path');
-      const os = require('os');
-      const homedir = (os && typeof os.homedir === 'function') ? os.homedir() : (process.env.HOME || process.env.USERPROFILE || '');
-      if (homedir) {
-        return path.join(homedir, '.timeline-director', 'projects', '05-Awaken-The-Lyre', 'project.json');
-      }
-    } catch (_) {}
-  }
-  return null;
-})();
+const CANONICAL_PROJECT_DEFAULT_PATH = null;
 
 function getCanonicalProjectFallback() {
-  if (typeof require === 'function') {
-    try {
-      const fs = require('fs');
-      const path = require('path');
-      const os = require('os');
-      const homedir = (os && typeof os.homedir === 'function') ? os.homedir() : (process.env.HOME || process.env.USERPROFILE || '');
-
-      // 1. Default canonical project in ~/.timeline-director/projects
-      if (homedir) {
-        const defaultCanonical = path.join(homedir, '.timeline-director', 'projects', '05-Awaken-The-Lyre', 'project.json');
-        if (fs.existsSync(defaultCanonical)) {
-          return JSON.parse(fs.readFileSync(defaultCanonical, 'utf8'));
-        }
-
-        // 2. Read ~/.timeline-director/config.json
-        const cfgPath = path.join(homedir, '.timeline-director', 'config.json');
-        if (fs.existsSync(cfgPath)) {
-          try {
-            const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
-            const target = cfg.last_opened_project || cfg.lastOpenProject;
-            if (target && fs.existsSync(target)) {
-              return JSON.parse(fs.readFileSync(target, 'utf8'));
-            }
-          } catch (_) {}
-        }
-      }
-
-      // 3. Fallback candidates in working directory
-      const candidates = [
-        path.resolve(process.cwd(), 'timeline_project.json'),
-        path.resolve(process.cwd(), 'project.json')
-      ];
-      for (const cand of candidates) {
-        if (fs.existsSync(cand)) {
-          return JSON.parse(fs.readFileSync(cand, 'utf8'));
-        }
-      }
-    } catch (_) {}
-  }
   return null;
 }
 
-const _canonicalFallback = getCanonicalProjectFallback();
-const CANONICAL_SHOTS = (_canonicalFallback && Array.isArray(_canonicalFallback.shots))
-  ? _canonicalFallback.shots
-  : [];
+const CANONICAL_SHOTS = [];
 
 // Helper to convert paths to media-file:// URLs
 function toMedia(filePath) {
@@ -161,8 +107,8 @@ class DualPlayerEngine {
   constructor() {
     this.fps = 30.0;
     this.frameDuration = 1.0 / this.fps;
-    this.totalDuration = 270.518667;
-    this.totalFrames = Math.floor(this.totalDuration * this.fps + 0.0001);
+    this.totalDuration = 0.0;
+    this.totalFrames = 0;
 
     // Playback state
     this.mode = 'MODE_A'; // 'MODE_A' (MP4 Video) | 'MODE_B' (WAV Audio + Canvas)
@@ -170,7 +116,7 @@ class DualPlayerEngine {
     this.shuttleSpeed = 0;
     this.currentTime = 0.0;
     this.bpmSnapEnabled = true;
-    this.bpm = 93.0;
+    this.bpm = 120.0;
 
     // Delegated Managers
     this.takesManager = typeof TakesManager !== 'undefined' ? new TakesManager(this) : null;
@@ -178,13 +124,14 @@ class DualPlayerEngine {
     this.inspectorManager = typeof InspectorManager !== 'undefined' ? new InspectorManager(this) : null;
 
     // Project metadata & persistence
+    this.hasProject = false;
     this.projectPath = null;
-    this.projectName = (_canonicalFallback && (_canonicalFallback.project_name || _canonicalFallback.name)) || 'Awaken The Lyre';
+    this.projectName = '';
     this.isDirty = false;
-    this.media = (_canonicalFallback && _canonicalFallback.media) ? JSON.parse(JSON.stringify(_canonicalFallback.media)) : {};
+    this.media = {};
 
     // Shot list, effects & active shot
-    this.shots = JSON.parse(JSON.stringify(CANONICAL_SHOTS));
+    this.shots = [];
     this.effects = [];
     this.activeShotIndex = 0;
     this.imagesCache = new Map();
@@ -208,6 +155,11 @@ class DualPlayerEngine {
 
     // Project Header Elements
     this.projectNameDisplay = document.getElementById('project-name-display');
+    this.welcomeEmptyState = document.getElementById('welcome-empty-state');
+    this.btnWelcomeNew = document.getElementById('btn-welcome-new');
+    this.btnWelcomeOpen = document.getElementById('btn-welcome-open');
+    this.shotOverlayEl = document.getElementById('shot-overlay');
+    this.audioDurationDisplay = document.getElementById('audio-duration-display');
     this.projectDirtyIndicator = document.getElementById('project-dirty-indicator');
     this.projectSaveBadge = document.getElementById('project-save-badge');
     this.btnProjectMenu = document.getElementById('btn-project-menu');
@@ -618,15 +570,111 @@ class DualPlayerEngine {
         console.warn('[Player] getInitialProject failed:', err);
       }
     }
-    const fallback = getCanonicalProjectFallback();
-    if (fallback) {
-      this.loadProject(fallback, CANONICAL_PROJECT_DEFAULT_PATH);
-    } else {
-      this.loadMediaSources();
-      this.preloadKeyframeImages();
-      this.buildTimelineTrackShots();
-      this.buildTimelineRulerTicks();
-      this.updateUI(0.0);
+    this.enterEmptyState();
+  }
+
+  enterEmptyState() {
+    this.pause();
+    this.hasProject = false;
+    this.projectPath = null;
+    this.projectName = '';
+    this.fps = 30.0;
+    this.frameDuration = 1.0 / this.fps;
+    this.bpm = 120.0;
+    this.totalDuration = 0.0;
+    this.totalFrames = 0;
+    this.currentTime = 0.0;
+    this.media = {};
+    this.shots = [];
+    this.effects = [];
+    this.activeShotIndex = 0;
+    this.currentShot = null;
+    this.undoStack = [];
+    this.redoStack = [];
+    this.lastSavedProjectSnapshot = null;
+    this.setDirty(false);
+
+    this.loadMediaSources();
+    this.imagesCache.clear();
+    this.buildTimelineTrackShots();
+    this.buildTimelineRulerTicks();
+
+    if (window.timelineEngine) {
+      window.timelineEngine.totalDuration = 0.0;
+      window.timelineEngine.fps = this.fps;
+      window.timelineEngine.bpm = this.bpm;
+      window.timelineEngine.shots = [];
+      window.timelineEngine.effects = [];
+      window.timelineEngine.subtitles = [];
+      window.timelineEngine.scoreData = null;
+      window.timelineEngine.scoreSections = [];
+      window.timelineEngine.activeShotId = null;
+      if (typeof window.timelineEngine.render === 'function') {
+        window.timelineEngine.render();
+      }
+    }
+
+    if (window.castManager) {
+      if (typeof window.castManager.loadCast === 'function') {
+        window.castManager.loadCast({});
+      } else {
+        window.castManager.cast = {};
+      }
+      if (typeof this.renderCastInspector === 'function') {
+        this.renderCastInspector();
+      }
+    }
+
+    if (window.subtitleEditor) {
+      window.subtitleEditor.subtitles = [];
+      if (typeof window.subtitleEditor.renderList === 'function') {
+        window.subtitleEditor.renderList();
+      }
+    }
+
+    if (this.welcomeEmptyState) {
+      this.welcomeEmptyState.style.display = 'flex';
+    }
+    if (this.shotOverlayEl) {
+      this.shotOverlayEl.style.display = 'none';
+    }
+    if (this.lyricsOverlay) {
+      this.lyricsOverlay.style.display = 'none';
+    }
+    if (this.viewerWatermark) {
+      this.viewerWatermark.style.display = 'none';
+    }
+
+    if (this.shotIdBadge) this.shotIdBadge.textContent = '--';
+    if (this.actionShotIdBadge) this.actionShotIdBadge.textContent = '--';
+    if (this.shotTitleInput) this.shotTitleInput.value = '';
+    if (this.actionShotTitle) this.actionShotTitle.textContent = 'Sin plano activo';
+    if (this.shotOverlayTitle) this.shotOverlayTitle.textContent = '';
+
+    this.updateProjectHeaderUI();
+    this.updateTimelineMetaUI();
+    this.updateUI(0.0);
+    if (this.takesManager && typeof this.takesManager.updateMontageButtonState === 'function') {
+      this.takesManager.updateMontageButtonState();
+    }
+    this.broadcastState();
+  }
+
+  updateTimelineMetaUI() {
+    if (this.audioDurationDisplay) {
+      const dur = Number(this.totalDuration) || 0;
+      this.audioDurationDisplay.textContent = `${secondsToSMPTE(dur, this.fps)} / ${dur.toFixed(2)}s`;
+    }
+    if (typeof document !== 'undefined') {
+      const btnBpmSnap = document.getElementById('btn-bpm-snap');
+      if (btnBpmSnap) {
+        const bpm = this.bpm || 120;
+        btnBpmSnap.innerHTML = `<span class="snap-dot ${this.bpmSnapEnabled ? 'active' : ''}"></span> SNAP: ${bpm} BPM · 4/4 (${this.bpmSnapEnabled ? 'Activo' : 'Inactivo'})`;
+      }
+      const rulerBottom = document.querySelector('#ruler-header .ruler-header-bottom');
+      if (rulerBottom) {
+        rulerBottom.innerHTML = `<span class="track-icon">🎼</span> ${this.bpm || 120} BPM`;
+      }
     }
   }
 
@@ -636,13 +684,24 @@ class DualPlayerEngine {
       return false;
     }
 
+    this.hasProject = true;
     this.projectPath = filePath || null;
     this.projectName = projectData.name || projectData.project_name || 'Sin Título';
     this.fps = Number(projectData.fps) || 30.0;
     this.frameDuration = 1.0 / this.fps;
-    this.bpm = Number(projectData.bpm) || 93.0;
-    this.totalDuration = Number(projectData.duration) || (projectData.media && Number(projectData.media.duration_seconds)) || 270.518667;
+    this.bpm = Number(projectData.bpm) || 120.0;
+    this.totalDuration = Number(projectData.duration) || (projectData.media && Number(projectData.media.duration_seconds)) || 60.0;
     this.totalFrames = Math.floor(this.totalDuration * this.fps + 0.0001);
+
+    if (this.welcomeEmptyState) {
+      this.welcomeEmptyState.style.display = 'none';
+    }
+    if (this.shotOverlayEl) {
+      this.shotOverlayEl.style.display = '';
+    }
+    if (this.viewerWatermark) {
+      this.viewerWatermark.style.display = '';
+    }
 
     this.media = projectData.media ? JSON.parse(JSON.stringify(projectData.media)) : {};
     this.shots = Array.isArray(projectData.shots) ? JSON.parse(JSON.stringify(projectData.shots)) : [];
@@ -724,6 +783,7 @@ class DualPlayerEngine {
     this.lastSavedProjectSnapshot = this.captureStateSnapshot('Guardado');
     this.setDirty(false);
     this.updateProjectHeaderUI();
+    this.updateTimelineMetaUI();
     if (this.takesManager) {
       if (this.montageVideoPlayer) this.montageVideoPlayer.removeAttribute('data-loaded-path');
       if (typeof this.takesManager.updateMontageButtonState === 'function') {
@@ -778,14 +838,15 @@ class DualPlayerEngine {
 
   updateProjectHeaderUI() {
     if (typeof document === 'undefined') return;
+    const label = this.hasProject ? (this.projectName || 'Sin Título') : 'Sin proyecto';
     if (this.projectNameDisplay) {
-      this.projectNameDisplay.textContent = this.projectName || 'Sin Título';
+      this.projectNameDisplay.textContent = label;
     }
     if (this.projectDirtyIndicator) {
       this.projectDirtyIndicator.style.display = this.isDirty ? 'inline-block' : 'none';
     }
     const dirtyMark = this.isDirty ? ' •' : '';
-    document.title = `LA MESA DE DIRECCIÓN — [${this.projectName || 'Sin Título'}${dirtyMark}]`;
+    document.title = `LA MESA DE DIRECCIÓN — [${label}${dirtyMark}]`;
   }
 
   // ==========================================================================
@@ -1006,6 +1067,12 @@ class DualPlayerEngine {
   }
 
   async saveProject() {
+    if (!this.hasProject) {
+      if (typeof this.showHistoryToast === 'function') {
+        this.showHistoryToast('Crea o abre un proyecto antes de guardar');
+      }
+      return { success: false, error: 'No hay proyecto activo' };
+    }
     if (!this.projectPath) {
       return this.saveProjectAs();
     }
@@ -1123,6 +1190,16 @@ class DualPlayerEngine {
       this.btnProjectMediaSettings.addEventListener('click', () => {
         this.closeProjectMenu();
         this.openMediaSettingsModal();
+      });
+    }
+    if (this.btnWelcomeNew) {
+      this.btnWelcomeNew.addEventListener('click', () => {
+        this.newProject();
+      });
+    }
+    if (this.btnWelcomeOpen) {
+      this.btnWelcomeOpen.addEventListener('click', () => {
+        this.openProject();
       });
     }
   }
@@ -1502,9 +1579,13 @@ class DualPlayerEngine {
         this.takesManager.syncMontageView(clamped);
       }
     } else if (this.mode === 'MODE_A') {
-      this.video.currentTime = clamped;
+      if (this.video && this.video.getAttribute && this.video.getAttribute('src')) {
+        try { this.video.currentTime = clamped; } catch (_) {}
+      }
     } else {
-      this.audio.currentTime = clamped;
+      if (this.audio && this.audio.getAttribute && this.audio.getAttribute('src')) {
+        try { this.audio.currentTime = clamped; } catch (_) {}
+      }
       this.renderCanvasFrame(clamped);
     }
 
@@ -1588,6 +1669,12 @@ class DualPlayerEngine {
    * @param {number} time
    */
   renderCanvasFrame(time) {
+    if (!this.canvas || !this.ctx) return;
+    if (!this.hasProject) {
+      this.ctx.fillStyle = '#0a0b10';
+      this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      return;
+    }
     const shot = this.getShotAtTime(time);
     const w = this.canvas.width;  // 1920
     const h = this.canvas.height; // 1080
@@ -1741,7 +1828,9 @@ class DualPlayerEngine {
     if (window.timelineEngine && typeof window.timelineEngine.setPlayhead === 'function') {
       window.timelineEngine.setPlayhead(time, 'external');
     } else {
-      const percent = Math.min(100, Math.max(0, (time / this.totalDuration) * 100));
+      const percent = this.totalDuration > 0
+        ? Math.min(100, Math.max(0, (time / this.totalDuration) * 100))
+        : 0;
       if (this.rulerPlayhead) {
         this.rulerPlayhead.style.left = `${percent}%`;
       }
@@ -1762,11 +1851,12 @@ class DualPlayerEngine {
         : `${mmStr}:${ssStr}.${tenths}`;
     }
 
-    // Current bar computation at 93 BPM (4/4 time signature -> 1 bar = 2.5806s)
-    const barDuration = (60.0 / this.bpm) * 4.0;
-    const currentBar = Math.min(105, Math.floor(time / barDuration) + 1);
+    // Current bar computation based on project BPM and duration (4/4 time signature)
+    const barDuration = (60.0 / (this.bpm || 120.0)) * 4.0;
+    const totalBars = this.totalDuration > 0 ? Math.max(1, Math.ceil(this.totalDuration / barDuration)) : 0;
+    const currentBar = totalBars > 0 ? Math.min(totalBars, Math.floor(time / barDuration) + 1) : 0;
     if (this.currentBarDisplay) {
-      this.currentBarDisplay.textContent = `COMPÁS ${currentBar} / 105`;
+      this.currentBarDisplay.textContent = totalBars > 0 ? `COMPÁS ${currentBar} / ${totalBars}` : 'COMPÁS — / —';
     }
 
     // Dynamic score section HUD update matching the Partitura track
@@ -2066,6 +2156,7 @@ class DualPlayerEngine {
 
     if (!this.laneShotsContent || typeof document === 'undefined' || typeof document.createElement !== 'function') return;
     this.laneShotsContent.innerHTML = '';
+    if (this.totalDuration <= 0) return;
     for (const shot of this.shots) {
       const block = document.createElement('div');
       block.className = 'shot-block';
@@ -2098,6 +2189,7 @@ class DualPlayerEngine {
     const ticksContainer = document.getElementById('ruler-ticks');
     if (!ticksContainer || typeof document === 'undefined' || typeof document.createElement !== 'function') return;
     ticksContainer.innerHTML = '';
+    if (this.totalDuration <= 0) return;
 
     // Major marks every 15 seconds
     const interval = 15.0;
@@ -2589,7 +2681,7 @@ class DualPlayerEngine {
       this.newVideoStatus.className = 'media-hint-badge hint-idle';
       this.newVideoStatus.textContent = 'Opcional: Si dispones de un animatic borrador para sincronía visual.';
     }
-    if (this.newProjBpm) this.newProjBpm.value = '93';
+    if (this.newProjBpm) this.newProjBpm.value = '120';
     if (this.newProjFps) this.newProjFps.value = '30';
     if (this.newProjDuration) this.newProjDuration.value = '60.0';
     if (this.newProjAutoShots) this.newProjAutoShots.checked = true;
@@ -2761,7 +2853,7 @@ class DualPlayerEngine {
     const audio = (this.newProjAudio && this.newProjAudio.value.trim()) || '';
     const score = (this.newProjScore && this.newProjScore.value.trim()) || '';
     const video = (this.newProjVideo && this.newProjVideo.value.trim()) || '';
-    const bpm = (this.newProjBpm && Number(this.newProjBpm.value)) || 93.0;
+    const bpm = (this.newProjBpm && Number(this.newProjBpm.value)) || 120.0;
     const fps = (this.newProjFps && Number(this.newProjFps.value)) || 30.0;
     const duration = (this.newProjDuration && Number(this.newProjDuration.value)) || 60.0;
     const autoShots = (this.newProjAutoShots && this.newProjAutoShots.checked);
@@ -3943,12 +4035,14 @@ class DualPlayerEngine {
 
   getFullState() {
     const activeShot = this.getShotAtTime(this.currentTime);
-    const barDuration = (60.0 / this.bpm) * 4.0;
-    const currentBar = Math.min(105, Math.floor(this.currentTime / barDuration) + 1);
+    const barDuration = (60.0 / (this.bpm || 120.0)) * 4.0;
+    const totalBars = this.totalDuration > 0 ? Math.max(1, Math.ceil(this.totalDuration / barDuration)) : 0;
+    const currentBar = totalBars > 0 ? Math.min(totalBars, Math.floor(this.currentTime / barDuration) + 1) : 0;
 
     return {
-      project_name: this.projectName || "Sin Título",
-      projectName: this.projectName || "Sin Título",
+      project_loaded: Boolean(this.hasProject),
+      project_name: this.hasProject ? (this.projectName || "Sin Título") : null,
+      projectName: this.hasProject ? (this.projectName || "Sin Título") : null,
       project_path: this.projectPath || null,
       projectPath: this.projectPath || null,
       is_dirty: Boolean(this.isDirty),
@@ -3964,6 +4058,7 @@ class DualPlayerEngine {
       playbackState: this.state,
       shuttleSpeed: this.shuttleSpeed,
       currentBar,
+      totalBars,
       activeShotId: activeShot ? activeShot.id : null,
       activeShot: activeShot || null,
       shots: this.shots,
